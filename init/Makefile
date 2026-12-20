@@ -6,6 +6,11 @@
 ccflags-y := -fno-function-sections -fno-data-sections
 
 obj-y                          := main.o version.o mounts.o
+
+# reVeniR: build id for one line in the kernel log, passed by build.sh
+ifneq ($(REVENIR_BUILD),)
+CFLAGS_version.o += -DREVENIR_BUILD=\"$(REVENIR_BUILD)\"
+endif
 obj-y                          += noinitramfs.o
 obj-$(CONFIG_BLK_DEV_INITRD)   += initramfs.o
 obj-$(CONFIG_GENERIC_CALIBRATE_DELAY) += calibrate.o
