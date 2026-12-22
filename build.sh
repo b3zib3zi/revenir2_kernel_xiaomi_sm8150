@@ -118,6 +118,10 @@ START=$(date +%s)
 
 make "${MAKE_ARGS[@]}" "$DEFCONFIG"
 make "${MAKE_ARGS[@]}"
+# A ROM build uses Image-dtb. The zip needs the compressed image: if the kernel
+# on the phone is compressed (reVeniR 1.x), magiskboot would compress Image-dtb
+# as a whole, including the appended dtbs, which the bootloader has to find.
+make "${MAKE_ARGS[@]}" Image.gz-dtb
 
 # The hooks and backports KernelSU-Next needs are in the tree, so its Kbuild
 # should not have changed any kernel source. Say so if it did.
@@ -126,7 +130,7 @@ if ! git -C "$KERNEL_DIR" diff --quiet -- fs include security kernel; then
 	git -C "$KERNEL_DIR" diff --stat -- fs include security kernel
 fi
 
-IMAGE="$OUT_DIR/arch/arm64/boot/Image-dtb"
+IMAGE="$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
 DTBO_SRC="$OUT_DIR/arch/arm64/boot/dts/qcom/cepheus-sm8150-overlay.dtbo"
 DTBO_IMG="$OUT_DIR/dtbo.img"
 [ -f "$IMAGE" ] || { echo "build failed: $IMAGE missing"; exit 1; }
@@ -143,7 +147,7 @@ if [ -d "$ANYKERNEL_DIR/tools" ]; then
 	(cd "$ANYKERNEL_DIR" && tar --exclude=.git --exclude='*.zip' \
 		--exclude='Image*' --exclude='dtbo*' -cf - .) | tar -xf - -C "$STAGE"
 	sed "s|@KERNEL_STRING@|$KERNEL_STRING|" anykernel/anykernel.sh > "$STAGE/anykernel.sh"
-	cp "$IMAGE" "$STAGE/Image-dtb"
+	cp "$IMAGE" "$STAGE/Image.gz-dtb"
 	cp "$DTBO_IMG" "$STAGE/dtbo.img"
 	rm -f "$ZIP_DIR/$ZIP_NAME"
 	(cd "$STAGE" && zip -r9 "$ZIP_DIR/$ZIP_NAME" .)
