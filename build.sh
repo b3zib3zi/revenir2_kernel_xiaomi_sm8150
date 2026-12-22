@@ -10,7 +10,7 @@
 #
 # Needs clang/lld 19 plus aarch64 and arm32 GNU binutils, e.g. on Ubuntu 24.04:
 #   apt install clang-19 lld-19 llvm-19 flex bison bc libssl-dev zip python3 \
-#       binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi
+#       binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi device-tree-compiler
 #
 # The result is $ZIP_DIR/reVeniR-<ver>-cepheus-A16-KSUN-<ksun>-<date>.zip
 
@@ -49,6 +49,11 @@ export PATH="$LLVM_BIN:$PATH"
 # boot ("reVeniR 2.0-<commit>"), which apps cannot read.
 REVENIR_BUILD="${REVENIR_VER}-$(git -C "$KERNEL_DIR" rev-parse --short=10 HEAD 2>/dev/null || echo local)"
 
+# The dtc in the 4.14 tree cannot parse the xiaomi overlay sources. A LineageOS
+# build passes its own dtc for the same reason; use the one of the system.
+DTC_EXT="${DTC_EXT:-$(command -v dtc || true)}"
+[ -n "$DTC_EXT" ] || { echo "dtc not found; install device-tree-compiler"; exit 1; }
+
 MAKE_ARGS=(
 	-j"$(nproc)"
 	O="$OUT_DIR"
@@ -61,6 +66,7 @@ MAKE_ARGS=(
 	KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build-user}"
 	KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-build-host}"
 	REVENIR_BUILD="$REVENIR_BUILD"
+	DTC_EXT="$DTC_EXT"
 )
 
 cd "$KERNEL_DIR"
