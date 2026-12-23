@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
 #
-# reVeniR 2.0 kernel build script - Xiaomi Mi 9 (cepheus)
+# reVeniR 2.0 slim kernel build script - Xiaomi Mi 9 (cepheus)
 # Based on the LineageOS sm8150 kernel; built and flashed outside of a ROM
 # build, so this script does the steps a LineageOS build would do for the
 # kernel and dtbo, and packs both into an AnyKernel3 zip.
@@ -12,12 +12,16 @@
 #   apt install clang-19 lld-19 llvm-19 flex bison bc libssl-dev zip python3 \
 #       binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi device-tree-compiler
 #
-# The result is $ZIP_DIR/reVeniR-<ver>-cepheus-A16-KSUN-<ksun>-<date>.zip
+# The result is $ZIP_DIR/reVeniR-<ver>-slim-cepheus-A16-KSUN-<ksun>-<date>.zip
+#
+# "slim": the LineageOS kernel without its large backports from newer kernels
+# (BPF, SELinux/LSM, clone3). It carries only what crDroid 12 needs on 4.14.
 
 set -e
 
 # Version of this kernel and of the parts it carries
 REVENIR_VER="${REVENIR_VER:-2.0}"
+VARIANT="slim"
 ANDROID_VER="A16"
 # Names the KernelSU-Next manager release users have to install (UAPI 5).
 # The kernel itself reports the tag of its checkout, v3.4.0-legacy.
@@ -39,15 +43,15 @@ ZIP_DIR="${ZIP_DIR:-$KERNEL_DIR/..}"
 LLVM_BIN="${LLVM_BIN:-/usr/lib/llvm-19/bin}"
 
 BUILD_DATE="${BUILD_DATE:-$(date +%Y%m%d)}"
-ZIP_NAME="reVeniR-${REVENIR_VER}-cepheus-${ANDROID_VER}-KSUN-${KSUN_VER}-${BUILD_DATE}.zip"
-KERNEL_STRING="reVeniR ${REVENIR_VER} - Xiaomi Mi 9 (cepheus), Android 16, LineageOS 4.14 base, KernelSU-Next legacy 33314 (use manager ${KSUN_VER})"
+ZIP_NAME="reVeniR-${REVENIR_VER}-${VARIANT}-cepheus-${ANDROID_VER}-KSUN-${KSUN_VER}-${BUILD_DATE}.zip"
+KERNEL_STRING="reVeniR ${REVENIR_VER} ${VARIANT} - Xiaomi Mi 9 (cepheus), Android 16, LineageOS 4.14 base, KernelSU-Next legacy 33314 (use manager ${KSUN_VER})"
 
 export PATH="$LLVM_BIN:$PATH"
 
 # The kernel version (uname) stays neutral: 4.14.357-openela-perf, built by
 # build-user@build-host. Only the kernel log names the build, in one line at
-# boot ("reVeniR 2.0-<commit>"), which apps cannot read.
-REVENIR_BUILD="${REVENIR_VER}-$(git -C "$KERNEL_DIR" rev-parse --short=10 HEAD 2>/dev/null || echo local)"
+# boot ("reVeniR 2.0-slim-<commit>"), which apps cannot read.
+REVENIR_BUILD="${REVENIR_VER}-${VARIANT}-$(git -C "$KERNEL_DIR" rev-parse --short=10 HEAD 2>/dev/null || echo local)"
 
 # The dtc in the 4.14 tree cannot parse the xiaomi overlay sources. A LineageOS
 # build passes its own dtc for the same reason; use the one of the system.
