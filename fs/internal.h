@@ -116,7 +116,7 @@ extern struct file *do_file_open_root(struct dentry *, struct vfsmount *,
 long do_sys_ftruncate(unsigned int fd, loff_t length, int small);
 
 extern int open_check_o_direct(struct file *f);
-extern int vfs_open(const struct path *, struct file *);
+extern int vfs_open(const struct path *, struct file *, const struct cred *);
 extern struct file *filp_clone_open(struct file *);
 
 /*
