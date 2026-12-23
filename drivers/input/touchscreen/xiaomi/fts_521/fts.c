@@ -1717,6 +1717,7 @@ static ssize_t fts_lockdown_show(struct device *dev,
 	if (temp_buffer == NULL || numberParameters < 2) {
 		count += snprintf(&buf[count], PAGE_SIZE,
 				  "prepare read lockdown failded\n");
+		kfree(temp_buffer);
 		return count;
 	}
 	type = typeOfComand[0];
@@ -1965,6 +1966,7 @@ static ssize_t fts_ss_ix_total_show(struct device *dev,
 			1,
 			"%s production_test_data: readTotSelfSenseCompensationData failed... ERROR %08X \n",
 			tag, ERROR_PROD_TEST_DATA);
+		vfree(all_strbuff);
 		goto END;
 	}
 
