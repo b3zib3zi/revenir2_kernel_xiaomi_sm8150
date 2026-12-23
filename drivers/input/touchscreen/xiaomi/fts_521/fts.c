@@ -1715,25 +1715,25 @@ static ssize_t fts_lockdown_show(struct device *dev,
 
 	temp_buffer = (u8 *)kmalloc(LOCKDOWN_LENGTH * sizeof(u8), GFP_KERNEL);
 	if (temp_buffer == NULL || numberParameters < 2) {
-		count += snprintf(&buf[count], PAGE_SIZE,
+		count += scnprintf(&buf[count], PAGE_SIZE - count,
 				  "prepare read lockdown failded\n");
 		kfree(temp_buffer);
 		return count;
 	}
 	type = typeOfComand[0];
 	size = (int)(typeOfComand[1]);
-	count += snprintf(&buf[count], PAGE_SIZE, "read lock down code:\n");
+	count += scnprintf(&buf[count], PAGE_SIZE - count, "read lock down code:\n");
 	ret = readLockDownInfo(temp_buffer, type, size);
 	if (ret < OK) {
-		count += snprintf(&buf[count], PAGE_SIZE,
+		count += scnprintf(&buf[count], PAGE_SIZE - count,
 				  "read lockdown failded\n");
 		goto END;
 	}
 	for (i = 0; i < size; i++) {
-		count += snprintf(&buf[count], PAGE_SIZE, "%02X ",
+		count += scnprintf(&buf[count], PAGE_SIZE - count, "%02X ",
 				  temp_buffer[i]);
 	}
-	count += snprintf(&buf[count], PAGE_SIZE, "\n");
+	count += scnprintf(&buf[count], PAGE_SIZE - count, "\n");
 
 END:
 	numberParameters = 0;
@@ -1774,16 +1774,16 @@ static ssize_t fts_selftest_info_show(struct device *dev,
 
 	for (i = 0; i < RELEASE_INFO_SIZE; i++) {
 		if (i == 0) {
-			pos += snprintf(buff + last_pos, PAGE_SIZE, "0x%02x",
+			pos += scnprintf(buff + last_pos, sizeof(buff) - last_pos, "0x%02x",
 					systemInfo.u8_releaseInfo[i]);
 			last_pos = pos;
 		} else {
-			pos += snprintf(buff + last_pos, PAGE_SIZE, "%02x",
+			pos += scnprintf(buff + last_pos, sizeof(buff) - last_pos, "%02x",
 					systemInfo.u8_releaseInfo[i]);
 			last_pos = pos;
 		}
 	}
-	count = snprintf(
+	count = scnprintf(
 		buf, PAGE_SIZE,
 		"Device address:,0x49\nChip Id:,0x%04x\nFw version:,0x%04x\nConfig version:,0x%04x\nChip serial number:,%s\nForce lines count:,%02d\nSense lines count:,%02d\n\n",
 		systemInfo.u16_chip0Id, systemInfo.u16_fwVer,
@@ -1823,36 +1823,36 @@ static ssize_t fts_ms_raw_show(struct device *dev,
 	fts_mode_handler(info, 1);
 	sense_node = frameMS.header.sense_node;
 	force_node = frameMS.header.force_node;
-	pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+	pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 			"MsTouchRaw,%2d,%2d\n ,", force_node, sense_node);
 	last_pos = pos;
 	if (res >= OK) {
 		for (j = 0; j < sense_node; j++)
 			if ((j + 1) % sense_node) {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "C%02d,", j);
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "C%02d,", j);
 				last_pos = pos;
 			} else {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "C%02d\nR00,", j);
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "C%02d\nR00,", j);
 				last_pos = pos;
 			}
 		for (j = 0; j < sense_node * force_node; j++) {
 			if ((j + 1) % sense_node) {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "%4d,",
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "%4d,",
 						frameMS.node_data[j]);
 				last_pos = pos;
 			} else {
 				if ((j + 1) / sense_node != force_node)
-					pos += snprintf(all_strbuff + last_pos,
-							PAGE_SIZE,
+					pos += scnprintf(all_strbuff + last_pos,
+							PAGE_SIZE - last_pos,
 							"%4d\nR%02d,",
 							frameMS.node_data[j],
 							(j + 1) / sense_node);
 				else
-					pos += snprintf(all_strbuff + last_pos,
-							PAGE_SIZE, "%4d\n",
+					pos += scnprintf(all_strbuff + last_pos,
+							PAGE_SIZE - last_pos, "%4d\n",
 							frameMS.node_data[j]);
 				last_pos = pos;
 			}
@@ -1863,7 +1863,7 @@ static ssize_t fts_ms_raw_show(struct device *dev,
 		}
 	}
 
-	count = snprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
+	count = scnprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
 	vfree(all_strbuff);
 END:
 	fts_enableInterrupt();
@@ -1893,37 +1893,37 @@ static ssize_t fts_ms_cx_total_show(struct device *dev,
 	if (res >= OK) {
 		sense_node = totCompData.header.sense_node;
 		force_node = totCompData.header.force_node;
-		pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+		pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 				"MsTouchTotalCx,%2d,%2d\n ,", force_node,
 				sense_node);
 		last_pos = pos;
 		for (j = 0; j < sense_node; j++)
 			if ((j + 1) % sense_node) {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "C%02d,", j);
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "C%02d,", j);
 				last_pos = pos;
 			} else {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "C%02d\nR00,", j);
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "C%02d\nR00,", j);
 				last_pos = pos;
 			}
 		for (j = 0; j < sense_node * force_node; j++) {
 			if ((j + 1) % sense_node) {
-				pos += snprintf(all_strbuff + last_pos,
-						PAGE_SIZE, "%4d,",
+				pos += scnprintf(all_strbuff + last_pos,
+						PAGE_SIZE - last_pos, "%4d,",
 						totCompData.node_data[j]);
 				last_pos = pos;
 			} else {
 				if ((j + 1) / sense_node != force_node)
-					pos += snprintf(
+					pos += scnprintf(
 						all_strbuff + last_pos,
-						PAGE_SIZE, "%4d\nR%02d,",
+						PAGE_SIZE - last_pos, "%4d\nR%02d,",
 						totCompData.node_data[j],
 						(j + 1) / sense_node);
 				else
-					pos += snprintf(
+					pos += scnprintf(
 						all_strbuff + last_pos,
-						PAGE_SIZE, "%4d\n",
+						PAGE_SIZE - last_pos, "%4d\n",
 						totCompData.node_data[j]);
 				last_pos = pos;
 			}
@@ -1934,7 +1934,7 @@ static ssize_t fts_ms_cx_total_show(struct device *dev,
 		}
 	}
 
-	count = snprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
+	count = scnprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
 	vfree(all_strbuff);
 END:
 	fts_enableInterrupt();
@@ -1973,20 +1973,20 @@ static ssize_t fts_ss_ix_total_show(struct device *dev,
 	sense_node = 1;
 	force_node = totCompData.header.force_node;
 
-	pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+	pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 			"SsTouchForceTotalIx,%2d,1\n ,C00\n", force_node);
 	last_pos = pos;
 	for (j = 0; j < force_node; j++) {
-		pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+		pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 				"R%02d,%4d\n", j, totCompData.ix_fm[j]);
 		last_pos = pos;
 	}
 
-	pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+	pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 			"SsTouchForceTotalCx,%2d,1\n ,C00\n", force_node);
 	last_pos = pos;
 	for (j = 0; j < force_node; j++) {
-		pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+		pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 				"R%02d,%4d\n", j, totCompData.cx_fm[j]);
 		last_pos = pos;
 	}
@@ -1994,20 +1994,20 @@ static ssize_t fts_ss_ix_total_show(struct device *dev,
 	sense_node = totCompData.header.sense_node;
 	force_node = 1;
 
-	pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+	pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 			"SsTouchsenseTotalIx,%2d,1\n ,C00\n", sense_node);
 	last_pos = pos;
 	for (j = 0; j < sense_node; j++) {
-		pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+		pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 				"R%02d,%4d\n", j, totCompData.ix_sn[j]);
 		last_pos = pos;
 	}
 
-	pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+	pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 			"SsTouchsenseTotalCx,%2d,1\n ,C00\n", sense_node);
 	last_pos = pos;
 	for (j = 0; j < sense_node; j++) {
-		pos += snprintf(all_strbuff + last_pos, PAGE_SIZE,
+		pos += scnprintf(all_strbuff + last_pos, PAGE_SIZE - last_pos,
 				"R%02d,%4d\n", j, totCompData.cx_sn[j]);
 		last_pos = pos;
 	}
@@ -2032,7 +2032,7 @@ static ssize_t fts_ss_ix_total_show(struct device *dev,
 		totCompData.cx_sn = NULL;
 	}
 
-	count = snprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
+	count = scnprintf(buf, PAGE_SIZE, "%s\n", all_strbuff);
 	vfree(all_strbuff);
 END:
 	fts_enableInterrupt();
