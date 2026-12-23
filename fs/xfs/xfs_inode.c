@@ -778,7 +778,7 @@ xfs_ialloc(
 	xfs_inode_t	*ip;
 	uint		flags;
 	int		error;
-	struct timespec64 tv;
+	struct timespec	tv;
 	struct inode	*inode;
 
 	/*

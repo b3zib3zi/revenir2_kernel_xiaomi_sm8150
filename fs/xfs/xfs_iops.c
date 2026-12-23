@@ -1060,7 +1060,7 @@ xfs_vn_setattr(
 STATIC int
 xfs_vn_update_time(
 	struct inode		*inode,
-	struct timespec64	*now,
+	struct timespec		*now,
 	int			flags)
 {
 	struct xfs_inode	*ip = XFS_I(inode);

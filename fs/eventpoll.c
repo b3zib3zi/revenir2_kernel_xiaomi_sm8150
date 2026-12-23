@@ -2278,14 +2278,39 @@ SYSCALL_DEFINE6(epoll_pwait, int, epfd, struct epoll_event __user *, events,
 			      sigmask, sigsetsize);
 }
 
+/*
+ * epoll_pwait2() takes a 64-bit timespec (struct __kernel_timespec in 5.11+)
+ * for both native and compat callers. 4.14 has no such type, so read it here.
+ * Compat callers may leave garbage in the upper half of tv_nsec; drop it like
+ * get_timespec64() does in newer kernels.
+ */
+struct ep_user_timespec64 {
+	s64 tv_sec;
+	s64 tv_nsec;
+};
+
+static int ep_get_timespec64(struct timespec64 *ts,
+			     const struct ep_user_timespec64 __user *uts,
+			     bool compat)
+{
+	struct ep_user_timespec64 kts;
+
+	if (copy_from_user(&kts, uts, sizeof(kts)))
+		return -EFAULT;
+
+	ts->tv_sec = kts.tv_sec;
+	ts->tv_nsec = compat ? (long)(u32)kts.tv_nsec : kts.tv_nsec;
+	return 0;
+}
+
 SYSCALL_DEFINE6(epoll_pwait2, int, epfd, struct epoll_event __user *, events,
-		int, maxevents, const struct __kernel_timespec __user *, timeout,
+		int, maxevents, const void __user *, timeout,
 		const sigset_t __user *, sigmask, size_t, sigsetsize)
 {
 	struct timespec64 ts, *to = NULL;
 
 	if (timeout) {
-		if (get_timespec64(&ts, timeout))
+		if (ep_get_timespec64(&ts, timeout, false))
 			return -EFAULT;
 		to = &ts;
 		if (poll_select_set_timeout(to, ts.tv_sec, ts.tv_nsec))
@@ -2356,14 +2381,14 @@ COMPAT_SYSCALL_DEFINE6(epoll_pwait, int, epfd,
 COMPAT_SYSCALL_DEFINE6(epoll_pwait2, int, epfd,
 		       struct epoll_event __user *, events,
 		       int, maxevents,
-		       const struct __kernel_timespec __user *, timeout,
+		       const void __user *, timeout,
 		       const compat_sigset_t __user *, sigmask,
 		       compat_size_t, sigsetsize)
 {
 	struct timespec64 ts, *to = NULL;
 
 	if (timeout) {
-		if (get_timespec64(&ts, timeout))
+		if (ep_get_timespec64(&ts, timeout, true))
 			return -EFAULT;
 		to = &ts;
 		if (poll_select_set_timeout(to, ts.tv_sec, ts.tv_nsec))
