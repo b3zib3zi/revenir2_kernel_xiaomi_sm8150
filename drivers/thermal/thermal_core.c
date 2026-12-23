@@ -1696,7 +1696,7 @@ static ssize_t
 thermal_boost_show(struct device *dev,
 				      struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, boost_buf);
+	return snprintf(buf, PAGE_SIZE, "%s", boost_buf);
 }
 
 static ssize_t
@@ -1704,7 +1704,7 @@ thermal_boost_store(struct device *dev,
 				      struct device_attribute *attr, const char *buf, size_t len)
 {
 	int ret;
-	ret = snprintf(boost_buf, sizeof(boost_buf), buf);
+	ret = snprintf(boost_buf, sizeof(boost_buf), "%s", buf);
 	return len;
 }
 
