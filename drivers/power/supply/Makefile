@@ -85,9 +85,4 @@ obj-$(CONFIG_AXP288_CHARGER)	+= axp288_charger.o
 obj-$(CONFIG_ARCH_QCOM)		+= qcom/
 
 # xiaomi
-obj-y	+= halo/
-obj-y	+= lionsemi/
-obj-y	+= maxim/
-obj-y	+= nuvolta/
 obj-y	+= renesas/
-obj-y	+= ti/

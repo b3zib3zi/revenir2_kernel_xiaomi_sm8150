@@ -73,11 +73,6 @@ enum {
 	HW_PLATFORM_IDP = 34,
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	HW_PLATFORM_F1  = 37,
-	HW_PLATFORM_E5G = 39,
-	HW_PLATFORM_F11 = 40,
-	HW_PLATFORM_F1X = 43,
-	HW_PLATFORM_J20S = 47,
-	HW_PLATFORM_K82 = 48,
 #endif  
 	HW_PLATFORM_INVALID
 };
@@ -107,11 +102,6 @@ const char *hw_platform[] = {
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	,
 	[HW_PLATFORM_F1]  = "CEPHEUS",
-	[HW_PLATFORM_E5G] = "ANDROMEDA",
-	[HW_PLATFORM_F11] = "RAPHAEL",
-	[HW_PLATFORM_F1X] = "CRUX",
-	[HW_PLATFORM_J20S] = "VAYU",
-	[HW_PLATFORM_K82] = "NABU",
 #endif
 };
 
@@ -1859,26 +1849,6 @@ uint32_t get_hw_country_version(void)
 }
 
 EXPORT_SYMBOL(get_hw_country_version);
-
-uint32_t get_hw_version_platform(void)
-{
-	uint32_t hw_type = socinfo_get_platform_type();
-	if (hw_type == HW_PLATFORM_F1)
-		return HARDWARE_PLATFORM_CEPHEUS;
-	else if (hw_type == HW_PLATFORM_E5G)
-		return HARDWARE_PLATFORM_ANDROMEDA;
-	else if (hw_type == HW_PLATFORM_F11)
-		return HARDWARE_PLATFORM_RAPHAEL;
-	else if (hw_type == HW_PLATFORM_F1X)
-		return HARDWARE_PLATFORM_CRUX;
-	else if (hw_type == HW_PLATFORM_J20S)
-		return HARDWARE_PLATFORM_VAYU;
-	else if (hw_type == HW_PLATFORM_K82)
-		return HARDWARE_PLATFORM_NABU;
-	else
-		return HARDWARE_PLATFORM_UNKNOWN;
-}
-EXPORT_SYMBOL(get_hw_version_platform);
 
 uint32_t get_hw_version_major(void)
 {
