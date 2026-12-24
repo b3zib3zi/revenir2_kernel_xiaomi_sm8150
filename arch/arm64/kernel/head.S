@@ -43,8 +43,6 @@
 #include <asm/thread_info.h>
 #include <asm/virt.h>
 
-#include "efi-header.S"
-
 #define __PHYS_OFFSET	(KERNEL_START - TEXT_OFFSET)
 
 #if (TEXT_OFFSET & 0xfff) != 0
@@ -75,17 +73,8 @@ _head:
 	/*
 	 * DO NOT MODIFY. Image header expected by Linux boot-loaders.
 	 */
-#ifdef CONFIG_EFI
-	/*
-	 * This add instruction has no meaningful effect except that
-	 * its opcode forms the magic "MZ" signature required by UEFI.
-	 */
-	add	x13, x18, #0x16
-	b	stext
-#else
 	b	stext				// branch to kernel start, magic
 	.long	0				// reserved
-#endif
 	le64sym	_kernel_offset_le		// Image load offset from start of RAM, little-endian
 	le64sym	_kernel_size_le			// Effective size of kernel image, little-endian
 	le64sym	_kernel_flags_le		// Informative flags, little-endian
@@ -93,14 +82,7 @@ _head:
 	.quad	0				// reserved
 	.quad	0				// reserved
 	.ascii	"ARM\x64"			// Magic number
-#ifdef CONFIG_EFI
-	.long	pe_header - _head		// Offset to the PE header.
-
-pe_header:
-	__EFI_PE_HEADER
-#else
 	.long	0				// reserved
-#endif
 
 	__INIT
 

@@ -490,97 +490,7 @@ static int __init smp_cpu_setup(int cpu)
 static bool bootcpu_valid __initdata;
 static unsigned int cpu_count;
 
-#ifdef CONFIG_ACPI
-static struct acpi_madt_generic_interrupt cpu_madt_gicc[NR_CPUS];
-
-struct acpi_madt_generic_interrupt *acpi_cpu_get_madt_gicc(int cpu)
-{
-	return &cpu_madt_gicc[cpu];
-}
-
-/*
- * acpi_map_gic_cpu_interface - parse processor MADT entry
- *
- * Carry out sanity checks on MADT processor entry and initialize
- * cpu_logical_map on success
- */
-static void __init
-acpi_map_gic_cpu_interface(struct acpi_madt_generic_interrupt *processor)
-{
-	u64 hwid = processor->arm_mpidr;
-
-	if (!(processor->flags & ACPI_MADT_ENABLED)) {
-		pr_debug("skipping disabled CPU entry with 0x%llx MPIDR\n", hwid);
-		return;
-	}
-
-	if (hwid & ~MPIDR_HWID_BITMASK || hwid == INVALID_HWID) {
-		pr_err("skipping CPU entry with invalid MPIDR 0x%llx\n", hwid);
-		return;
-	}
-
-	if (is_mpidr_duplicate(cpu_count, hwid)) {
-		pr_err("duplicate CPU MPIDR 0x%llx in MADT\n", hwid);
-		return;
-	}
-
-	/* Check if GICC structure of boot CPU is available in the MADT */
-	if (cpu_logical_map(logical_bootcpu_id) == hwid) {
-		if (bootcpu_valid) {
-			pr_err("duplicate boot CPU MPIDR: 0x%llx in MADT\n",
-			       hwid);
-			return;
-		}
-		bootcpu_valid = true;
-		cpu_madt_gicc[0] = *processor;
-		early_map_cpu_to_node(logical_bootcpu_id,
-					acpi_numa_get_nid(0, hwid));
-		return;
-	}
-
-	if (cpu_count >= NR_CPUS)
-		return;
-
-	/* map the logical cpu id to cpu MPIDR */
-	cpu_logical_map(cpu_count) = hwid;
-
-	cpu_madt_gicc[cpu_count] = *processor;
-
-	/*
-	 * Set-up the ACPI parking protocol cpu entries
-	 * while initializing the cpu_logical_map to
-	 * avoid parsing MADT entries multiple times for
-	 * nothing (ie a valid cpu_logical_map entry should
-	 * contain a valid parking protocol data set to
-	 * initialize the cpu if the parking protocol is
-	 * the only available enable method).
-	 */
-	acpi_set_mailbox_entry(cpu_count, processor);
-
-	early_map_cpu_to_node(cpu_count, acpi_numa_get_nid(cpu_count, hwid));
-
-	cpu_count++;
-}
-
-static int __init
-acpi_parse_gic_cpu_interface(struct acpi_subtable_header *header,
-			     const unsigned long end)
-{
-	struct acpi_madt_generic_interrupt *processor;
-
-	processor = (struct acpi_madt_generic_interrupt *)header;
-	if (BAD_MADT_GICC_ENTRY(processor, end))
-		return -EINVAL;
-
-	acpi_table_print_madt_entry(header);
-
-	acpi_map_gic_cpu_interface(processor);
-
-	return 0;
-}
-#else
 #define acpi_table_parse_madt(...)	do { } while (0)
-#endif
 void (*__smp_cross_call)(const struct cpumask *, unsigned int);
 DEFINE_PER_CPU(bool, pending_ipi);
 
@@ -798,13 +708,6 @@ void arch_send_call_function_single_ipi(int cpu)
 	smp_cross_call_common(cpumask_of(cpu), IPI_CALL_FUNC);
 }
 
-#ifdef CONFIG_ARM64_ACPI_PARKING_PROTOCOL
-void arch_send_wakeup_ipi_mask(const struct cpumask *mask)
-{
-	smp_cross_call_common(mask, IPI_WAKEUP);
-}
-#endif
-
 #ifdef CONFIG_IRQ_WORK
 void arch_irq_work_raise(void)
 {
@@ -918,14 +821,6 @@ void handle_IPI(int ipinr, struct pt_regs *regs)
 		irq_enter();
 		irq_work_run();
 		irq_exit();
-		break;
-#endif
-
-#ifdef CONFIG_ARM64_ACPI_PARKING_PROTOCOL
-	case IPI_WAKEUP:
-		WARN_ONCE(!acpi_parking_protocol_valid(cpu),
-			  "CPU%u: Wake-up IPI outside the ACPI parking protocol\n",
-			  cpu);
 		break;
 #endif
 

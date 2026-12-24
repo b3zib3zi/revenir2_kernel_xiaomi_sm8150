@@ -12,11 +12,7 @@
 #include <asm/ptrace.h>
 #include <asm/tlbflush.h>
 
-#ifdef CONFIG_EFI
-extern void efi_init(void);
-#else
 #define efi_init()
-#endif
 
 int efi_create_mapping(struct mm_struct *mm, efi_memory_desc_t *md);
 int efi_set_mapping_permissions(struct mm_struct *mm, efi_memory_desc_t *md);

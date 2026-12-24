@@ -17,8 +17,6 @@ source "drivers/of/Kconfig"
 
 source "drivers/parport/Kconfig"
 
-source "drivers/pnp/Kconfig"
-
 source "drivers/block/Kconfig"
 
 source "drivers/nvme/Kconfig"
@@ -127,16 +125,6 @@ source "drivers/auxdisplay/Kconfig"
 
 source "drivers/uio/Kconfig"
 
-source "drivers/vfio/Kconfig"
-
-source "drivers/virt/Kconfig"
-
-source "drivers/virtio/Kconfig"
-
-source "drivers/xen/Kconfig"
-
-source "drivers/vservices/Kconfig"
-
 source "drivers/staging/Kconfig"
 
 source "drivers/platform/Kconfig"
@@ -211,15 +199,11 @@ source "drivers/fpga/Kconfig"
 
 source "drivers/fsi/Kconfig"
 
-source "drivers/tee/Kconfig"
-
 source "drivers/mux/Kconfig"
 
 source "drivers/sensors/Kconfig"
 
 source "drivers/esoc/Kconfig"
-
-source "drivers/trusty/Kconfig"
 
 source "drivers/kernelsu/Kconfig"
 

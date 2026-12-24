@@ -38,9 +38,6 @@ static const struct cpu_operations *dt_supported_cpu_ops[] __initconst = {
 };
 
 static const struct cpu_operations *acpi_supported_cpu_ops[] __initconst = {
-#ifdef CONFIG_ARM64_ACPI_PARKING_PROTOCOL
-	&acpi_parking_protocol_ops,
-#endif
 	&cpu_psci_ops,
 	NULL,
 };
