@@ -375,32 +375,6 @@ static int msm_drm_uninit(struct device *dev)
 	return 0;
 }
 
-#define KMS_MDP4 4
-#define KMS_MDP5 5
-#define KMS_SDE  3
-
-static int get_mdp_ver(struct platform_device *pdev)
-{
-#ifdef CONFIG_OF
-	static const struct of_device_id match_types[] = { {
-		.compatible = "qcom,mdss_mdp",
-		.data	= (void	*)KMS_MDP5,
-	},
-	{
-		.compatible = "qcom,sde-kms",
-		.data	= (void	*)KMS_SDE,
-	},
-	{} };
-	struct device *dev = &pdev->dev;
-	const struct of_device_id *match;
-
-	match = of_match_node(match_types, dev->of_node);
-	if (match)
-		return (int)(unsigned long)match->data;
-#endif
-	return KMS_MDP4;
-}
-
 static int msm_init_vram(struct drm_device *dev)
 {
 	struct msm_drm_private *priv = dev->dev_private;
@@ -730,20 +704,7 @@ static int msm_drm_init(struct device *dev, struct drm_driver *drv)
 	}
 	dma_set_max_seg_size(dev, DMA_BIT_MASK(32));
 
-	switch (get_mdp_ver(pdev)) {
-	case KMS_MDP4:
-		kms = mdp4_kms_init(ddev);
-		break;
-	case KMS_MDP5:
-		kms = mdp5_kms_init(ddev);
-		break;
-	case KMS_SDE:
-		kms = sde_kms_init(ddev);
-		break;
-	default:
-		kms = ERR_PTR(-ENODEV);
-		break;
-	}
+	kms = sde_kms_init(ddev);
 
 	if (IS_ERR(kms)) {
 		/*
@@ -2013,131 +1974,22 @@ static int compare_of(struct device *dev, void *data)
 	return dev->of_node == data;
 }
 
-/*
- * Identify what components need to be added by parsing what remote-endpoints
- * our MDP output ports are connected to. In the case of LVDS on MDP4, there
- * is no external component that we need to add since LVDS is within MDP4
- * itself.
- */
-static int add_components_mdp(struct device *mdp_dev,
-			      struct component_match **matchptr)
-{
-	struct device_node *np = mdp_dev->of_node;
-	struct device_node *ep_node;
-	struct device *master_dev;
-
-	/*
-	 * on MDP4 based platforms, the MDP platform device is the component
-	 * master that adds other display interface components to itself.
-	 *
-	 * on MDP5 based platforms, the MDSS platform device is the component
-	 * master that adds MDP5 and other display interface components to
-	 * itself.
-	 */
-	if (of_device_is_compatible(np, "qcom,mdp4"))
-		master_dev = mdp_dev;
-	else
-		master_dev = mdp_dev->parent;
-
-	for_each_endpoint_of_node(np, ep_node) {
-		struct device_node *intf;
-		struct of_endpoint ep;
-		int ret;
-
-		ret = of_graph_parse_endpoint(ep_node, &ep);
-		if (ret) {
-			dev_err(mdp_dev, "unable to parse port endpoint\n");
-			of_node_put(ep_node);
-			return ret;
-		}
-
-		/*
-		 * The LCDC/LVDS port on MDP4 is a speacial case where the
-		 * remote-endpoint isn't a component that we need to add
-		 */
-		if (of_device_is_compatible(np, "qcom,mdp4") &&
-		    ep.port == 0)
-			continue;
-
-		/*
-		 * It's okay if some of the ports don't have a remote endpoint
-		 * specified. It just means that the port isn't connected to
-		 * any external interface.
-		 */
-		intf = of_graph_get_remote_port_parent(ep_node);
-		if (!intf)
-			continue;
-
-		drm_of_component_match_add(master_dev, matchptr, compare_of,
-					   intf);
-		of_node_put(intf);
-	}
-
-	return 0;
-}
-
-static int compare_name_mdp(struct device *dev, void *data)
-{
-	return (strnstr(dev_name(dev), "mdp", strlen("mdp")) != NULL);
-}
-
 static int add_display_components(struct device *dev,
 				  struct component_match **matchptr)
 {
-	struct device *mdp_dev = NULL;
+	struct device_node *np = dev->of_node;
 	struct device_node *node;
-	int ret;
+	unsigned int i;
 
-	if (of_device_is_compatible(dev->of_node, "qcom,sde-kms")) {
-		struct device_node *np = dev->of_node;
-		unsigned int i;
+	for (i = 0; ; i++) {
+		node = of_parse_phandle(np, "connectors", i);
+		if (!node)
+			break;
 
-		for (i = 0; ; i++) {
-			node = of_parse_phandle(np, "connectors", i);
-			if (!node)
-				break;
-
-			component_match_add(dev, matchptr, compare_of, node);
-		}
-
-		return 0;
+		component_match_add(dev, matchptr, compare_of, node);
 	}
 
-	/*
-	 * MDP5 based devices don't have a flat hierarchy. There is a top level
-	 * parent: MDSS, and children: MDP5, DSI, HDMI, eDP etc. Populate the
-	 * children devices, find the MDP5 node, and then add the interfaces
-	 * to our components list.
-	 */
-	if (of_device_is_compatible(dev->of_node, "qcom,mdss")) {
-		ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
-		if (ret) {
-			dev_err(dev, "failed to populate children devices\n");
-			return ret;
-		}
-
-		mdp_dev = device_find_child(dev, NULL, compare_name_mdp);
-		if (!mdp_dev) {
-			dev_err(dev, "failed to find MDSS MDP node\n");
-			of_platform_depopulate(dev);
-			return -ENODEV;
-		}
-
-		put_device(mdp_dev);
-
-		/* add the MDP component itself */
-		component_match_add(dev, matchptr, compare_of,
-				   mdp_dev->of_node);
-	} else {
-		/* MDP4 */
-		mdp_dev = dev;
-	}
-
-	ret = add_components_mdp(mdp_dev, matchptr);
-	if (ret)
-		of_platform_depopulate(dev);
-
-	return ret;
+	return 0;
 }
 
 struct msm_gem_address_space *
@@ -2198,7 +2050,6 @@ int msm_get_mixer_count(struct msm_drm_private *priv,
  */
 static const struct of_device_id msm_gpu_match[] = {
 	{ .compatible = "qcom,adreno" },
-	{ .compatible = "qcom,adreno-3xx" },
 	{ .compatible = "qcom,kgsl-3d0" },
 	{ },
 };
@@ -2311,8 +2162,6 @@ static void msm_pdev_shutdown(struct platform_device *pdev)
 }
 
 static const struct of_device_id dt_match[] = {
-	{ .compatible = "qcom,mdp4", .data = (void *)4 },	/* MDP4 */
-	{ .compatible = "qcom,mdss", .data = (void *)5 },	/* MDP5 MDSS */
 	{ .compatible = "qcom,sde-kms", .data = (void *)3 },	/* sde */
 	{}
 };

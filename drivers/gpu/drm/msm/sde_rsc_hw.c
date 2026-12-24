@@ -166,74 +166,6 @@ static int rsc_hw_seq_memory_init_v2(struct sde_rsc_priv *rsc)
 	return 0;
 
 }
-static int rsc_hw_seq_memory_init(struct sde_rsc_priv *rsc)
-{
-	const u32 mode_0_start_addr = 0x0;
-	const u32 mode_1_start_addr = 0xa;
-	const u32 mode_2_start_addr = 0x15;
-
-	pr_debug("rsc sequencer memory init\n");
-
-	/* Mode - 0 sequence */
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x0,
-						0xe0a88bab, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x4,
-						0x8babec39, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x8,
-						0x8bab2088, rsc->debug_mode);
-
-	/* Mode - 1 sequence */
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0xc,
-						0x39e038a8, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x10,
-						0x888babec, rsc->debug_mode);
-
-	/* Mode - 2 sequence */
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x14,
-						0xaaa8a020, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x18,
-						0xe1a138eb, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x1c,
-						0xe0aca581, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x20,
-						0x82e2a2ed, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x24,
-						0x8cea8a39, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x28,
-						0xe9a92088, rsc->debug_mode);
-
-	/* tcs sleep & wake sequence */
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x2c,
-						0x89e686a6, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x30,
-						0xa7e9a920, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_MEM_0_DRV0 + 0x34,
-						0x2089e787, rsc->debug_mode);
-
-	/* branch address */
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_CFG_BR_ADDR_0_DRV0,
-						0x2a, rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSCC_SEQ_CFG_BR_ADDR_1_DRV0,
-						0x31, rsc->debug_mode);
-
-	/* start address */
-	dss_reg_w(&rsc->drv_io, SDE_RSC_SOLVER_OVERRIDE_CTRL_DRV0,
-					mode_0_start_addr,
-					rsc->debug_mode);
-
-	dss_reg_w(&rsc->drv_io, SDE_RSC_SOLVER_MODE_PARM0_DRV0_MODE0,
-					mode_0_start_addr,
-					rsc->debug_mode);
-
-	dss_reg_w(&rsc->drv_io, SDE_RSC_SOLVER_MODE_PARM0_DRV0_MODE1,
-					mode_1_start_addr,
-					rsc->debug_mode);
-	dss_reg_w(&rsc->drv_io, SDE_RSC_SOLVER_MODE_PARM0_DRV0_MODE2,
-					mode_2_start_addr,
-					rsc->debug_mode);
-
-	return 0;
-}
 
 static int rsc_hw_solver_init(struct sde_rsc_priv *rsc)
 {
@@ -374,14 +306,6 @@ int sde_rsc_mode2_exit(struct sde_rsc_priv *rsc, enum sde_rsc_state state)
 	dss_reg_w(&rsc->wrapper_io, SDE_RSCC_WRAPPER_CTRL,
 					reg, rsc->debug_mode);
 
-	if (rsc->version < SDE_RSC_REV_2) {
-		reg = dss_reg_r(&rsc->wrapper_io, SDE_RSCC_SPARE_PWR_EVENT,
-							rsc->debug_mode);
-		reg |= BIT(13);
-		dss_reg_w(&rsc->wrapper_io, SDE_RSCC_SPARE_PWR_EVENT,
-							reg, rsc->debug_mode);
-	}
-
 	/* make sure that mode-2 exit before wait*/
 	wmb();
 
@@ -399,35 +323,11 @@ int sde_rsc_mode2_exit(struct sde_rsc_priv *rsc, enum sde_rsc_state state)
 		usleep_range(10, 100);
 	}
 
-	if (rsc->version < SDE_RSC_REV_2) {
-		reg = dss_reg_r(&rsc->wrapper_io, SDE_RSCC_SPARE_PWR_EVENT,
-							rsc->debug_mode);
-		reg &= ~BIT(13);
-		dss_reg_w(&rsc->wrapper_io, SDE_RSCC_SPARE_PWR_EVENT,
-							reg, rsc->debug_mode);
-	}
-
 	if (rc)
 		pr_err("vdd reg is not enabled yet\n");
 
 	dss_reg_w(&rsc->drv_io, SDE_RSC_SOLVER_SOLVER_MODES_ENABLED_DRV0,
 						0x3, rsc->debug_mode);
-
-	if (rsc->version >= SDE_RSC_REV_3) {
-		reg = dss_reg_r(&rsc->wrapper_io,
-			SDE_RSCC_WRAPPER_OVERRIDE_CTRL, rsc->debug_mode);
-		reg &= ~(BIT(0) | BIT(8));
-		dss_reg_w(&rsc->wrapper_io, SDE_RSCC_WRAPPER_OVERRIDE_CTRL,
-						reg, rsc->debug_mode);
-		wmb(); /* make sure to disable rsc solver state */
-
-		reg = dss_reg_r(&rsc->wrapper_io,
-			SDE_RSCC_WRAPPER_OVERRIDE_CTRL, rsc->debug_mode);
-		reg |= (BIT(0) | BIT(8));
-		dss_reg_w(&rsc->wrapper_io, SDE_RSCC_WRAPPER_OVERRIDE_CTRL,
-						reg, rsc->debug_mode);
-		wmb(); /* make sure to enable rsc solver state */
-	}
 
 	rsc_event_trigger(rsc, SDE_RSC_EVENT_POST_CORE_RESTORE);
 
@@ -687,10 +587,7 @@ int rsc_hw_init(struct sde_rsc_priv *rsc)
 		goto end;
 	}
 
-	if (rsc->version == SDE_RSC_REV_2)
-		rc = rsc_hw_seq_memory_init_v2(rsc);
-	else
-		rc = rsc_hw_seq_memory_init(rsc);
+	rc = rsc_hw_seq_memory_init_v2(rsc);
 	if (rc) {
 		pr_err("rsc sequencer memory init failed\n");
 		goto end;
@@ -881,10 +778,7 @@ int rsc_hw_tcs_wait(struct sde_rsc_priv *rsc)
 						0x0, rsc->debug_mode);
 	}
 
-	if (rsc->version >= SDE_RSC_REV_3)
-		loop_counter = MAX_CHECK_LOOPS / 4;
-	else
-		loop_counter = MAX_CHECK_LOOPS;
+	loop_counter = MAX_CHECK_LOOPS;
 	/* check for sequence running status before exiting */
 	for (count = loop_counter; count > 0; count--) {
 		seq_status = dss_reg_r(&rsc->wrapper_io, SDE_RSCC_WRAPPER_CTRL,
@@ -894,15 +788,7 @@ int rsc_hw_tcs_wait(struct sde_rsc_priv *rsc)
 			break;
 		}
 
-		if (rsc->version >= SDE_RSC_REV_3) {
-			dss_reg_w(&rsc->wrapper_io, SDE_RSCC_WRAPPER_CTRL,
-						0x1, rsc->debug_mode);
-			usleep_range(3, 4);
-			dss_reg_w(&rsc->wrapper_io, SDE_RSCC_WRAPPER_CTRL,
-						0x0, rsc->debug_mode);
-		} else {
-			usleep_range(1, 2);
-		}
+		usleep_range(1, 2);
 	}
 
 	return rc;

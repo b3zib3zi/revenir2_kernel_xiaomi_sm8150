@@ -59,15 +59,6 @@ static const unsigned int a6xx_pc_vs_cluster[] = {
 	0x9100, 0x9108, 0x9300, 0x9306, 0x9980, 0x9981, 0x9B00, 0x9B07,
 };
 
-static const unsigned int a630_rscc_snapshot_registers[] = {
-	0x23400, 0x23434, 0x23436, 0x23436, 0x23480, 0x23484, 0x23489, 0x2348C,
-	0x23491, 0x23494, 0x23499, 0x2349C, 0x234A1, 0x234A4, 0x234A9, 0x234AC,
-	0x23500, 0x23502, 0x23504, 0x23507, 0x23514, 0x23519, 0x23524, 0x2352B,
-	0x23580, 0x23597, 0x23740, 0x23741, 0x23744, 0x23747, 0x2374C, 0x23787,
-	0x237EC, 0x237EF, 0x237F4, 0x2382F, 0x23894, 0x23897, 0x2389C, 0x238D7,
-	0x2393C, 0x2393F, 0x23944, 0x2397F,
-};
-
 static const unsigned int a6xx_rscc_snapshot_registers[] = {
 	0x23400, 0x23434, 0x23436, 0x23436, 0x23440, 0x23440, 0x23480, 0x23484,
 	0x23489, 0x2348C, 0x23491, 0x23494, 0x23499, 0x2349C, 0x234A1, 0x234A4,
@@ -245,21 +236,6 @@ static struct a6xx_non_ctx_dbgahb_registers {
 		ARRAY_SIZE(a6xx_tp_non_ctx_registers) / 2 },
 };
 
-static const unsigned int a6xx_vbif_ver_20xxxxxx_registers[] = {
-	/* VBIF */
-	0x3000, 0x3007, 0x300C, 0x3014, 0x3018, 0x302D, 0x3030, 0x3031,
-	0x3034, 0x3036, 0x303C, 0x303D, 0x3040, 0x3040, 0x3042, 0x3042,
-	0x3049, 0x3049, 0x3058, 0x3058, 0x305A, 0x3061, 0x3064, 0x3068,
-	0x306C, 0x306D, 0x3080, 0x3088, 0x308B, 0x308C, 0x3090, 0x3094,
-	0x3098, 0x3098, 0x309C, 0x309C, 0x30C0, 0x30C0, 0x30C8, 0x30C8,
-	0x30D0, 0x30D0, 0x30D8, 0x30D8, 0x30E0, 0x30E0, 0x3100, 0x3100,
-	0x3108, 0x3108, 0x3110, 0x3110, 0x3118, 0x3118, 0x3120, 0x3120,
-	0x3124, 0x3125, 0x3129, 0x3129, 0x3131, 0x3131, 0x3154, 0x3154,
-	0x3156, 0x3156, 0x3158, 0x3158, 0x315A, 0x315A, 0x315C, 0x315C,
-	0x315E, 0x315E, 0x3160, 0x3160, 0x3162, 0x3162, 0x340C, 0x340C,
-	0x3410, 0x3410, 0x3800, 0x3801,
-};
-
 static const unsigned int a6xx_gbif_registers[] = {
 	/* GBIF */
 	0x3C00, 0X3C0B, 0X3C40, 0X3C47, 0X3CC0, 0X3CD1, 0xE3A, 0xE3A,
@@ -273,12 +249,6 @@ static const unsigned int a6xx_rb_rac_registers[] = {
 static const unsigned int a6xx_rb_rbp_registers[] = {
 	0x8E01, 0x8E01, 0x8E0C, 0x8E0C, 0x8E3B, 0x8E3E, 0x8E40, 0x8E43,
 	0x8E53, 0x8E5F, 0x8E70, 0x8E77,
-};
-
-static const struct adreno_vbif_snapshot_registers
-a6xx_vbif_snapshot_registers[] = {
-	{ 0x20040000, 0xFF000000, a6xx_vbif_ver_20xxxxxx_registers,
-				ARRAY_SIZE(a6xx_vbif_ver_20xxxxxx_registers)/2},
 };
 
 /*
@@ -332,13 +302,6 @@ static const unsigned int a6xx_pre_crashdumper_registers[] = {
 	0x210, 0x213,
 	/* CP: CP_STATUS_1 */
 	0x825, 0x825,
-};
-
-static const unsigned int a6xx_gmu_wrapper_registers[] = {
-	/* GMU CX */
-	0x1F840, 0x1F840, 0x1F844, 0x1F845, 0x1F887, 0x1F889,
-	/* GMU AO*/
-	0x23B0C, 0x23B0E, 0x23B15, 0x23B15,
 };
 
 enum a6xx_debugbus_id {
@@ -1132,7 +1095,6 @@ static void a6xx_dbgc_debug_bus_read(struct kgsl_device *device,
 static size_t a6xx_snapshot_dbgc_debugbus_block(struct kgsl_device *device,
 	u8 *buf, size_t remain, void *priv)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	struct kgsl_snapshot_debugbus *header =
 		(struct kgsl_snapshot_debugbus *)buf;
 	struct adreno_debugbus_block *block = priv;
@@ -1153,103 +1115,15 @@ static size_t a6xx_snapshot_dbgc_debugbus_block(struct kgsl_device *device,
 	}
 
 	header->id = block->block_id;
-	if ((block->block_id == A6XX_DBGBUS_VBIF) &&
-		adreno_has_gbif(adreno_dev))
+	if (block->block_id == A6XX_DBGBUS_VBIF)
 		header->id = A6XX_DBGBUS_GBIF_GX;
 	header->count = dwords * 2;
 
 	block_id = block->block_id;
-	/* GMU_GX data is read using the GMU_CX block id on A630 */
-	if ((adreno_is_a630(adreno_dev) || adreno_is_a615_family(adreno_dev)) &&
-		(block_id == A6XX_DBGBUS_GMU_GX))
-		block_id = A6XX_DBGBUS_GMU_CX;
 
 	for (i = 0; i < dwords; i++)
 		a6xx_dbgc_debug_bus_read(device, block_id, i, &data[i*2]);
 
-	return size;
-}
-
-/* a6xx_snapshot_vbif_debugbus_block() - Capture debug data for VBIF block */
-static size_t a6xx_snapshot_vbif_debugbus_block(struct kgsl_device *device,
-			u8 *buf, size_t remain, void *priv)
-{
-	struct kgsl_snapshot_debugbus *header =
-		(struct kgsl_snapshot_debugbus *)buf;
-	struct adreno_debugbus_block *block = priv;
-	int i, j;
-	/*
-	 * Total number of VBIF data words considering 3 sections:
-	 * 2 arbiter blocks of 16 words
-	 * 5 AXI XIN blocks of 18 dwords each
-	 * 4 core clock side XIN blocks of 12 dwords each
-	 */
-	unsigned int dwords = (16 * A6XX_NUM_AXI_ARB_BLOCKS) +
-			(18 * A6XX_NUM_XIN_AXI_BLOCKS) +
-			(12 * A6XX_NUM_XIN_CORE_BLOCKS);
-	unsigned int *data = (unsigned int *)(buf + sizeof(*header));
-	size_t size;
-	unsigned int reg_clk;
-
-	size = (dwords * sizeof(unsigned int)) + sizeof(*header);
-
-	if (remain < size) {
-		SNAPSHOT_ERR_NOMEM(device, "DEBUGBUS");
-		return 0;
-	}
-	header->id = block->block_id;
-	header->count = dwords;
-
-	kgsl_regread(device, A6XX_VBIF_CLKON, &reg_clk);
-	kgsl_regwrite(device, A6XX_VBIF_CLKON, reg_clk |
-			(A6XX_VBIF_CLKON_FORCE_ON_TESTBUS_MASK <<
-			A6XX_VBIF_CLKON_FORCE_ON_TESTBUS_SHIFT));
-	kgsl_regwrite(device, A6XX_VBIF_TEST_BUS1_CTRL0, 0);
-	kgsl_regwrite(device, A6XX_VBIF_TEST_BUS_OUT_CTRL,
-			(A6XX_VBIF_TEST_BUS_OUT_CTRL_EN_MASK <<
-			A6XX_VBIF_TEST_BUS_OUT_CTRL_EN_SHIFT));
-
-	for (i = 0; i < A6XX_NUM_AXI_ARB_BLOCKS; i++) {
-		kgsl_regwrite(device, A6XX_VBIF_TEST_BUS2_CTRL0,
-			(1 << (i + 16)));
-		for (j = 0; j < 16; j++) {
-			kgsl_regwrite(device, A6XX_VBIF_TEST_BUS2_CTRL1,
-				((j & A6XX_VBIF_TEST_BUS2_CTRL1_DATA_SEL_MASK)
-				<< A6XX_VBIF_TEST_BUS2_CTRL1_DATA_SEL_SHIFT));
-			kgsl_regread(device, A6XX_VBIF_TEST_BUS_OUT,
-					data);
-			data++;
-		}
-	}
-
-	/* XIN blocks AXI side */
-	for (i = 0; i < A6XX_NUM_XIN_AXI_BLOCKS; i++) {
-		kgsl_regwrite(device, A6XX_VBIF_TEST_BUS2_CTRL0, 1 << i);
-		for (j = 0; j < 18; j++) {
-			kgsl_regwrite(device, A6XX_VBIF_TEST_BUS2_CTRL1,
-				((j & A6XX_VBIF_TEST_BUS2_CTRL1_DATA_SEL_MASK)
-				<< A6XX_VBIF_TEST_BUS2_CTRL1_DATA_SEL_SHIFT));
-			kgsl_regread(device, A6XX_VBIF_TEST_BUS_OUT,
-				data);
-			data++;
-		}
-	}
-	kgsl_regwrite(device, A6XX_VBIF_TEST_BUS2_CTRL0, 0);
-
-	/* XIN blocks core clock side */
-	for (i = 0; i < A6XX_NUM_XIN_CORE_BLOCKS; i++) {
-		kgsl_regwrite(device, A6XX_VBIF_TEST_BUS1_CTRL0, 1 << i);
-		for (j = 0; j < 12; j++) {
-			kgsl_regwrite(device, A6XX_VBIF_TEST_BUS1_CTRL1,
-				((j & A6XX_VBIF_TEST_BUS1_CTRL1_DATA_SEL_MASK)
-				<< A6XX_VBIF_TEST_BUS1_CTRL1_DATA_SEL_SHIFT));
-			kgsl_regread(device, A6XX_VBIF_TEST_BUS_OUT,
-				data);
-			data++;
-		}
-	}
-	/* restore the clock of VBIF */
-	kgsl_regwrite(device, A6XX_VBIF_CLKON, reg_clk);
 	return size;
 }
 
@@ -1405,16 +1279,10 @@ static void a6xx_snapshot_debugbus(struct adreno_device *adreno_dev,
 	 * default path if GPU uses GBIF.
 	 * GBIF uses exactly same ID as of VBIF so use it as it is.
 	 */
-	if (adreno_has_gbif(adreno_dev))
-		kgsl_snapshot_add_section(device,
-			KGSL_SNAPSHOT_SECTION_DEBUGBUS,
-			snapshot, a6xx_snapshot_dbgc_debugbus_block,
-			(void *) &a6xx_vbif_debugbus_blocks);
-	else
-		kgsl_snapshot_add_section(device,
-			KGSL_SNAPSHOT_SECTION_DEBUGBUS,
-			snapshot, a6xx_snapshot_vbif_debugbus_block,
-			(void *) &a6xx_vbif_debugbus_blocks);
+	kgsl_snapshot_add_section(device,
+		KGSL_SNAPSHOT_SECTION_DEBUGBUS,
+		snapshot, a6xx_snapshot_dbgc_debugbus_block,
+		(void *) &a6xx_vbif_debugbus_blocks);
 
 	/* Dump the CX debugbus data if the block exists */
 	if (adreno_is_cx_dbgc_register(device, A6XX_CX_DBGC_CFG_DBGBUS_SEL_A)) {
@@ -1429,12 +1297,11 @@ static void a6xx_snapshot_debugbus(struct adreno_device *adreno_dev,
 		 * GBIF uses exactly same ID as of VBIF so use
 		 * it as it is.
 		 */
-		if (adreno_has_gbif(adreno_dev))
-			kgsl_snapshot_add_section(device,
-				KGSL_SNAPSHOT_SECTION_DEBUGBUS,
-				snapshot,
-				a6xx_snapshot_cx_dbgc_debugbus_block,
-				(void *) &a6xx_vbif_debugbus_blocks);
+		kgsl_snapshot_add_section(device,
+			KGSL_SNAPSHOT_SECTION_DEBUGBUS,
+			snapshot,
+			a6xx_snapshot_cx_dbgc_debugbus_block,
+			(void *) &a6xx_vbif_debugbus_blocks);
 	}
 }
 
@@ -1586,24 +1453,14 @@ void a6xx_snapshot(struct adreno_device *adreno_dev,
 	if (!gx_on)
 		return;
 
-	if (adreno_is_a610(adreno_dev))
-		adreno_snapshot_registers(device, snapshot,
-			a6xx_gmu_wrapper_registers,
-			ARRAY_SIZE(a6xx_gmu_wrapper_registers) / 2);
-
 	/* Dump the registers which get affected by crash dumper trigger */
 	kgsl_snapshot_add_section(device, KGSL_SNAPSHOT_SECTION_REGS,
 		snapshot, a6xx_snapshot_pre_crashdump_regs, NULL);
 
 	/* Dump vbif registers as well which get affected by crash dumper */
-	if (!adreno_has_gbif(adreno_dev))
-		adreno_snapshot_vbif_registers(device, snapshot,
-			a6xx_vbif_snapshot_registers,
-			ARRAY_SIZE(a6xx_vbif_snapshot_registers));
-	else
-		adreno_snapshot_registers(device, snapshot,
-			a6xx_gbif_registers,
-			ARRAY_SIZE(a6xx_gbif_registers) / 2);
+	adreno_snapshot_registers(device, snapshot,
+		a6xx_gbif_registers,
+		ARRAY_SIZE(a6xx_gbif_registers) / 2);
 
 	/* Try to run the crash dumper */
 	if (sptprac_on)
@@ -1614,14 +1471,9 @@ void a6xx_snapshot(struct adreno_device *adreno_dev,
 			snapshot, a6xx_snapshot_registers, &a6xx_reg_list[i]);
 	}
 
-	if (adreno_is_a615_family(adreno_dev) || adreno_is_a630(adreno_dev))
-		adreno_snapshot_registers(device, snapshot,
-			a630_rscc_snapshot_registers,
-			ARRAY_SIZE(a630_rscc_snapshot_registers) / 2);
-	else if (adreno_is_a640(adreno_dev) || adreno_is_a680(adreno_dev))
-		adreno_snapshot_registers(device, snapshot,
-			a6xx_rscc_snapshot_registers,
-			ARRAY_SIZE(a6xx_rscc_snapshot_registers) / 2);
+	adreno_snapshot_registers(device, snapshot,
+		a6xx_rscc_snapshot_registers,
+		ARRAY_SIZE(a6xx_rscc_snapshot_registers) / 2);
 
 	/* CP_SQE indexed registers */
 	kgsl_snapshot_indexed_registers(device, snapshot,

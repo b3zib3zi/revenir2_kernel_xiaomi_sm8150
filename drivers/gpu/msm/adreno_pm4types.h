@@ -250,11 +250,11 @@ static inline uint cp_type7_packet(uint opcode, uint cnt)
 /* dword base address of the GFX decode space */
 #define SUBBLOCK_OFFSET(reg) ((unsigned int)((reg) - (0x2000)))
 
+/* event for CP_EVENT_WRITE */
+#define CACHE_FLUSH_TS 4
+
 /* gmem command buffer length */
 #define CP_REG(reg) ((0x4 << 16) | (SUBBLOCK_OFFSET(reg)))
-
-/* Return true if the hardware uses the legacy (A4XX and older) PM4 format */
-#define ADRENO_LEGACY_PM4(_d) (ADRENO_GPUREV(_d) < 500)
 
 /**
  * cp_packet - Generic CP packet to support different opcodes on
@@ -266,9 +266,6 @@ static inline uint cp_type7_packet(uint opcode, uint cnt)
 static inline uint cp_packet(struct adreno_device *adreno_dev,
 				int opcode, uint size)
 {
-	if (ADRENO_LEGACY_PM4(adreno_dev))
-		return cp_type3_packet(opcode, size);
-
 	return cp_type7_packet(opcode, size);
 }
 
@@ -283,9 +280,6 @@ static inline uint cp_packet(struct adreno_device *adreno_dev,
 static inline uint cp_mem_packet(struct adreno_device *adreno_dev,
 				int opcode, uint size, uint num_mem)
 {
-	if (ADRENO_LEGACY_PM4(adreno_dev))
-		return cp_type3_packet(opcode, size);
-
 	return cp_type7_packet(opcode, size + num_mem);
 }
 
@@ -315,12 +309,8 @@ static inline uint cp_gpuaddr(struct adreno_device *adreno_dev,
 {
 	uint *start = cmds;
 
-	if (ADRENO_LEGACY_PM4(adreno_dev))
-		*cmds++ = (uint)gpuaddr;
-	else {
-		*cmds++ = lower_32_bits(gpuaddr);
-		*cmds++ = upper_32_bits(gpuaddr);
-	}
+	*cmds++ = lower_32_bits(gpuaddr);
+	*cmds++ = upper_32_bits(gpuaddr);
 	return cmds - start;
 }
 
@@ -333,9 +323,6 @@ static inline uint cp_gpuaddr(struct adreno_device *adreno_dev,
 static inline uint cp_register(struct adreno_device *adreno_dev,
 			unsigned int reg, unsigned int size)
 {
-	if (ADRENO_LEGACY_PM4(adreno_dev))
-		return cp_type0_packet(reg, size);
-
 	return cp_type4_packet(reg, size);
 }
 
@@ -349,11 +336,7 @@ static inline uint cp_wait_for_me(struct adreno_device *adreno_dev,
 {
 	uint *start = cmds;
 
-	if (ADRENO_LEGACY_PM4(adreno_dev)) {
-		*cmds++ = cp_type3_packet(CP_WAIT_FOR_ME, 1);
-		*cmds++ = 0;
-	} else
-		*cmds++ = cp_type7_packet(CP_WAIT_FOR_ME, 0);
+	*cmds++ = cp_type7_packet(CP_WAIT_FOR_ME, 0);
 
 	return cmds - start;
 }
@@ -368,11 +351,7 @@ static inline uint cp_wait_for_idle(struct adreno_device *adreno_dev,
 {
 	uint *start = cmds;
 
-	if (ADRENO_LEGACY_PM4(adreno_dev)) {
-		*cmds++ = cp_type3_packet(CP_WAIT_FOR_IDLE, 1);
-		*cmds++ = 0;
-	} else
-		*cmds++ = cp_type7_packet(CP_WAIT_FOR_IDLE, 0);
+	*cmds++ = cp_type7_packet(CP_WAIT_FOR_IDLE, 0);
 
 	return cmds - start;
 }
@@ -388,15 +367,10 @@ static inline uint cp_invalidate_state(struct adreno_device *adreno_dev,
 {
 	uint *start = cmds;
 
-	if (ADRENO_GPUREV(adreno_dev) < 500) {
-		*cmds++ = cp_type3_packet(CP_INVALIDATE_STATE, 1);
-		*cmds++ = 0x7fff;
-	} else {
-		*cmds++ = cp_type7_packet(CP_SET_DRAW_STATE, 3);
-		*cmds++ = 0x40000;
-		*cmds++ = 0;
-		*cmds++ = 0;
-	}
+	*cmds++ = cp_type7_packet(CP_SET_DRAW_STATE, 3);
+	*cmds++ = 0x40000;
+	*cmds++ = 0;
+	*cmds++ = 0;
 
 	return cmds - start;
 }

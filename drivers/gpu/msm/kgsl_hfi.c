@@ -193,7 +193,6 @@ static int hfi_queue_write(struct gmu_device *gmu, uint32_t queue_idx,
 void hfi_init(struct kgsl_hfi *hfi, struct gmu_memdesc *mem_addr,
 		uint32_t queue_sz_bytes)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(hfi->kgsldev);
 	int i;
 	struct hfi_queue_table *tbl;
 	struct hfi_queue_header *hdr;
@@ -207,17 +206,6 @@ void hfi_init(struct kgsl_hfi *hfi, struct gmu_memdesc *mem_addr,
 		{ HFI_DBG_IDX, HFI_DBG_PRI, HFI_QUEUE_STATUS_ENABLED },
 		{ HFI_DSP_IDX_0, HFI_DSP_PRI_0, HFI_QUEUE_STATUS_DISABLED },
 	};
-
-	/*
-	 * Overwrite the queue IDs for A630, A615 and A616 as they use
-	 * legacy firmware. Legacy firmware has different queue IDs for
-	 * message, debug and dispatch queues.
-	 */
-	if (adreno_is_a630(adreno_dev) || adreno_is_a615_family(adreno_dev)) {
-		queue[HFI_MSG_ID].idx = HFI_MSG_IDX_LEGACY;
-		queue[HFI_DBG_ID].idx = HFI_DBG_IDX_LEGACY;
-		queue[HFI_DSP_ID_0].idx = HFI_DSP_IDX_0_LEGACY;
-	}
 
 	/* Fill Table Header */
 	tbl = mem_addr->hostptr;
@@ -362,19 +350,6 @@ static int hfi_send_generic_req(struct gmu_device *gmu, uint32_t queue,
 				ret_cmd.results[2]);
 
 	return ret_cmd.results[2] ? -EINVAL : 0;
-}
-
-static int hfi_send_gmu_init(struct gmu_device *gmu, uint32_t boot_state)
-{
-	struct hfi_gmu_init_cmd cmd = {
-		.hdr = CMD_MSG_HDR(H2F_MSG_INIT, sizeof(cmd)),
-		.seg_id = 0,
-		.dbg_buffer_addr = (unsigned int) gmu->dump_mem->gmuaddr,
-		.dbg_buffer_size = (unsigned int) gmu->dump_mem->size,
-		.boot_state = boot_state,
-	};
-
-	return hfi_send_generic_req(gmu, HFI_CMD_ID, &cmd);
 }
 
 static int hfi_get_fw_version(struct gmu_device *gmu,
@@ -708,12 +683,6 @@ int hfi_start(struct kgsl_device *device,
 				i, hdr->read_index, hdr->write_index);
 			hdr->read_index = hdr->write_index;
 		}
-	}
-
-	if (!adreno_is_a640(adreno_dev) && !adreno_is_a680(adreno_dev)) {
-		result = hfi_send_gmu_init(gmu, boot_state);
-		if (result)
-			return result;
 	}
 
 	result = hfi_verify_fw_version(device, gmu);

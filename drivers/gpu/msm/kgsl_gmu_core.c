@@ -31,7 +31,6 @@ static const struct {
 	enum gmu_coretype type;
 } gmu_subtypes[] = {
 		{"qcom,gpu-gmu", &gmu_ops, GMU_CORE_TYPE_CM3},
-		{"qcom,gpu-rgmu", &rgmu_ops, GMU_CORE_TYPE_PCC},
 };
 
 struct oob_entry {
@@ -113,12 +112,7 @@ bool gmu_core_gpmu_isenabled(struct kgsl_device *device)
 
 bool gmu_core_scales_bandwidth(struct kgsl_device *device)
 {
-	if (device->gmu_core.type == GMU_CORE_TYPE_PCC)
-		return false;
-	else
-		return gmu_core_gpmu_isenabled(device) &&
-		(adreno_is_a640(ADRENO_DEVICE(device)) ||
-			adreno_is_a680(ADRENO_DEVICE(device)));
+	return gmu_core_gpmu_isenabled(device);
 }
 
 int gmu_core_start(struct kgsl_device *device)

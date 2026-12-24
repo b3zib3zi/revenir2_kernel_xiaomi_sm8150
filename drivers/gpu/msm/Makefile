@@ -14,7 +14,6 @@ msm_kgsl_core-y = \
 	kgsl_pool.o \
 	kgsl_gmu_core.o \
 	kgsl_gmu.o \
-	kgsl_rgmu.o \
 	kgsl_hfi.o
 
 msm_kgsl_core-$(CONFIG_QCOM_KGSL_IOMMU) += kgsl_iommu.o
@@ -29,19 +28,10 @@ msm_adreno-y += \
 	adreno_dispatch.o \
 	adreno_snapshot.o \
 	adreno_trace.o \
-	adreno_a3xx.o \
-	adreno_a4xx.o \
-	adreno_a5xx.o \
 	adreno_a6xx.o \
-	adreno_a3xx_snapshot.o \
-	adreno_a4xx_snapshot.o \
-	adreno_a5xx_snapshot.o \
 	adreno_a6xx_snapshot.o \
-	adreno_a4xx_preempt.o \
-	adreno_a5xx_preempt.o \
 	adreno_a6xx_preempt.o \
 	adreno_a6xx_gmu.o \
-	adreno_a6xx_rgmu.o \
 	adreno_sysfs.o \
 	adreno.o \
 	adreno_cp_parser.o \

@@ -58,20 +58,10 @@
 #define  WLED_CTRL_SWITCH_FREQ_MASK	GENMASK(3, 0)
 
 #define WLED_CTRL_OVP			0x4d
-#define  WLED_CTRL_OVP_MASK		GENMASK(1, 0)
 #define  WLED5_CTRL_OVP_MASK		GENMASK(3, 0)
 
 #define WLED_CTRL_ILIM			0x4e
 #define  WLED_CTRL_ILIM_MASK		GENMASK(2, 0)
-
-#define WLED_CTRL_SHORT_PROTECT		0x5e
-#define  WLED_CTRL_SHORT_EN_MASK	BIT(7)
-
-#define WLED_CTRL_SEC_ACCESS		0xd0
-#define  WLED_CTRL_SEC_UNLOCK		0xa5
-
-#define WLED_CTRL_TEST1			0xe2
-#define  WLED_EXT_FET_DTEST2		0x09
 
 /* WLED sink registers */
 #define WLED_SINK_CURR_SINK_EN		0x46
@@ -86,20 +76,8 @@
 #define  WLED_SINK_SYNC_LED4		BIT(3)
 #define  WLED_SINK_SYNC_CLEAR		0x00
 
-#define WLED_SINK_MOD_EN_REG(n)		(0x50 + (n * 0x10))
-#define  WLED_SINK_REG_STR_MOD_MASK	BIT(7)
-#define  WLED_SINK_REG_STR_MOD_EN	BIT(7)
-
-#define WLED_SINK_SYNC_DLY_REG(n)	(0x51 + (n * 0x10))
-#define  WLED_SINK_SYNC_DLY_MASK	GENMASK(2, 0)
-#define WLED_SINK_FS_CURR_REG(n)	(0x52 + (n * 0x10))
 #define  WLED_SINK_FS_MASK		GENMASK(3, 0)
 
-#define WLED_SINK_CABC_REG(n)		(0x56 + (n * 0x10))
-#define  WLED_SINK_CABC_MASK		BIT(7)
-#define  WLED_SINK_CABC_EN		BIT(7)
-
-#define WLED_SINK_BRIGHT_LSB_REG(n)	(0x57 + (n * 0x10))
 #define WLED_SINK_BRIGHT_MSB_REG(n)	(0x58 + (n * 0x10))
 
 /* WLED5 specific control registers */
@@ -184,22 +162,10 @@
 
 #define  WLED5_SINK_FLASH_SHDN_CLR_REG	0xb6
 
-enum wled_version {
-	WLED_PMI8998 = 4,
-	WLED_PM660L,
-	WLED_PM8150L,
-};
-
 enum wled_flash_mode {
 	WLED_FLASH_OFF,
 	WLED_PRE_FLASH,
 	WLED_FLASH,
-};
-
-static const int version_table[] = {
-	[0] = WLED_PMI8998,
-	[1] = WLED_PM660L,
-	[2] = WLED_PM8150L,
 };
 
 struct wled_config {
@@ -230,16 +196,12 @@ struct wled {
 	struct power_supply *bms_psy;
 	struct mutex lock;
 	struct wled_config cfg;
-	ktime_t last_sc_event_time;
 	ktime_t start_ovp_fault_time;
 	u16 sink_addr;
 	u16 ctrl_addr;
 	u16 auto_calibration_ovp_count;
 	u32 brightness;
 	u32 max_brightness;
-	u32 sc_count;
-	const int *version;
-	int sc_irq;
 	int ovp_irq;
 	int flash_irq;
 	int pre_flash_irq;
@@ -284,22 +246,6 @@ static const u8 wled5_brt_wid_sel_reg[MOD_MAX] = {
 
 static int wled_flash_setup(struct wled *wled);
 
-static inline bool is_wled4(struct wled *wled)
-{
-	if (*wled->version == WLED_PMI8998 || *wled->version == WLED_PM660L)
-		return true;
-
-	return false;
-}
-
-static inline bool is_wled5(struct wled *wled)
-{
-	if (*wled->version == WLED_PM8150L)
-		return true;
-
-	return false;
-}
-
 static int wled_module_enable(struct wled *wled, int val)
 {
 	int rc;
@@ -309,13 +255,11 @@ static int wled_module_enable(struct wled *wled, int val)
 		return 0;
 
 	/* Force HFRC off */
-	if (*wled->version == WLED_PM8150L) {
-		reg = val ? 0 : 3;
-		rc = regmap_write(wled->regmap, wled->ctrl_addr +
-				  WLED5_CTRL_PBUS_WRITE_SYNC_CTL, reg);
-		if (rc < 0)
-			return rc;
-	}
+	reg = val ? 0 : 3;
+	rc = regmap_write(wled->regmap, wled->ctrl_addr +
+			  WLED5_CTRL_PBUS_WRITE_SYNC_CTL, reg);
+	if (rc < 0)
+		return rc;
 
 	rc = regmap_update_bits(wled->regmap, wled->ctrl_addr +
 			WLED_CTRL_MOD_ENABLE, WLED_CTRL_MOD_EN_MASK,
@@ -324,7 +268,7 @@ static int wled_module_enable(struct wled *wled, int val)
 		return rc;
 
 	/* Force HFRC off */
-	if (*wled->version == WLED_PM8150L && val) {
+	if (val) {
 		rc = regmap_write(wled->regmap, wled->sink_addr +
 				  WLED5_SINK_FLASH_SHDN_CLR_REG, 0);
 		if (rc < 0)
@@ -465,36 +409,9 @@ static int wled5_set_brightness(struct wled *wled, u16 brightness)
 	return rc;
 }
 
-static int wled4_set_brightness(struct wled *wled, u16 brightness)
-{
-	int rc, i;
-	u16 low_limit = wled->max_brightness * 4 / 1000;
-	u8 string_cfg = wled->cfg.string_cfg;
-	u8 v[2];
-
-	/* WLED4's lower limit of operation is 0.4% */
-	if (brightness > 0 && brightness < low_limit)
-		brightness = low_limit;
-
-	v[0] = brightness & 0xff;
-	v[1] = (brightness >> 8) & 0xf;
-
-	for (i = 0; (string_cfg >> i) != 0; i++) {
-		rc = regmap_bulk_write(wled->regmap, wled->sink_addr +
-				WLED_SINK_BRIGHT_LSB_REG(i), v, 2);
-		if (rc < 0)
-			return rc;
-	}
-
-	return 0;
-}
-
 static int wled_set_brightness(struct wled *wled, u16 brightness)
 {
-	if (is_wled4(wled))
-		return wled4_set_brightness(wled, brightness);
-	else if (is_wled5(wled))
-		return wled5_set_brightness(wled, brightness);
+	return wled5_set_brightness(wled, brightness);
 
 	return 0;
 }
@@ -518,13 +435,11 @@ static int wled_update_status(struct backlight_device *bl)
 			goto unlock_mutex;
 		}
 
-		if (is_wled5(wled)) {
-			rc = wled5_sample_hold_control(wled, brightness, false);
-			if (rc < 0) {
-				pr_err("wled disabling sample and hold failed rc:%d\n",
-					rc);
-				goto unlock_mutex;
-			}
+		rc = wled5_sample_hold_control(wled, brightness, false);
+		if (rc < 0) {
+			pr_err("wled disabling sample and hold failed rc:%d\n",
+				rc);
+			goto unlock_mutex;
 		}
 
 		if (!!brightness != wled->prev_state) {
@@ -535,13 +450,11 @@ static int wled_update_status(struct backlight_device *bl)
 			}
 		}
 
-		if (is_wled5(wled)) {
-			rc = wled5_sample_hold_control(wled, brightness, true);
-			if (rc < 0) {
-				pr_err("wled enabling sample and hold failed rc:%d\n",
-					rc);
-				goto unlock_mutex;
-			}
+		rc = wled5_sample_hold_control(wled, brightness, true);
+		if (rc < 0) {
+			pr_err("wled enabling sample and hold failed rc:%d\n",
+				rc);
+			goto unlock_mutex;
 		}
 	} else {
 		rc = wled_module_enable(wled, brightness);
@@ -553,69 +466,11 @@ static int wled_update_status(struct backlight_device *bl)
 
 	wled->prev_state = !!brightness;
 
-	if (is_wled4(wled)) {
-		rc = wled_sync_toggle(wled);
-		if (rc < 0) {
-			pr_err("wled sync failed rc:%d\n", rc);
-			goto unlock_mutex;
-		}
-	}
-
 	wled->brightness = brightness;
 
 unlock_mutex:
 	mutex_unlock(&wled->lock);
 	return rc;
-}
-
-#define WLED_SC_DLY_MS			20
-#define WLED_SC_CNT_MAX			5
-#define WLED_SC_RESET_CNT_DLY_US	1000000
-static irqreturn_t wled_sc_irq_handler(int irq, void *_wled)
-{
-	struct wled *wled = _wled;
-	int rc;
-	u32 val;
-	s64 elapsed_time;
-
-	rc = regmap_read(wled->regmap,
-		wled->ctrl_addr + WLED_CTRL_FAULT_STATUS, &val);
-	if (rc < 0) {
-		pr_err("Error in reading WLED_FAULT_STATUS rc=%d\n", rc);
-		return IRQ_HANDLED;
-	}
-
-	wled->sc_count++;
-	pr_err("WLED short circuit detected %d times fault_status=%x\n",
-		wled->sc_count, val);
-	mutex_lock(&wled->lock);
-	rc = wled_module_enable(wled, false);
-	if (rc < 0) {
-		pr_err("wled disable failed rc:%d\n", rc);
-		goto unlock_mutex;
-	}
-
-	elapsed_time = ktime_us_delta(ktime_get(),
-				wled->last_sc_event_time);
-	if (elapsed_time > WLED_SC_RESET_CNT_DLY_US) {
-		wled->sc_count = 0;
-	} else if (wled->sc_count > WLED_SC_CNT_MAX) {
-		pr_err("SC trigged %d times, disabling WLED forever!\n",
-			wled->sc_count);
-		goto unlock_mutex;
-	}
-
-	wled->last_sc_event_time = ktime_get();
-
-	msleep(WLED_SC_DLY_MS);
-	rc = wled_module_enable(wled, true);
-	if (rc < 0)
-		pr_err("wled enable failed rc:%d\n", rc);
-
-unlock_mutex:
-	mutex_unlock(&wled->lock);
-
-	return IRQ_HANDLED;
 }
 
 static int wled5_cabc_config(struct wled *wled, bool enable)
@@ -636,29 +491,6 @@ static int wled5_cabc_config(struct wled *wled, bool enable)
 	}
 
 	if (!wled->cfg.cabc_sel)
-		wled->cabc_disabled = true;
-
-	return 0;
-}
-
-static int wled4_cabc_config(struct wled *wled, bool enable)
-{
-	int i, rc;
-	u8 reg;
-
-	if (wled->cabc_disabled)
-		return 0;
-
-	for (i = 0; (wled->cfg.string_cfg >> i) != 0; i++) {
-		reg = enable ? WLED_SINK_CABC_EN : 0;
-		rc = regmap_update_bits(wled->regmap, wled->sink_addr +
-				WLED_SINK_CABC_REG(i),
-				WLED_SINK_CABC_MASK, reg);
-		if (rc < 0)
-			return rc;
-	}
-
-	if (!wled->cfg.en_cabc)
 		wled->cabc_disabled = true;
 
 	return 0;
@@ -689,10 +521,7 @@ static int wled_get_ovp_fault_status(struct wled *wled, bool *fault_set)
 	if (int_rt_sts & WLED_CTRL_OVP_FLT_RT_STS_BIT)
 		*fault_set = true;
 
-	if (is_wled4(wled) && (fault_sts & WLED_CTRL_OVP_FAULT_BIT))
-		*fault_set = true;
-	else if (is_wled5(wled) && (fault_sts & (WLED_CTRL_OVP_FAULT_BIT |
-					WLED5_CTRL_OVP_PRE_ALARM_BIT)))
+	if (fault_sts & (WLED_CTRL_OVP_FAULT_BIT | WLED5_CTRL_OVP_PRE_ALARM_BIT))
 		*fault_set = true;
 
 	if (*fault_set)
@@ -707,11 +536,6 @@ static void wled_get_ovp_delay(struct wled *wled, int *delay_time_us)
 	int rc;
 	u32 val;
 	u8 ovp_timer_ms[8] = {1, 2, 4, 8, 12, 16, 20, 24};
-
-	if (is_wled4(wled)) {
-		*delay_time_us = WLED_SOFT_START_DLY_US;
-		return;
-	}
 
 	/* For WLED5, get the delay based on OVP timer */
 	rc = regmap_read(wled->regmap, wled->ctrl_addr +
@@ -730,7 +554,7 @@ static int wled_auto_calibrate(struct wled *wled)
 {
 	int rc = 0, i, delay_time_us;
 	u32 sink_config = 0;
-	u8 reg = 0, sink_test = 0, sink_valid = 0;
+	u8 sink_test = 0, sink_valid = 0;
 	u8 string_cfg = wled->cfg.string_cfg;
 	bool fault_set;
 
@@ -858,33 +682,12 @@ static int wled_auto_calibrate(struct wled *wled)
 		goto failed_calib;
 	}
 
-	if (is_wled5(wled)) {
-		/* Update the flash sink configuration as well */
-		rc = regmap_update_bits(wled->regmap,
-				wled->sink_addr + WLED5_SINK_FLASH_SINK_EN_REG,
-				WLED_SINK_CURR_SINK_MASK, sink_config);
-		if (rc < 0)
-			return rc;
-	}
-
-	/* MODULATOR_EN setting for valid sinks */
-	if (is_wled4(wled)) {
-		for (i = 0; (string_cfg >> i) != 0; i++) {
-			/* disable modulator_en for unused sink */
-			if (sink_config & (1 << (WLED_SINK_CURR_SINK_SHFT + i)))
-				reg = WLED_SINK_REG_STR_MOD_EN;
-			else
-				reg = 0x0;
-
-			rc = regmap_write(wled->regmap, wled->sink_addr +
-					WLED_SINK_MOD_EN_REG(i), reg);
-			if (rc < 0) {
-				pr_err("Failed to configure MODULATOR_EN rc=%d\n",
-					rc);
-				goto failed_calib;
-			}
-		}
-	}
+	/* Update the flash sink configuration as well */
+	rc = regmap_update_bits(wled->regmap,
+			wled->sink_addr + WLED5_SINK_FLASH_SINK_EN_REG,
+			WLED_SINK_CURR_SINK_MASK, sink_config);
+	if (rc < 0)
+		return rc;
 
 	/* Enable CABC if it needs to be enabled */
 	rc = wled->cabc_config(wled, true);
@@ -926,8 +729,6 @@ failed_calib:
 	return rc;
 }
 
-#define WLED_AUTO_CAL_OVP_COUNT		5
-#define WLED_AUTO_CAL_CNT_DLY_US	1000000	/* 1 second */
 static bool wled_auto_cal_required(struct wled *wled)
 {
 	s64 elapsed_time_us;
@@ -943,39 +744,23 @@ static bool wled_auto_cal_required(struct wled *wled)
 		return false;
 	}
 
-	if (is_wled5(wled)) {
-		/*
-		 * WLED5 has OVP fault density interrupt configuration i.e. to
-		 * count the number of OVP alarms for a certain duration before
-		 * triggering OVP fault interrupt. By default, number of OVP
-		 * fault events counted before an interrupt is fired is 32 and
-		 * the time interval is 12 ms. If we see more than one OVP fault
-		 * interrupt, then that should qualify for a real OVP fault
-		 * condition to run auto calibration algorithm.
-		 */
-
-		if (wled->auto_calibration_ovp_count > 1) {
-			elapsed_time_us = ktime_us_delta(ktime_get(),
-					wled->start_ovp_fault_time);
-			wled->auto_calibration_ovp_count = 0;
-			pr_debug("Elapsed time: %lld us\n", elapsed_time_us);
-			return true;
-		}
-		wled->auto_calibration_ovp_count++;
-	} else if (is_wled4(wled)) {
+	/*
+	 * WLED5 has OVP fault density interrupt configuration i.e. to
+	 * count the number of OVP alarms for a certain duration before
+	 * triggering OVP fault interrupt. By default, number of OVP
+	 * fault events counted before an interrupt is fired is 32 and
+	 * the time interval is 12 ms. If we see more than one OVP fault
+	 * interrupt, then that should qualify for a real OVP fault
+	 * condition to run auto calibration algorithm.
+	 */
+	if (wled->auto_calibration_ovp_count > 1) {
 		elapsed_time_us = ktime_us_delta(ktime_get(),
 				wled->start_ovp_fault_time);
-		if (elapsed_time_us > WLED_AUTO_CAL_CNT_DLY_US)
-			wled->auto_calibration_ovp_count = 0;
-		else
-			wled->auto_calibration_ovp_count++;
-
-		if (wled->auto_calibration_ovp_count >=
-				WLED_AUTO_CAL_OVP_COUNT) {
-			wled->auto_calibration_ovp_count = 0;
-			return true;
-		}
+		wled->auto_calibration_ovp_count = 0;
+		pr_debug("Elapsed time: %lld us\n", elapsed_time_us);
+		return true;
 	}
+	wled->auto_calibration_ovp_count++;
 
 	return false;
 }
@@ -1232,153 +1017,6 @@ static int wled5_setup(struct wled *wled)
 	return 0;
 }
 
-static int wled4_setup(struct wled *wled)
-{
-	int rc, temp, i;
-	u8 sink_en = 0;
-	u32 val;
-	u8 string_cfg = wled->cfg.string_cfg;
-
-	rc = regmap_update_bits(wled->regmap,
-			wled->ctrl_addr + WLED_CTRL_OVP,
-			WLED_CTRL_OVP_MASK, wled->cfg.ovp);
-	if (rc < 0)
-		return rc;
-
-	rc = regmap_update_bits(wled->regmap,
-			wled->ctrl_addr + WLED_CTRL_ILIM,
-			WLED_CTRL_ILIM_MASK, wled->cfg.boost_i_limit);
-	if (rc < 0)
-		return rc;
-
-	rc = regmap_update_bits(wled->regmap,
-			wled->ctrl_addr + WLED_CTRL_SWITCH_FREQ,
-			WLED_CTRL_SWITCH_FREQ_MASK, wled->cfg.switch_freq);
-	if (rc < 0)
-		return rc;
-
-	/* Per sink/string configuration */
-	for (i = 0; (string_cfg >> i) != 0; i++) {
-		if (string_cfg & BIT(i)) {
-			u16 addr = wled->sink_addr +
-					WLED_SINK_MOD_EN_REG(i);
-
-			rc = regmap_update_bits(wled->regmap, addr,
-					WLED_SINK_REG_STR_MOD_MASK,
-					WLED_SINK_REG_STR_MOD_EN);
-			if (rc < 0)
-				return rc;
-
-			addr = wled->sink_addr +
-					WLED_SINK_FS_CURR_REG(i);
-			rc = regmap_update_bits(wled->regmap, addr,
-					WLED_SINK_FS_MASK,
-					wled->cfg.fs_current);
-			if (rc < 0)
-				return rc;
-
-			addr = wled->sink_addr +
-					WLED_SINK_SYNC_DLY_REG(i);
-			rc = regmap_update_bits(wled->regmap, addr,
-						WLED_SINK_SYNC_DLY_MASK,
-						wled->cfg.sync_dly);
-			if (rc < 0)
-				return rc;
-
-			temp = i + WLED_SINK_CURR_SINK_SHFT;
-			sink_en |= 1 << temp;
-		}
-	}
-
-	rc = wled4_cabc_config(wled, wled->cfg.en_cabc);
-	if (rc < 0)
-		return rc;
-
-	rc = regmap_update_bits(wled->regmap,
-			wled->sink_addr + WLED_SINK_CURR_SINK_EN,
-			WLED_SINK_CURR_SINK_MASK, sink_en);
-	if (rc < 0)
-		return rc;
-
-	rc = wled_sync_toggle(wled);
-	if (rc < 0) {
-		pr_err("Failed to toggle sync reg rc:%d\n", rc);
-		return rc;
-	}
-
-	rc = wled_auto_calibrate_at_init(wled);
-	if (rc < 0)
-		return rc;
-
-	if (wled->sc_irq >= 0) {
-		rc = devm_request_threaded_irq(&wled->pdev->dev, wled->sc_irq,
-				NULL, wled_sc_irq_handler, IRQF_ONESHOT,
-				"wled_sc_irq", wled);
-		if (rc < 0) {
-			pr_err("Unable to request sc(%d) IRQ(err:%d)\n",
-				wled->sc_irq, rc);
-			return rc;
-		}
-
-		rc = regmap_update_bits(wled->regmap,
-				wled->ctrl_addr + WLED_CTRL_SHORT_PROTECT,
-				WLED_CTRL_SHORT_EN_MASK,
-				WLED_CTRL_SHORT_EN_MASK);
-		if (rc < 0)
-			return rc;
-	}
-
-	if (wled->cfg.ext_pfet_sc_pro_en) {
-		/* unlock the secure access register */
-		rc = regmap_write(wled->regmap, wled->ctrl_addr +
-				WLED_CTRL_SEC_ACCESS,
-				WLED_CTRL_SEC_UNLOCK);
-		if (rc < 0)
-			return rc;
-
-		rc = regmap_write(wled->regmap,
-				wled->ctrl_addr + WLED_CTRL_TEST1,
-				WLED_EXT_FET_DTEST2);
-		if (rc < 0)
-			return rc;
-	}
-
-	if (wled->ovp_irq >= 0) {
-		rc = devm_request_threaded_irq(&wled->pdev->dev, wled->ovp_irq,
-				NULL, wled_ovp_irq_handler, IRQF_ONESHOT,
-				"wled_ovp_irq", wled);
-		if (rc < 0) {
-			pr_err("Unable to request ovp(%d) IRQ(err:%d)\n",
-				wled->ovp_irq, rc);
-			return rc;
-		}
-
-		rc = regmap_read(wled->regmap, wled->ctrl_addr +
-				WLED_CTRL_MOD_ENABLE, &val);
-		/* disable the OVP irq only if the module is not enabled */
-		if (!rc && !(val & WLED_CTRL_MOD_EN_MASK)) {
-			disable_irq(wled->ovp_irq);
-			wled->ovp_irq_disabled = true;
-		}
-	}
-
-	return 0;
-}
-
-static const struct wled_config wled4_config_defaults = {
-	.boost_i_limit = 4,
-	.fs_current = 10,
-	.ovp = 1,
-	.switch_freq = 11,
-	.sync_dly = 2,
-	.string_cfg = 0xf,
-	.mod_sel = -EINVAL,
-	.cabc_sel = -EINVAL,
-	.en_cabc = 0,
-	.ext_pfet_sc_pro_en = 0,
-	.auto_calib_enabled = 0,
-};
-
 static const struct wled_config wled5_config_defaults = {
 	.boost_i_limit = 5,
 	.fs_current = 10,	/* 25 mA */
@@ -1396,15 +1034,6 @@ struct wled_var_cfg {
 	const u32 *values;
 	u32 (*fn)(u32);
 	int size;
-};
-
-static const u32 wled4_boost_i_limit_values[] = {
-	105, 280, 450, 620, 970, 1150, 1300, 1500,
-};
-
-static const struct wled_var_cfg wled4_boost_i_limit_cfg = {
-	.values = wled4_boost_i_limit_values,
-	.size = ARRAY_SIZE(wled4_boost_i_limit_values),
 };
 
 static inline u32 wled5_boost_i_limit_values_fn(u32 idx)
@@ -1425,24 +1054,6 @@ static const u32 wled_fs_current_values[] = {
 static const struct wled_var_cfg wled_fs_current_cfg = {
 	.values = wled_fs_current_values,
 	.size = ARRAY_SIZE(wled_fs_current_values),
-};
-
-static const u32 wled4_ovp_values[] = {
-	31100, 29600, 19600, 18100,
-};
-
-static const struct wled_var_cfg wled4_ovp_cfg = {
-	.values = wled4_ovp_values,
-	.size = ARRAY_SIZE(wled4_ovp_values),
-};
-
-static const u32 wled4_sync_dly_values[] = {
-	0, 200, 400, 600, 800, 1000, 1200, 1400,
-};
-
-static const struct wled_var_cfg wled4_sync_dly_cfg = {
-	.values = wled4_sync_dly_values,
-	.size = ARRAY_SIZE(wled4_sync_dly_values),
 };
 
 static inline u32 wled5_ovp_values_fn(u32 idx)
@@ -1863,10 +1474,6 @@ static int wled_flash_device_register(struct wled *wled)
 {
 	int rc, i, max_brightness = 0;
 
-	/* Not supported */
-	if (is_wled4(wled))
-		return 0;
-
 	spin_lock_init(&wled->flash_lock);
 
 	/* flash */
@@ -1924,10 +1531,6 @@ static int wled_flash_configure(struct wled *wled)
 	struct device_node *temp;
 	struct device *dev = &wled->pdev->dev;
 	const char *cdev_name;
-
-	/* Not supported */
-	if (is_wled4(wled))
-		return 0;
 
 	of_property_read_u32(wled->pdev->dev.of_node, "qcom,leds-per-string",
 		&wled->leds_per_string);
@@ -2141,38 +1744,6 @@ static int wled_configure(struct wled *wled, struct device *dev)
 	};
 
 	const struct wled_u32_opts *u32_opts;
-	const struct wled_u32_opts wled4_opts[] = {
-		{
-			.name = "qcom,boost-current-limit",
-			.val_ptr = &cfg->boost_i_limit,
-			.cfg = &wled4_boost_i_limit_cfg,
-		},
-		{
-			.name = "qcom,fs-current-limit",
-			.val_ptr = &cfg->fs_current,
-			.cfg = &wled_fs_current_cfg,
-		},
-		{
-			.name = "qcom,ovp",
-			.val_ptr = &cfg->ovp,
-			.cfg = &wled4_ovp_cfg,
-		},
-		{
-			.name = "qcom,switching-freq",
-			.val_ptr = &cfg->switch_freq,
-			.cfg = &wled_switch_freq_cfg,
-		},
-		{
-			.name = "qcom,string-cfg",
-			.val_ptr = &cfg->string_cfg,
-			.cfg = &wled_string_cfg,
-		},
-		{
-			.name = "qcom,sync-dly",
-			.val_ptr = &cfg->sync_dly,
-			.cfg = &wled4_sync_dly_cfg,
-		},
-	};
 
 	const struct wled_u32_opts wled5_opts[] = {
 		{
@@ -2256,20 +1827,10 @@ static int wled_configure(struct wled *wled, struct device *dev)
 		}
 	}
 
-	if (is_wled5(wled)) {
-		u32_opts = wled5_opts;
-		size = ARRAY_SIZE(wled5_opts);
-		*cfg = wled5_config_defaults;
-		wled->cabc_config = wled5_cabc_config;
-	} else if (is_wled4(wled)) {
-		u32_opts = wled4_opts;
-		size = ARRAY_SIZE(wled4_opts);
-		*cfg = wled4_config_defaults;
-		wled->cabc_config = wled4_cabc_config;
-	} else {
-		pr_err("Unknown WLED version %d\n", *wled->version);
-		return -EINVAL;
-	}
+	u32_opts = wled5_opts;
+	size = ARRAY_SIZE(wled5_opts);
+	*cfg = wled5_config_defaults;
+	wled->cabc_config = wled5_cabc_config;
 
 	for (i = 0; i < size; ++i) {
 		rc = of_property_read_u32(dev->of_node, u32_opts[i].name, &val);
@@ -2301,10 +1862,6 @@ static int wled_configure(struct wled *wled, struct device *dev)
 		if (of_property_read_bool(dev->of_node, bool_opts[i].name))
 			*bool_opts[i].val_ptr = true;
 	}
-
-	wled->sc_irq = platform_get_irq_byname(wled->pdev, "sc-irq");
-	if (wled->sc_irq < 0)
-		dev_dbg(&wled->pdev->dev, "sc irq is not used\n");
 
 	wled->ovp_irq = platform_get_irq_byname(wled->pdev, "ovp-irq");
 	if (wled->ovp_irq < 0)
@@ -2349,12 +1906,6 @@ static int wled_probe(struct platform_device *pdev)
 	wled->regmap = regmap;
 	wled->pdev = pdev;
 
-	wled->version = of_device_get_match_data(&pdev->dev);
-	if (!wled->version) {
-		dev_err(&pdev->dev, "Unknown device version\n");
-		return -ENODEV;
-	}
-
 	rc = wled_configure(wled, &pdev->dev);
 	if (rc < 0) {
 		dev_err(&pdev->dev, "wled configure failed rc:%d\n", rc);
@@ -2378,7 +1929,7 @@ static int wled_probe(struct platform_device *pdev)
 	wled->max_brightness = val;
 
 	/* For WLED5, when CABC is enabled, max brightness is 4095. */
-	if (is_wled5(wled) && wled->cfg.cabc_sel)
+	if (wled->cfg.cabc_sel)
 		wled->max_brightness = WLED_MAX_BRIGHTNESS_12B;
 
 	/*
@@ -2389,10 +1940,7 @@ static int wled_probe(struct platform_device *pdev)
 		wled->cfg.fs_current > 8)
 		wled->cfg.fs_current = 8;
 
-	if (is_wled4(wled))
-		rc = wled4_setup(wled);
-	else
-		rc = wled5_setup(wled);
+	rc = wled5_setup(wled);
 	if (rc < 0) {
 		dev_err(&pdev->dev, "wled setup failed rc:%d\n", rc);
 		return rc;
@@ -2426,10 +1974,7 @@ static int wled_probe(struct platform_device *pdev)
 }
 
 static const struct of_device_id wled_match_table[] = {
-	{ .compatible = "qcom,pmi8998-spmi-wled", .data = &version_table[0] },
-	{ .compatible = "qcom,pm8150l-spmi-wled", .data = &version_table[2] },
-	{ .compatible = "qcom,pm6150l-spmi-wled", .data = &version_table[2] },
-	{ .compatible = "qcom,pm660l-spmi-wled",  .data = &version_table[1] },
+	{ .compatible = "qcom,pm8150l-spmi-wled" },
 	{ },
 };
 

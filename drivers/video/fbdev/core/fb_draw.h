@@ -109,12 +109,8 @@ static inline u32 fb_shifted_pixels_mask_u32(struct fb_info *p, u32 index,
 		mask = 0xff << FB_LEFT_POS(p, 8);
 		mask = FB_SHIFT_LOW(p, mask, index & (bswapmask)) & mask;
 		mask = FB_SHIFT_HIGH(p, mask, index & ~(bswapmask));
-#if defined(__i386__) || defined(__x86_64__)
-		/* Shift argument is limited to 0 - 31 on x86 based CPU's */
-		if(index + bswapmask < 32)
-#endif
-			mask |= FB_SHIFT_HIGH(p, ~(u32)0,
-					(index + bswapmask) & ~(bswapmask));
+		mask |= FB_SHIFT_HIGH(p, ~(u32)0,
+				(index + bswapmask) & ~(bswapmask));
 	}
 	return mask;
 }
@@ -131,12 +127,8 @@ static inline unsigned long fb_shifted_pixels_mask_long(struct fb_info *p,
 		mask = 0xff << FB_LEFT_POS(p, 8);
 		mask = FB_SHIFT_LOW(p, mask, index & (bswapmask)) & mask;
 		mask = FB_SHIFT_HIGH(p, mask, index & ~(bswapmask));
-#if defined(__i386__) || defined(__x86_64__)
-		/* Shift argument is limited to 0 - 31 on x86 based CPU's */
-		if(index + bswapmask < BITS_PER_LONG)
-#endif
-			mask |= FB_SHIFT_HIGH(p, ~0UL,
-					(index + bswapmask) & ~(bswapmask));
+		mask |= FB_SHIFT_HIGH(p, ~0UL,
+				(index + bswapmask) & ~(bswapmask));
 	}
 	return mask;
 }
