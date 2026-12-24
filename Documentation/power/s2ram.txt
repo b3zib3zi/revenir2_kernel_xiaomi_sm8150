@@ -6,9 +6,8 @@
 1) Check suspend.sf.net, program s2ram there has long whitelist of
    "known ok" machines, along with tricks to use on each one.
 
-2) If that does not help, try reading tricks.txt and
-   video.txt. Perhaps problem is as simple as broken module, and
-   simple module unload can fix it.
+2) If that does not help, try reading tricks.txt. Perhaps problem is
+   as simple as broken module, and simple module unload can fix it.
 
 3) You can use Linus' TRACE_RESUME infrastructure, described below.
 

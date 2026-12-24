@@ -20,12 +20,6 @@ API described above should be used in new code.
 .. kernel-doc:: drivers/gpio/gpiolib-legacy.c
    :export:
 
-ACPI support
-============
-
-.. kernel-doc:: drivers/gpio/gpiolib-acpi.c
-   :export:
-
 Device tree support
 ===================
 

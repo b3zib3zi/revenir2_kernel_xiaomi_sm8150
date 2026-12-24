@@ -19,9 +19,6 @@ Parallel Port Devices
 .. kernel-doc:: drivers/tty/serial/serial_core.c
    :export:
 
-.. kernel-doc:: drivers/tty/serial/8250/8250_core.c
-   :export:
-
 Pulse-Width Modulation (PWM)
 ============================
 

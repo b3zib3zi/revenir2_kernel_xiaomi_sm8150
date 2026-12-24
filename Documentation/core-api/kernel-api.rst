@@ -41,12 +41,6 @@ String Manipulation
 .. kernel-doc:: lib/string.c
    :export:
 
-Bit Operations
---------------
-
-.. kernel-doc:: arch/x86/include/asm/bitops.h
-   :internal:
-
 Basic Kernel Library Functions
 ==============================
 
@@ -109,15 +103,6 @@ The Slab Cache
    :export:
 
 .. kernel-doc:: mm/util.c
-   :export:
-
-User Space Memory Access
-------------------------
-
-.. kernel-doc:: arch/x86/include/asm/uaccess.h
-   :internal:
-
-.. kernel-doc:: arch/x86/lib/usercopy_32.c
    :export:
 
 More Memory Management Functions
@@ -207,12 +192,6 @@ Interrupt Handling
 .. kernel-doc:: kernel/irq/manage.c
    :export:
 
-DMA Channels
-------------
-
-.. kernel-doc:: kernel/dma.c
-   :export:
-
 Resources Management
 --------------------
 
@@ -220,12 +199,6 @@ Resources Management
    :internal:
 
 .. kernel-doc:: kernel/resource.c
-   :export:
-
-MTRR Handling
--------------
-
-.. kernel-doc:: arch/x86/kernel/cpu/mtrr/main.c
    :export:
 
 Security Framework
