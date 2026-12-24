@@ -162,7 +162,7 @@ config TRACING_SUPPORT
 	# tracers anyway, they were tested to build and work. Note that new
 	# exceptions to this list aren't welcomed, better implement the
 	# irqflags tracing for your architecture.
-	depends on TRACE_IRQFLAGS_SUPPORT || PPC32
+	depends on TRACE_IRQFLAGS_SUPPORT
 	depends on STACKTRACE_SUPPORT
 	default y
 
@@ -197,7 +197,6 @@ config FUNCTION_GRAPH_TRACER
 	bool "Kernel Function Graph Tracer"
 	depends on HAVE_FUNCTION_GRAPH_TRACER
 	depends on FUNCTION_TRACER
-	depends on !X86_32 || !CC_OPTIMIZE_FOR_SIZE
 	default y
 	help
 	  Enable the kernel to trace a function at both its return
@@ -206,7 +205,6 @@ config FUNCTION_GRAPH_TRACER
 	  draw a call graph for each thread with some information like
 	  the return value. This is done by setting the current return
 	  address on the current task structure into a stack of calls.
-
 
 config PREEMPTIRQ_EVENTS
 	bool "Enable trace events for preempt and irq disable/enable"
@@ -624,19 +622,6 @@ config EVENT_TRACE_TEST_SYSCALLS
 	 TBD - enable a way to actually call the syscalls as we test their
 	       events
 
-config MMIOTRACE
-	bool "Memory mapped IO tracing"
-	depends on HAVE_MMIOTRACE_SUPPORT && PCI
-	select GENERIC_TRACER
-	help
-	  Mmiotrace traces Memory Mapped I/O access and is meant for
-	  debugging and reverse engineering. It is called from the ioremap
-	  implementation and works via page faults. Tracing is disabled by
-	  default and can be enabled at run-time.
-
-	  See Documentation/trace/mmiotrace.txt.
-	  If you are not helping to develop drivers, say N.
-
 config TRACING_MAP
 	bool
 	depends on ARCH_HAVE_NMI_SAFE_CMPXCHG
@@ -663,16 +648,6 @@ config HIST_TRIGGERS
 
 	  See Documentation/trace/events.txt.
 	  If in doubt, say N.
-
-config MMIOTRACE_TEST
-	tristate "Test module for mmiotrace"
-	depends on MMIOTRACE && m
-	help
-	  This is a dumb module for testing mmiotrace. It is very dangerous
-	  as it will write garbage to IO memory starting at a given address.
-	  However, it should be safe to use on e.g. unused portion of VRAM.
-
-	  Say N, unless you absolutely know what you are doing.
 
 config TRACEPOINT_BENCHMARK
         bool "Add tracepoint that benchmarks tracepoints"
@@ -702,7 +677,6 @@ config TRACEPOINT_BENCHMARK
 	      last=273 first=3672 max=632 min=273 avg=292 std=224 std^2=50411
 	      last=273 first=3672 max=632 min=273 avg=288 std=200 std^2=40389
 	      last=281 first=3672 max=632 min=273 avg=287 std=183 std^2=33666
-
 
 config RING_BUFFER_BENCHMARK
 	tristate "Ring buffer benchmark stress tester"
@@ -781,4 +755,3 @@ config TRACING_EVENTS_GPIO
 endif # FTRACE
 
 endif # TRACING_SUPPORT
-

@@ -1,6 +1,6 @@
 config HAVE_NET_DSA
 	def_bool y
-	depends on INET && NETDEVICES && !S390
+	depends on INET && NETDEVICES
 
 # Drivers must select NET_DSA and the appropriate tagging format
 

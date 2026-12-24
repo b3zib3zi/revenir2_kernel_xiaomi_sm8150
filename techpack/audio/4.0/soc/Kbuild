@@ -28,21 +28,6 @@ ifeq ($(KERNEL_BUILD), 0)
 		export
 		INCS    +=  -include $(AUDIO_ROOT)/config/litoautoconf.h
 	endif
-	ifeq ($(CONFIG_ARCH_ATOLL), y)
-		include $(AUDIO_ROOT)/4.0/config/atollauto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/4.0/config/atollautoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_TRINKET), y)
-		include $(AUDIO_ROOT)/config/sm6150auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sm6150autoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_QCS405), y)
-		include $(AUDIO_ROOT)/config/qcs405auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/qcs405autoconf.h
-	endif
 endif
 
 # As per target team, build is done as follows:
@@ -68,13 +53,6 @@ UAPI_INC :=	-I$(AUDIO_ROOT)/include/$(UAPI_DIR)
 ############ COMMON ############
 COMMON_DIR :=	include
 COMMON_INC :=	-I$(AUDIO_ROOT)/$(COMMON_DIR)
-
-ifeq ($(CONFIG_ARCH_ATOLL), y)
-		UAPI_DIR :=	uapi
-		UAPI_INC :=	-I$(AUDIO_ROOT)/4.0/include/$(UAPI_DIR)
-		COMMON_DIR :=	include
-		COMMON_INC :=	-I$(AUDIO_ROOT)/4.0/$(COMMON_DIR)
-endif
 
 ############ SoC Modules ############
 

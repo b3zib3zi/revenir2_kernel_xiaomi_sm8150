@@ -318,7 +318,7 @@ config IR_STREAMZAP
 
 config IR_WINBOND_CIR
 	tristate "Winbond IR remote control"
-	depends on (X86 && PNP) || COMPILE_TEST
+	depends on COMPILE_TEST
 	depends on RC_CORE
 	select NEW_LEDS
 	select LEDS_CLASS
@@ -379,7 +379,7 @@ config IR_TTUSBIR
 
 config IR_RX51
 	tristate "Nokia N900 IR transmitter diode"
-	depends on (OMAP_DM_TIMER && PWM_OMAP_DMTIMER && ARCH_OMAP2PLUS || COMPILE_TEST) && RC_CORE
+	depends on COMPILE_TEST && RC_CORE
 	---help---
 	   Say Y or M here if you want to enable support for the IR
 	   transmitter diode built in the Nokia N900 (RX51) device.
@@ -440,7 +440,7 @@ config IR_PWM_TX
 config RC_ST
 	tristate "ST remote control receiver"
 	depends on RC_CORE
-	depends on ARCH_STI || COMPILE_TEST
+	depends on COMPILE_TEST
 	---help---
 	   Say Y here if you want support for ST remote control driver
 	   which allows both IR and UHF RX.
@@ -486,7 +486,7 @@ config IR_SIR
 config IR_TANGO
 	tristate "Sigma Designs SMP86xx IR decoder"
 	depends on RC_CORE
-	depends on ARCH_TANGO || COMPILE_TEST
+	depends on COMPILE_TEST
 	---help---
 	   Adds support for the HW IR decoder embedded on Sigma Designs
 	   Tango-based systems (SMP86xx, SMP87xx).

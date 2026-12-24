@@ -1,7 +1,7 @@
 menu "Speakup console speech"
 
 config SPEAKUP
-	depends on VT && !MN10300
+	depends on VT
 	tristate "Speakup core"
 	---help---
 		This is the Speakup screen reader.  Think of it as a
@@ -30,7 +30,6 @@ config SPEAKUP
 		These drivers are not standalone drivers, but must be
 		used in conjunction with Speakup.  Think of them as
 		video cards for blind people.
-
 
 		The Dectalk pc driver can only be built as a module, and
 		requires software to be pre-loaded on to the card before
