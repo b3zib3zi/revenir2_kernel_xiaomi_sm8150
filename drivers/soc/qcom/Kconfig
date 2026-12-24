@@ -114,30 +114,6 @@ config QCOM_SMEM
 	  The driver provides an interface to items in a heap shared among all
 	  processors in a Qualcomm platform.
 
-config MSM_APM
-	bool "Qualcomm Technologies, Inc. platform specific APM driver"
-	help
-	  Platform specific driver to manage the power source of
-	  memory arrays. Interfaces with regulator drivers to ensure
-	  SRAM Vmin requirements are met across different performance
-	  levels.
-
-config MSM_SPM
-        bool "Driver support for SPM and AVS wrapper hardware"
-        help
-          Enables the support for SPM and AVS wrapper hardware on MSMs. SPM
-          hardware is used to manage the processor power during sleep. The
-          driver allows configuring SPM to allow different low power modes for
-          both core and L2.
-
-config MSM_L2_SPM
-        bool "SPM support for L2 cache"
-        help
-          Enable SPM driver support for L2 cache. Some MSM chipsets allow
-          control of L2 cache low power mode with a Subsystem Power manager.
-          Enabling this driver allows configuring L2 SPM for low power modes
-          on supported chipsets.
-
 config QCOM_SCM
 	bool "Secure Channel Manager (SCM) support"
 	default n
@@ -203,14 +179,6 @@ config QCOM_SMP2P
 	help
 	  Say yes here to support the Qualcomm Shared Memory Point to Point
 	  protocol.
-
-config QCOM_WCNSS_CTRL
-	tristate "Qualcomm WCNSS control driver"
-	depends on ARCH_QCOM
-	depends on RPMSG
-	help
-	  Client driver for the WCNSS_CTRL SMD channel, used to download nv
-	  firmware to a newly booted WCNSS chip.
 
 config QPNP_PBS
 	tristate "PBS trigger support for QPNP PMIC"

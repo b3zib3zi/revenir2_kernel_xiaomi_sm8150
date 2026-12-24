@@ -25,5 +25,3 @@ menu "Common Clock Framework"
 source "drivers/clk/qcom/Kconfig"
 
 endmenu
-
-source "drivers/clk/msm/Kconfig"
