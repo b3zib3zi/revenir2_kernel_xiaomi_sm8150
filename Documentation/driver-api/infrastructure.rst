@@ -55,24 +55,6 @@ Device Drivers DMA Management
 .. kernel-doc:: drivers/base/dma-mapping.c
    :export:
 
-Device drivers PnP support
---------------------------
-
-.. kernel-doc:: drivers/pnp/core.c
-   :internal:
-
-.. kernel-doc:: drivers/pnp/card.c
-   :export:
-
-.. kernel-doc:: drivers/pnp/driver.c
-   :internal:
-
-.. kernel-doc:: drivers/pnp/manager.c
-   :export:
-
-.. kernel-doc:: drivers/pnp/support.c
-   :export:
-
 Userspace IO devices
 --------------------
 

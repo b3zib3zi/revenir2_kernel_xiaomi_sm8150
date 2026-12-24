@@ -171,18 +171,6 @@ plumbing to manage /proc/scsi/\*
 .. kernel-doc:: drivers/scsi/scsi_proc.c
    :internal:
 
-drivers/scsi/scsi_netlink.c
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Infrastructure to provide async events from transports to userspace via
-netlink, using a single NETLINK_SCSITRANSPORT protocol for all
-transports. See `the original patch
-submission <http://marc.info/?l=linux-scsi&m=115507374832500&w=2>`__ for
-more details.
-
-.. kernel-doc:: drivers/scsi/scsi_netlink.c
-   :internal:
-
 drivers/scsi/scsi_scan.c
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -230,15 +218,6 @@ Transport classes
 Transport classes are service libraries for drivers in the SCSI lower
 layer, which expose transport attributes in sysfs.
 
-Fibre Channel transport
-~~~~~~~~~~~~~~~~~~~~~~~
-
-The file drivers/scsi/scsi_transport_fc.c defines transport attributes
-for Fibre Channel.
-
-.. kernel-doc:: drivers/scsi/scsi_transport_fc.c
-   :export:
-
 iSCSI transport class
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -247,57 +226,6 @@ attributes for the iSCSI class, which sends SCSI packets over TCP/IP
 connections.
 
 .. kernel-doc:: drivers/scsi/scsi_transport_iscsi.c
-   :export:
-
-Serial Attached SCSI (SAS) transport class
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The file drivers/scsi/scsi_transport_sas.c defines transport
-attributes for Serial Attached SCSI, a variant of SATA aimed at large
-high-end systems.
-
-The SAS transport class contains common code to deal with SAS HBAs, an
-aproximated representation of SAS topologies in the driver model, and
-various sysfs attributes to expose these topologies and management
-interfaces to userspace.
-
-In addition to the basic SCSI core objects this transport class
-introduces two additional intermediate objects: The SAS PHY as
-represented by struct sas_phy defines an "outgoing" PHY on a SAS HBA or
-Expander, and the SAS remote PHY represented by struct sas_rphy defines
-an "incoming" PHY on a SAS Expander or end device. Note that this is
-purely a software concept, the underlying hardware for a PHY and a
-remote PHY is the exactly the same.
-
-There is no concept of a SAS port in this code, users can see what PHYs
-form a wide port based on the port_identifier attribute, which is the
-same for all PHYs in a port.
-
-.. kernel-doc:: drivers/scsi/scsi_transport_sas.c
-   :export:
-
-SATA transport class
-~~~~~~~~~~~~~~~~~~~~
-
-The SATA transport is handled by libata, which has its own book of
-documentation in this directory.
-
-Parallel SCSI (SPI) transport class
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The file drivers/scsi/scsi_transport_spi.c defines transport
-attributes for traditional (fast/wide/ultra) SCSI busses.
-
-.. kernel-doc:: drivers/scsi/scsi_transport_spi.c
-   :export:
-
-SCSI RDMA (SRP) transport class
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The file drivers/scsi/scsi_transport_srp.c defines transport
-attributes for SCSI over Remote Direct Memory Access.
-
-.. kernel-doc:: drivers/scsi/scsi_transport_srp.c
    :export:
 
 SCSI lower layer

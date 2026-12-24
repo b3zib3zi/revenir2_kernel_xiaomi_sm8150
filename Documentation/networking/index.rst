@@ -9,7 +9,6 @@ Contents:
    af_xdp
    batman-adv
    kapi
-   z8530book
 
 .. only::  subproject
 

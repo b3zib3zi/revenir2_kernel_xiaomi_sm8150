@@ -10,8 +10,6 @@ nfs.txt
 	- nfs client, and DNS resolution for fs_locations.
 nfs41-server.txt
 	- info on the Linux server implementation of NFSv4 minor version 1.
-nfs-rdma.txt
-	- how to install and setup the Linux NFS/RDMA client and server software
 nfsd-admin-interfaces.txt
 	- Administrative interfaces for nfsd.
 nfsroot.txt

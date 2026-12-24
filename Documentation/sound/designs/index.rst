@@ -11,6 +11,5 @@ Designs and Implementations
    jack-controls
    tracepoints
    procfile
-   powersave
    oss-emulation
    seq-oss

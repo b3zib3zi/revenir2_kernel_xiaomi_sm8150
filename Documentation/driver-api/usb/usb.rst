@@ -199,9 +199,6 @@ significantly reduce hcd-specific behaviors.
 .. kernel-doc:: drivers/usb/core/hcd.c
    :export:
 
-.. kernel-doc:: drivers/usb/core/hcd-pci.c
-   :export:
-
 .. kernel-doc:: drivers/usb/core/buffer.c
    :internal:
 

@@ -9,7 +9,6 @@ Linux Sound Subsystem Documentation
    designs/index
    soc/index
    alsa-configuration
-   hd-audio/index
    cards/index
 
 .. only::  subproject

@@ -43,7 +43,6 @@ PCM Memory Management
 
 PCM DMA Engine API
 ------------------
-.. kernel-doc:: sound/core/pcm_dmaengine.c
 .. kernel-doc:: include/sound/dmaengine_pcm.h
 
 Control/Mixer API
@@ -52,11 +51,6 @@ Control/Mixer API
 General Control Interface
 -------------------------
 .. kernel-doc:: sound/core/control.c
-
-AC97 Codec API
---------------
-.. kernel-doc:: sound/pci/ac97/ac97_codec.c
-.. kernel-doc:: sound/pci/ac97/ac97_pcm.c
 
 Virtual Master Control API
 --------------------------
@@ -69,10 +63,6 @@ MIDI API
 Raw MIDI API
 ------------
 .. kernel-doc:: sound/core/rawmidi.c
-
-MPU401-UART API
----------------
-.. kernel-doc:: sound/drivers/mpu401/mpu401_uart.c
 
 Proc Info API
 =============
@@ -108,10 +98,6 @@ ASoC DAPM API
 -------------
 .. kernel-doc:: sound/soc/soc-dapm.c
 
-ASoC DMA Engine API
--------------------
-.. kernel-doc:: sound/soc/soc-generic-dmaengine-pcm.c
-
 Miscellaneous Functions
 =======================
 
@@ -124,10 +110,6 @@ Jack Abstraction Layer API
 .. kernel-doc:: include/sound/jack.h
 .. kernel-doc:: sound/core/jack.c
 .. kernel-doc:: sound/soc/soc-jack.c
-
-ISA DMA Helpers
----------------
-.. kernel-doc:: sound/core/isadma.c
 
 Other Helper Macros
 -------------------

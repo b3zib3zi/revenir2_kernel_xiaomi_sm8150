@@ -49,8 +49,6 @@ dnotify_test.c
 	- example program for dnotify.
 ecryptfs.txt
 	- docs on eCryptfs: stacked cryptographic filesystem for Linux.
-efivarfs.txt
-	- info for the efivarfs filesystem.
 exofs.txt
 	- info, usage, mount options, design about EXOFS.
 ext2.txt
@@ -123,12 +121,8 @@ seq_file.txt
 	- how to use the seq_file API.
 sharedsubtree.txt
 	- a description of shared subtrees for namespaces.
-spufs.txt
-	- info and mount options for the SPU filesystem used on Cell.
 squashfs.txt
 	- info on the squashfs filesystem.
-sysfs-pci.txt
-	- info on accessing PCI device resources through sysfs.
 sysfs-tagging.txt
 	- info on sysfs tagging to avoid duplicates.
 sysfs.txt

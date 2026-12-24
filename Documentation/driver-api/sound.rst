@@ -34,9 +34,6 @@ Sound Devices
 .. kernel-doc:: sound/core/init.c
    :export:
 
-.. kernel-doc:: sound/core/isadma.c
-   :export:
-
 .. kernel-doc:: sound/core/control.c
    :export:
 

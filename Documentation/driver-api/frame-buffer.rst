@@ -49,12 +49,6 @@ Frame Buffer Video Mode Database
 .. kernel-doc:: drivers/video/fbdev/core/modedb.c
    :export:
 
-Frame Buffer Macintosh Video Mode Database
-------------------------------------------
-
-.. kernel-doc:: drivers/video/fbdev/macmodes.c
-   :export:
-
 Frame Buffer Fonts
 ------------------
 
