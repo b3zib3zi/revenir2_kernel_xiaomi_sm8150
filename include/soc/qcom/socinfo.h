@@ -250,14 +250,6 @@ enum pmic_model {
 };
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#define HARDWARE_PLATFORM_UNKNOWN 0
-#define HARDWARE_PLATFORM_CEPHEUS 1
-#define HARDWARE_PLATFORM_ANDROMEDA 3
-#define HARDWARE_PLATFORM_RAPHAEL 4
-#define HARDWARE_PLATFORM_VAYU 6
-#define HARDWARE_PLATFORM_CRUX 7
-#define HARDWARE_PLATFORM_NABU 8
-
 #define HW_MAJOR_VERSION_SHIFT 16
 #define HW_MAJOR_VERSION_MASK  0xFFFF0000
 #define HW_MINOR_VERSION_SHIFT 0
@@ -288,7 +280,6 @@ uint32_t socinfo_get_serial_number(void);
 enum pmic_model socinfo_get_pmic_model(void);
 uint32_t socinfo_get_pmic_die_revision(void);
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-uint32_t get_hw_version_platform(void);
 uint32_t get_hw_country_version(void);
 uint32_t get_hw_version_major(void);
 uint32_t get_hw_version_minor(void);

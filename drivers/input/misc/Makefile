@@ -85,5 +85,3 @@ obj-$(CONFIG_INPUT_WM831X_ON)		+= wm831x-on.o
 obj-$(CONFIG_INPUT_XEN_KBDDEV_FRONTEND)	+= xen-kbdfront.o
 obj-$(CONFIG_INPUT_YEALINK)		+= yealink.o
 obj-$(CONFIG_INPUT_IDEAPAD_SLIDEBAR)	+= ideapad_slidebar.o
-obj-$(CONFIG_INPUT_AW8697_XM_HAPTIC)	+= aw8697_haptic_xm/
-obj-$(CONFIG_XIAOMI_KEYBOARD)	+= xiaomi_keyboard/

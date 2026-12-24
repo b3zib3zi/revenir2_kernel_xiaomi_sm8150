@@ -39,7 +39,7 @@
 #ifdef FW_H_FILE
 #define PATH_FILE_FW "NULL"
 #else
-#define PATH_FILE_FW "st_fts.ftb" /*new FW bin file name*/
+#define PATH_FILE_FW "st_fts_f1.ftb" /*new FW bin file name*/
 #endif
 
 #define FLASH_CHUNK \

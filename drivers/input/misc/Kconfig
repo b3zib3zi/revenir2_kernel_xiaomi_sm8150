@@ -513,7 +513,6 @@ config INPUT_AXP20X_PEK
 	  To compile this driver as a module, choose M here. The module will
 	  be called axp20x-pek.
 
-
 config INPUT_TWL4030_PWRBUTTON
 	tristate "TWL4030 Power button Driver"
 	depends on TWL4030_CORE
@@ -888,9 +887,5 @@ config INPUT_HISI_POWERKEY
 
 	  To compile this driver as a module, choose M here: the
 	  module will be called hisi_powerkey.
-
-source "drivers/input/misc/aw8697_haptic_xm/Kconfig"
-
-source "drivers/input/misc/xiaomi_keyboard/Kconfig"
 
 endif

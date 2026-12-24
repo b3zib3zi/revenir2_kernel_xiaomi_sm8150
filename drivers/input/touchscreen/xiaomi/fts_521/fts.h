@@ -105,11 +105,7 @@
 #define Y_AXIS_MIN 0
 
 #define PRESSURE_MIN 0
-#ifdef CONFIG_INPUT_PRESS_NDT
-#define PRESSURE_MAX 2048
-#else
 #define PRESSURE_MAX 127
-#endif
 
 #define DISTANCE_MIN 0
 #define DISTANCE_MAX 127

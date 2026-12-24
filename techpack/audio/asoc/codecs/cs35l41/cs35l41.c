@@ -40,7 +40,6 @@
 #include <linux/completion.h>
 #include <linux/spi/spi.h>
 #include <linux/err.h>
-#include <linux/mfd/spk-id.h>
 
 #include "wm_adsp.h"
 #include "cs35l41.h"
@@ -167,14 +166,8 @@ static int cs35l41_halo_booted_put(struct snd_kcontrol *kcontrol,
 static int vendor_id_get(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct cs35l41_private *cs35l41 = snd_soc_codec_get_drvdata(codec);
-
-	ucontrol->value.integer.value[0] = VENDOR_ID_NONE;
-
-	if (cs35l41->pdata.spk_id_gpio_p)
-		ucontrol->value.integer.value[0] =
-			spk_id_get(cs35l41->pdata.spk_id_gpio_p);
+	/* the board has no id pin for the speaker */
+	ucontrol->value.integer.value[0] = 0;
 
 	return 0;
 }
@@ -1640,16 +1633,6 @@ static int cs35l41_handle_of_data(struct device *dev,
 		pdata->ng_pcm_thld = val | CS35L41_VALID_PDATA;
 	if (of_property_read_u32(np, "cirrus,noise-gate-delay", &val) >= 0)
 		pdata->ng_delay = val | CS35L41_VALID_PDATA;
-
-	pdata->spk_id_gpio_p = of_parse_phandle(np, "cirrus,spk-id-pin", 0);
-	if (!pdata->spk_id_gpio_p) {
-		dev_err(dev, "property %s not detected in node %s",
-			"cirrus,spk-id-pin", np->full_name);
-		pdata->mnSpkType = VENDOR_ID_NONE;
-	} else {
-		pdata->mnSpkType = spk_id_get(pdata->spk_id_gpio_p);
-	}
-	dev_info(dev, "spk is is %d", pdata->mnSpkType);
 
 	sub_node = of_get_child_by_name(np, "cirrus,classh-internal-algo");
 	classh_config->classh_algo_enable = sub_node ? true : false;
