@@ -604,34 +604,6 @@ static void hdd_set_rps_cpu_mask(struct hdd_context *hdd_ctx)
 	}
 }
 
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-void wlan_hdd_mod_fc_timer(struct hdd_adapter *adapter,
-			   enum netif_action_type action)
-{
-	if (!adapter->tx_flow_timer_initialized)
-		return;
-
-	if (action == WLAN_WAKE_NON_PRIORITY_QUEUE) {
-		qdf_mc_timer_stop(&adapter->tx_flow_control_timer);
-		adapter->hdd_stats.tx_rx_stats.is_txflow_paused = false;
-		adapter->hdd_stats.tx_rx_stats.txflow_unpause_cnt++;
-	} else if (action == WLAN_STOP_NON_PRIORITY_QUEUE) {
-		QDF_STATUS status =
-		qdf_mc_timer_start(&adapter->tx_flow_control_timer,
-				   WLAN_HDD_TX_FLOW_CONTROL_OS_Q_BLOCK_TIME);
-
-		if (!QDF_IS_STATUS_SUCCESS(status))
-			hdd_err("Failed to start tx_flow_control_timer");
-		else
-			adapter->
-			hdd_stats.tx_rx_stats.txflow_timer_cnt++;
-
-		adapter->hdd_stats.tx_rx_stats.txflow_pause_cnt++;
-		adapter->hdd_stats.tx_rx_stats.is_txflow_paused = true;
-	}
-}
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
-
 #ifdef WLAN_FEATURE_DP_BUS_BANDWIDTH
 void wlan_hdd_update_tcp_rx_param(struct hdd_context *hdd_ctx, void *data)
 {
@@ -9701,28 +9673,12 @@ static void hdd_ipa_set_perf_level(struct hdd_context *hdd_ctx,
 }
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-static inline
-void hdd_set_vdev_bundle_require_flag(uint16_t vdev_id,
-				      struct hdd_context *hdd_ctx,
-				      uint64_t tx_bytes)
-{
-	struct hdd_config *cfg = hdd_ctx->config;
-
-	cdp_vdev_set_bundle_require_flag(cds_get_context(QDF_MODULE_ID_SOC),
-					 vdev_id, tx_bytes,
-					 cfg->bus_bw_compute_interval,
-					 cfg->pkt_bundle_threshold_high,
-					 cfg->pkt_bundle_threshold_low);
-}
-#else
 static inline
 void hdd_set_vdev_bundle_require_flag(uint16_t vdev_id,
 				      struct hdd_context *hdd_ctx,
 				      uint64_t tx_bytes)
 {
 }
-#endif
 
 #define HDD_BW_GET_DIFF(_x, _y) (unsigned long)((ULONG_MAX - (_y)) + (_x) + 1)
 
@@ -13563,13 +13519,9 @@ int hdd_configure_cds(struct hdd_context *hdd_ctx)
 	if (ret)
 		goto cds_disable;
 
-	/* Donot disable rx offload on concurrency for lithium based targets */
-	if (!(hdd_ctx->target_type == TARGET_TYPE_QCA6290 ||
-	      hdd_ctx->target_type == TARGET_TYPE_QCA6390 ||
-	      hdd_ctx->target_type == TARGET_TYPE_QCA6490))
-		if (hdd_ctx->ol_enable)
-			dp_cbs.hdd_disable_rx_ol_in_concurrency =
-					hdd_disable_rx_ol_in_concurrency;
+	if (hdd_ctx->ol_enable)
+		dp_cbs.hdd_disable_rx_ol_in_concurrency =
+				hdd_disable_rx_ol_in_concurrency;
 	dp_cbs.hdd_set_rx_mode_rps_cb = hdd_set_rx_mode_rps;
 	dp_cbs.hdd_ipa_set_mcc_mode_cb = hdd_ipa_set_mcc_mode;
 	dp_cbs.hdd_v2_flow_pool_map = hdd_v2_flow_pool_map;
@@ -15503,11 +15455,7 @@ void hdd_deinit(void)
 	cds_deinit();
 }
 
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define HDD_WLAN_START_WAIT_TIME ((CDS_WMA_TIMEOUT + 5000) * 100)
-#else
 #define HDD_WLAN_START_WAIT_TIME (CDS_WMA_TIMEOUT + 5000)
-#endif
 
 static void hdd_set_adapter_wlm_def_level(struct hdd_context *hdd_ctx)
 {

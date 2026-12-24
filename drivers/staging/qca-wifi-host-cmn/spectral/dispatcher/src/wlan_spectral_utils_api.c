@@ -245,28 +245,6 @@ wlan_register_wmi_spectral_cmd_ops(struct wlan_objmgr_pdev *pdev,
 }
 qdf_export_symbol(wlan_register_wmi_spectral_cmd_ops);
 
-#ifdef DIRECT_BUF_RX_ENABLE
-bool spectral_dbr_event_handler(struct wlan_objmgr_pdev *pdev,
-				struct direct_buf_rx_data *payload)
-{
-	struct spectral_context *sc;
-
-	if (!pdev) {
-		spectral_err("PDEV is NULL!");
-		return -EINVAL;
-	}
-	sc = spectral_get_spectral_ctx_from_pdev(pdev);
-	if (!sc) {
-		spectral_err("spectral context is NULL!");
-		return -EINVAL;
-	}
-
-	sc->sptrlc_process_spectral_report(pdev, payload);
-
-	return true;
-}
-#endif
-
 QDF_STATUS spectral_pdev_open(struct wlan_objmgr_pdev *pdev)
 {
 	struct wlan_objmgr_psoc *psoc;

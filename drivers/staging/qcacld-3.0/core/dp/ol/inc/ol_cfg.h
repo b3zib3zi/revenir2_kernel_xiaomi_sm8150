@@ -24,11 +24,7 @@
 #include <cdp_txrx_cmn.h>       /* ol_pdev_handle */
 #include <cds_ieee80211_common.h>   /* ieee80211_qosframe_htc_addr4 */
 #include <enet.h>               /* LLC_SNAP_HDR_LEN */
-#if defined(CONFIG_HL_SUPPORT)
-#include "wlan_tgt_def_config_hl.h"
-#else
 #include "wlan_tgt_def_config.h"
-#endif
 #include "ol_txrx_ctrl_api.h"   /* txrx_pdev_cfg_param_t */
 #include <cdp_txrx_handle.h>
 #include "qca_vendor.h"
@@ -136,10 +132,6 @@ struct txrx_pdev_cfg_t {
 	uint16_t del_ack_pkt_count;
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-	uint16_t bundle_timer_value;
-	uint16_t bundle_size;
-#endif
 	uint8_t pktlog_buffer_size;
 };
 
@@ -792,11 +784,6 @@ void ol_cfg_update_del_ack_params(struct txrx_pdev_cfg_t *cfg_ctx,
 }
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-int ol_cfg_get_bundle_timer_value(struct cdp_cfg *cfg_pdev);
-int ol_cfg_get_bundle_size(struct cdp_cfg *cfg_pdev);
-#else
-#endif
 /**
  * ol_cfg_get_wrr_skip_weight() - brief Query for the param of wrr_skip_weight
  * @pdev: handle to the physical device.

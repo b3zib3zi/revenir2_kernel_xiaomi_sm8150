@@ -32,11 +32,7 @@
 #include <linux/version.h>
 
 #ifndef __ahdecl
-#ifdef __i386__
-#define __ahdecl   __attribute__((regparm(0)))
-#else
 #define __ahdecl
-#endif
 #endif
 
 #ifdef __KERNEL__

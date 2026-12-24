@@ -307,18 +307,8 @@ static void hdd_deinit_cds_hif_context(void)
 static enum qdf_bus_type to_bus_type(enum pld_bus_type bus_type)
 {
 	switch (bus_type) {
-	case PLD_BUS_TYPE_PCIE_FW_SIM:
-	case PLD_BUS_TYPE_PCIE:
-		return QDF_BUS_TYPE_PCI;
-	case PLD_BUS_TYPE_SNOC_FW_SIM:
 	case PLD_BUS_TYPE_SNOC:
 		return QDF_BUS_TYPE_SNOC;
-	case PLD_BUS_TYPE_SDIO:
-		return QDF_BUS_TYPE_SDIO;
-	case PLD_BUS_TYPE_USB:
-		return QDF_BUS_TYPE_USB;
-	case PLD_BUS_TYPE_IPCI:
-		return QDF_BUS_TYPE_IPCI;
 	default:
 		return QDF_BUS_TYPE_NONE;
 	}
@@ -1898,9 +1888,6 @@ wlan_hdd_pld_uevent(struct device *dev, struct pld_uevent_data *event_data)
 {
 	struct qdf_notifer_data hang_evt_data;
 	enum qdf_hang_reason reason = QDF_REASON_UNSPECIFIED;
-	uint8_t bus_type;
-
-	bus_type = pld_get_bus_type(dev);
 
 	switch (event_data->uevent) {
 	case PLD_FW_DOWN:
@@ -1925,7 +1912,7 @@ wlan_hdd_pld_uevent(struct device *dev, struct pld_uevent_data *event_data)
 		 * thus defer the cleanup to be done during
 		 * hdd_soc_recovery_shutdown
 		 */
-		if (qdf_in_interrupt() || bus_type == PLD_BUS_TYPE_PCIE)
+		if (qdf_in_interrupt())
 			break;
 
 		hdd_soc_recovery_cleanup();

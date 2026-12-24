@@ -45,22 +45,9 @@ static unsigned int ep_debug_mask =
 	(1 << ENDPOINT_0) | (1 << ENDPOINT_1) | (1 << ENDPOINT_2);
 #endif
 
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define HTC_EMULATION_DELAY_IN_MS 20
-/**
- * htc_add_delay(): Adds a delay in before proceeding, only for emulation
- *
- * Return: None
- */
-static inline void htc_add_emulation_delay(void)
-{
-	qdf_mdelay(HTC_EMULATION_DELAY_IN_MS);
-}
-#else
 static inline void htc_add_emulation_delay(void)
 {
 }
-#endif
 
 void htc_dump_counter_info(HTC_HANDLE HTCHandle)
 {
@@ -305,42 +292,6 @@ void free_htc_bundle_packet(HTC_TARGET *target, HTC_PACKET *pPacket)
 	UNLOCK_HTC_TX(target);
 }
 
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-
-/**
- * htc_send_update_tx_bundle_stats() - update tx bundle stats depends
- *				on max bundle size
- * @target: hif context
- * @data_len: tx data len
- * @TxCreditSize: endpoint tx credit size
- *
- * Return: None
- */
-static inline void
-htc_send_update_tx_bundle_stats(HTC_TARGET *target,
-				qdf_size_t data_len,
-				int TxCreditSize)
-{
-	int index = ((data_len + TxCreditSize - 1) / TxCreditSize) - 1;
-
-	if (index < HTC_MAX_MSG_PER_BUNDLE_TX)
-		target->tx_bundle_stats[index]++;
-}
-
-/**
- * htc_issue_tx_bundle_stats_inc() - increment in tx bundle stats
- *				on max bundle size
- * @target: hif context
- *
- * Return: None
- */
-static inline void
-htc_issue_tx_bundle_stats_inc(HTC_TARGET *target)
-{
-	target->tx_bundle_stats[0]++;
-}
-#else
-
 static inline void
 htc_send_update_tx_bundle_stats(HTC_TARGET *target,
 				qdf_size_t data_len,
@@ -352,330 +303,7 @@ static inline void
 htc_issue_tx_bundle_stats_inc(HTC_TARGET *target)
 {
 }
-#endif
 
-#if defined(HIF_USB) || defined(HIF_SDIO)
-#ifdef ENABLE_BUNDLE_TX
-static QDF_STATUS htc_send_bundled_netbuf(HTC_TARGET *target,
-					HTC_ENDPOINT *pEndpoint,
-					unsigned char *pBundleBuffer,
-					HTC_PACKET *pPacketTx)
-{
-	qdf_size_t data_len;
-	QDF_STATUS status;
-	qdf_nbuf_t bundleBuf;
-	uint32_t data_attr = 0;
-
-	bundleBuf = GET_HTC_PACKET_NET_BUF_CONTEXT(pPacketTx);
-	data_len = pBundleBuffer - qdf_nbuf_data(bundleBuf);
-	qdf_nbuf_put_tail(bundleBuf, data_len);
-	SET_HTC_PACKET_INFO_TX(pPacketTx,
-			       target,
-			       pBundleBuffer,
-			       data_len,
-			       pEndpoint->Id, HTC_TX_PACKET_TAG_BUNDLED);
-	LOCK_HTC_TX(target);
-	HTC_PACKET_ENQUEUE(&pEndpoint->TxLookupQueue, pPacketTx);
-	pEndpoint->ul_outstanding_cnt++;
-	UNLOCK_HTC_TX(target);
-#if DEBUG_BUNDLE
-	qdf_print(" Send bundle EP%d buffer size:0x%x, total:0x%x, count:%d.",
-		  pEndpoint->Id,
-		  pEndpoint->TxCreditSize,
-		  data_len, data_len / pEndpoint->TxCreditSize);
-#endif
-
-	htc_send_update_tx_bundle_stats(target, data_len,
-					pEndpoint->TxCreditSize);
-
-	status = hif_send_head(target->hif_dev,
-			       pEndpoint->UL_PipeID,
-			       pEndpoint->Id, data_len,
-			       bundleBuf, data_attr);
-	if (qdf_unlikely(QDF_IS_STATUS_ERROR(status))) {
-		HTC_PACKET_QUEUE requeue;
-
-		qdf_print("hif_send_head failed(len=%zu).", data_len);
-		INIT_HTC_PACKET_QUEUE(&requeue);
-		LOCK_HTC_TX(target);
-		pEndpoint->ul_outstanding_cnt--;
-		HTC_PACKET_REMOVE(&pEndpoint->TxLookupQueue, pPacketTx);
-
-		if (pPacketTx->PktInfo.AsTx.Tag == HTC_TX_PACKET_TAG_BUNDLED) {
-			HTC_PACKET *temp_packet;
-			HTC_PACKET_QUEUE *packet_queue =
-				(HTC_PACKET_QUEUE *)pPacketTx->pContext;
-
-			HTC_PACKET_QUEUE_ITERATE_ALLOW_REMOVE(packet_queue,
-							      temp_packet) {
-				HTC_PACKET_ENQUEUE(&requeue, temp_packet);
-			} HTC_PACKET_QUEUE_ITERATE_END;
-
-			UNLOCK_HTC_TX(target);
-			free_htc_bundle_packet(target, pPacketTx);
-			LOCK_HTC_TX(target);
-
-		} else {
-			HTC_PACKET_ENQUEUE(&requeue, pPacketTx);
-		}
-
-		HTC_PACKET_QUEUE_TRANSFER_TO_HEAD(&pEndpoint->TxQueue,
-						  &requeue);
-		UNLOCK_HTC_TX(target);
-	}
-	return status;
-}
-
-#ifdef QCA_TX_PADDING_CREDIT_SUPPORT
-#define SDIO_BLOCK_SIZE		512
-static int htc_tx_pad_credit_avail(HTC_ENDPOINT *ep)
-{
-	int ret = 0;
-
-	if (!ep || !ep->EpCallBacks.pContext ||
-	    !ep->EpCallBacks.ep_padding_credit_update)
-		return 1;
-
-	ret = ep->EpCallBacks.ep_padding_credit_update(ep->EpCallBacks.pContext,
-						       0);
-
-	if (ret < 2)
-		AR_DEBUG_PRINTF(ATH_DEBUG_INFO, ("%s ret %d\n", __func__, ret));
-
-	return ret;
-}
-
-static bool htc_handle_extra_tx_credit(HTC_ENDPOINT *ep,
-				       HTC_PACKET *p_last_htc_pkt,
-				       unsigned char *p_last_pkt_bundle_buffer,
-				       unsigned char **p_bundle_buffer,
-				       int tot_data_len)
-{
-	bool extra_tx_credit = FALSE;
-	HTC_FRAME_HDR *p_htc_hdr;
-	int first_buf_bundled_len = 0, last_buf_len = 0;
-	int sdio_pad = 0, free_space = 0;
-	int (*update_ep_padding_credit)(void *, int);
-
-	update_ep_padding_credit = ep->EpCallBacks.ep_padding_credit_update;
-
-	AR_DEBUG_PRINTF(ATH_DEBUG_SEND,
-			("%s Tot data_len = %d\n", __func__, tot_data_len));
-
-	if (!p_last_htc_pkt)
-		return extra_tx_credit;
-
-	last_buf_len = (p_last_htc_pkt->ActualLength + HTC_HDR_LENGTH);
-	if (tot_data_len != last_buf_len) {
-		first_buf_bundled_len = tot_data_len - ep->TxCreditSize;
-		free_space = tot_data_len -
-					(first_buf_bundled_len + last_buf_len);
-	} else {
-		free_space = ep->TxCreditSize - tot_data_len;
-	}
-
-	sdio_pad = SDIO_BLOCK_SIZE - ((first_buf_bundled_len + last_buf_len) %
-			SDIO_BLOCK_SIZE);
-
-	AR_DEBUG_PRINTF(ATH_DEBUG_SEND,
-			("%s first_buf_bundled_len = %d last_buf_len = %d\n",
-			__func__, first_buf_bundled_len, last_buf_len));
-
-	AR_DEBUG_PRINTF(ATH_DEBUG_SEND,
-			("%s sdio_pad = %d free_space = %d\n", __func__,
-			sdio_pad, free_space));
-
-	if (sdio_pad <= free_space) {
-		if (p_bundle_buffer && *p_bundle_buffer) {
-			/* Align Tx bundled buf to avoid a extra Padding buf */
-			*p_bundle_buffer -= (free_space - sdio_pad);
-		}
-	} else {
-		/* Extra Padding Buffer needed, consume extra tx credit */
-		AR_DEBUG_PRINTF(ATH_DEBUG_SEND,
-				("%s Used a Tx credit for Padding Buffer\n",
-				 __func__));
-		p_htc_hdr = (HTC_FRAME_HDR *)(p_last_pkt_bundle_buffer);
-		p_htc_hdr->Flags |= HTC_FLAGS_PADDING_CHECK;
-		extra_tx_credit = TRUE;
-		if (ep->EpCallBacks.ep_padding_credit_update) {
-			/* Decrement 1 credit at host,
-			 * due to extra tx credit consumed by padding buffer
-			 */
-			update_ep_padding_credit(ep->EpCallBacks.pContext, -1);
-		}
-	}
-	return extra_tx_credit;
-}
-#else
-static int htc_tx_pad_credit_avail(HTC_ENDPOINT *ep)
-{
-	return 1;
-}
-
-static bool htc_handle_extra_tx_credit(HTC_ENDPOINT *ep,
-				       HTC_PACKET *p_last_htc_pkt,
-				       unsigned char *p_last_pkt_bundle_buffer,
-				       unsigned char **p_bundle_buffer,
-				       int tot_data_len)
-{
-	return FALSE;
-}
-#endif
-
-/**
- * htc_issue_packets_bundle() - HTC function to send bundle packets from a queue
- * @target: HTC target on which packets need to be sent
- * @pEndpoint: logical endpoint on which packets needs to be sent
- * @pPktQueue: HTC packet queue containing the list of packets to be sent
- *
- * Return: void
- */
-static void htc_issue_packets_bundle(HTC_TARGET *target,
-				     HTC_ENDPOINT *pEndpoint,
-				     HTC_PACKET_QUEUE *pPktQueue)
-{
-	int i, frag_count, nbytes;
-	qdf_nbuf_t netbuf, bundleBuf;
-	unsigned char *pBundleBuffer = NULL;
-	HTC_PACKET *pPacket = NULL, *pPacketTx = NULL;
-	HTC_FRAME_HDR *pHtcHdr;
-	int last_credit_pad = 0;
-	int creditPad, creditRemainder, transferLength, bundlesSpaceRemaining =
-		0;
-	HTC_PACKET_QUEUE *pQueueSave = NULL;
-	HTC_PACKET *p_last_htc_pkt = NULL;
-	unsigned char *p_last_pkt_bundle_buffer = NULL;
-
-	bundlesSpaceRemaining =
-		target->MaxMsgsPerHTCBundle * pEndpoint->TxCreditSize;
-	pPacketTx = allocate_htc_bundle_packet(target);
-	if (!pPacketTx) {
-		/* good time to panic */
-		AR_DEBUG_PRINTF(ATH_DEBUG_ERR,
-				("allocate_htc_bundle_packet failed\n"));
-		AR_DEBUG_ASSERT(false);
-		return;
-	}
-	bundleBuf = GET_HTC_PACKET_NET_BUF_CONTEXT(pPacketTx);
-	pBundleBuffer = qdf_nbuf_data(bundleBuf);
-	pQueueSave = (HTC_PACKET_QUEUE *) pPacketTx->pContext;
-	while (1) {
-		if (pEndpoint->EpCallBacks.ep_padding_credit_update) {
-			if (htc_tx_pad_credit_avail(pEndpoint) < 1)
-				break;
-		}
-		pPacket = htc_packet_dequeue(pPktQueue);
-		if (!pPacket)
-			break;
-		creditPad = 0;
-		transferLength = pPacket->ActualLength + HTC_HDR_LENGTH;
-		creditRemainder = transferLength % pEndpoint->TxCreditSize;
-		if (creditRemainder != 0) {
-			if (transferLength < pEndpoint->TxCreditSize) {
-				creditPad = pEndpoint->TxCreditSize -
-					    transferLength;
-			} else {
-				creditPad = creditRemainder;
-			}
-			transferLength += creditPad;
-		}
-
-		if (bundlesSpaceRemaining < transferLength) {
-			htc_handle_extra_tx_credit(pEndpoint, p_last_htc_pkt,
-						   p_last_pkt_bundle_buffer,
-						   &pBundleBuffer,
-						   pBundleBuffer -
-						   qdf_nbuf_data(bundleBuf));
-
-			/* send out previous buffer */
-			htc_send_bundled_netbuf(target, pEndpoint,
-						pBundleBuffer - last_credit_pad,
-						pPacketTx);
-			/* One packet has been dequeued from sending queue when enter
-			 * this loop, so need to add 1 back for this checking.
-			 */
-			if ((HTC_PACKET_QUEUE_DEPTH(pPktQueue) + 1) <
-			    HTC_MIN_MSG_PER_BUNDLE) {
-				HTC_PACKET_ENQUEUE_TO_HEAD(pPktQueue, pPacket);
-				return;
-			}
-			bundlesSpaceRemaining =
-				target->MaxMsgsPerHTCBundle *
-				pEndpoint->TxCreditSize;
-			pPacketTx = allocate_htc_bundle_packet(target);
-			if (!pPacketTx) {
-				HTC_PACKET_ENQUEUE_TO_HEAD(pPktQueue, pPacket);
-				/* good time to panic */
-				AR_DEBUG_PRINTF(ATH_DEBUG_ERR,
-						("allocate_htc_bundle_packet failed\n"));
-				AR_DEBUG_ASSERT(false);
-				return;
-			}
-			bundleBuf = GET_HTC_PACKET_NET_BUF_CONTEXT(pPacketTx);
-			pBundleBuffer = qdf_nbuf_data(bundleBuf);
-			pQueueSave = (HTC_PACKET_QUEUE *) pPacketTx->pContext;
-		}
-
-		p_last_htc_pkt = pPacket;
-		p_last_pkt_bundle_buffer = pBundleBuffer;
-
-		bundlesSpaceRemaining -= transferLength;
-		netbuf = GET_HTC_PACKET_NET_BUF_CONTEXT(pPacket);
-
-		if (hif_get_bus_type(target->hif_dev) != QDF_BUS_TYPE_USB) {
-			pHtcHdr = (HTC_FRAME_HDR *)qdf_nbuf_get_frag_vaddr(
-								netbuf, 0);
-			HTC_WRITE32(pHtcHdr,
-				SM(pPacket->ActualLength,
-				HTC_FRAME_HDR_PAYLOADLEN) |
-				SM(pPacket->PktInfo.AsTx.SendFlags |
-				HTC_FLAGS_SEND_BUNDLE,
-				HTC_FRAME_HDR_FLAGS) |
-				SM(pPacket->Endpoint,
-				HTC_FRAME_HDR_ENDPOINTID));
-			HTC_WRITE32((uint32_t *) pHtcHdr + 1,
-				SM(pPacket->PktInfo.AsTx.SeqNo,
-				HTC_FRAME_HDR_CONTROLBYTES1) | SM(creditPad,
-				HTC_FRAME_HDR_RESERVED));
-			pHtcHdr->reserved = creditPad;
-		}
-		frag_count = qdf_nbuf_get_num_frags(netbuf);
-		nbytes = pPacket->ActualLength + HTC_HDR_LENGTH;
-		for (i = 0; i < frag_count && nbytes > 0; i++) {
-			int frag_len = qdf_nbuf_get_frag_len(netbuf, i);
-			unsigned char *frag_addr =
-				qdf_nbuf_get_frag_vaddr(netbuf, i);
-			if (frag_len > nbytes)
-				frag_len = nbytes;
-			qdf_mem_copy(pBundleBuffer, frag_addr, frag_len);
-			nbytes -= frag_len;
-			pBundleBuffer += frag_len;
-		}
-		HTC_PACKET_ENQUEUE(pQueueSave, pPacket);
-		pBundleBuffer += creditPad;
-
-		/* last one can't be packed. */
-		if (hif_get_bus_type(target->hif_dev) == QDF_BUS_TYPE_USB)
-			last_credit_pad = creditPad;
-	}
-	/* send out remaining buffer */
-	if (pBundleBuffer != qdf_nbuf_data(bundleBuf)) {
-		htc_handle_extra_tx_credit(pEndpoint, p_last_htc_pkt,
-					   p_last_pkt_bundle_buffer,
-					   &pBundleBuffer,
-					   pBundleBuffer -
-					   qdf_nbuf_data(bundleBuf));
-
-		htc_send_bundled_netbuf(target, pEndpoint,
-					pBundleBuffer - last_credit_pad,
-					pPacketTx);
-	} else {
-		free_htc_bundle_packet(target, pPacketTx);
-	}
-}
-#endif /* ENABLE_BUNDLE_TX */
-#else
 static int htc_tx_pad_credit_avail(HTC_ENDPOINT *ep)
 {
 	return 1;
@@ -695,13 +323,6 @@ bool htc_handle_extra_tx_credit(HTC_ENDPOINT *ep,
 	return FALSE;
 }
 
-static void htc_issue_packets_bundle(HTC_TARGET *target,
-				     HTC_ENDPOINT *pEndpoint,
-				     HTC_PACKET_QUEUE *pPktQueue)
-{
-}
-#endif
-
 /**
  * htc_issue_packets() - HTC function to send packets from a queue
  * @target: HTC target on which packets need to be sent
@@ -720,7 +341,6 @@ static QDF_STATUS htc_issue_packets(HTC_TARGET *target,
 	uint16_t payloadLen;
 	HTC_FRAME_HDR *pHtcHdr;
 	uint32_t data_attr = 0;
-	enum qdf_bus_type bus_type;
 	QDF_STATUS ret;
 	bool rt_put = false;
 	bool used_extra_tx_credit = false;
@@ -733,37 +353,11 @@ static QDF_STATUS htc_issue_packets(HTC_TARGET *target,
 	update_ep_padding_credit =
 			pEndpoint->EpCallBacks.ep_padding_credit_update;
 
-	bus_type = hif_get_bus_type(target->hif_dev);
-
 	AR_DEBUG_PRINTF(ATH_DEBUG_SEND,
 			("+htc_issue_packets: Queue: %pK, Pkts %d\n", pPktQueue,
 			 HTC_PACKET_QUEUE_DEPTH(pPktQueue)));
 	while (true) {
 		rt_put_in_resp = false;
-		if (HTC_TX_BUNDLE_ENABLED(target) &&
-		    HTC_PACKET_QUEUE_DEPTH(pPktQueue) >=
-		    HTC_MIN_MSG_PER_BUNDLE) {
-			switch (bus_type) {
-			case QDF_BUS_TYPE_SDIO:
-				if (!IS_TX_CREDIT_FLOW_ENABLED(pEndpoint))
-					break;
-				if (update_ep_padding_credit) {
-					if (htc_tx_pad_credit_avail
-					    (pEndpoint) < 1)
-						break;
-				}
-			case QDF_BUS_TYPE_USB:
-				htc_issue_packets_bundle(target,
-							pEndpoint,
-							pPktQueue);
-				break;
-			default:
-				break;
-			}
-		}
-		/* if not bundling or there was a packet that could not be
-		 * placed in a bundle, and send it by normal way
-		 */
 		if (pEndpoint->EpCallBacks.ep_padding_credit_update) {
 			if (htc_tx_pad_credit_avail(pEndpoint) < 1) {
 				status = QDF_STATUS_E_FAILURE;
@@ -1604,17 +1198,6 @@ static enum HTC_SEND_QUEUE_RESULT htc_try_send(HTC_TARGET *target,
 		* one transfer.And one WMI message only consumes one single
 		* resource.
 		*/
-			if (HTC_TX_BUNDLE_ENABLED(target) && tx_resources &&
-				hif_get_bus_type(target->hif_dev) ==
-						QDF_BUS_TYPE_USB) {
-				if (pEndpoint->service_id ==
-					WMI_CONTROL_SVC)
-					tx_resources =
-					    HTC_MAX_MSG_PER_BUNDLE_TX;
-				else
-					tx_resources =
-					    (HTC_MAX_MSG_PER_BUNDLE_TX * 2);
-			}
 			/* get all the packets for this endpoint that we can for
 			 * this pass
 			 */
@@ -1678,97 +1261,6 @@ static enum HTC_SEND_QUEUE_RESULT htc_try_send(HTC_TARGET *target,
 
 	return HTC_SEND_QUEUE_OK;
 }
-
-#ifdef USB_HIF_SINGLE_PIPE_DATA_SCHED
-static uint16_t htc_send_pkts_sched_check(HTC_HANDLE HTCHandle,
-					  HTC_ENDPOINT_ID id)
-{
-	HTC_TARGET *target = GET_HTC_TARGET_FROM_HANDLE(HTCHandle);
-	HTC_ENDPOINT *pEndpoint;
-	HTC_ENDPOINT_ID eid;
-	HTC_PACKET_QUEUE *pTxQueue;
-	uint16_t resources;
-	uint16_t acQueueStatus[DATA_EP_SIZE] = { 0, 0, 0, 0 };
-
-	if (id < ENDPOINT_2 || id > ENDPOINT_5)
-		return 1;
-
-	for (eid = ENDPOINT_2; eid <= ENDPOINT_5; eid++) {
-		pEndpoint = &target->endpoint[eid];
-		pTxQueue = &pEndpoint->TxQueue;
-
-		if (HTC_QUEUE_EMPTY(pTxQueue))
-			acQueueStatus[eid - 2] = 1;
-	}
-
-	switch (id) {
-	case ENDPOINT_2:        /* BE */
-		return acQueueStatus[0] && acQueueStatus[2]
-			&& acQueueStatus[3];
-	case ENDPOINT_3:        /* BK */
-		return acQueueStatus[0] && acQueueStatus[1] && acQueueStatus[2]
-			&& acQueueStatus[3];
-	case ENDPOINT_4:        /* VI */
-		return acQueueStatus[2] && acQueueStatus[3];
-	case ENDPOINT_5:        /* VO */
-		return acQueueStatus[3];
-	default:
-		return 0;
-	}
-
-}
-
-static A_STATUS htc_send_pkts_sched_queue(HTC_TARGET *target,
-					  HTC_PACKET_QUEUE *pPktQueue,
-					  HTC_ENDPOINT_ID eid)
-{
-	HTC_ENDPOINT *pEndpoint;
-	HTC_PACKET_QUEUE *pTxQueue;
-	HTC_PACKET *pPacket;
-	int goodPkts;
-
-	pEndpoint = &target->endpoint[eid];
-	pTxQueue = &pEndpoint->TxQueue;
-
-	LOCK_HTC_TX(target);
-
-	goodPkts =
-		pEndpoint->MaxTxQueueDepth -
-		HTC_PACKET_QUEUE_DEPTH(&pEndpoint->TxQueue);
-
-	if (goodPkts > 0) {
-		while (!HTC_QUEUE_EMPTY(pPktQueue)) {
-			pPacket = htc_packet_dequeue(pPktQueue);
-			HTC_PACKET_ENQUEUE(pTxQueue, pPacket);
-			goodPkts--;
-
-			if (goodPkts <= 0)
-				break;
-		}
-	}
-
-	if (HTC_PACKET_QUEUE_DEPTH(pPktQueue)) {
-		ITERATE_OVER_LIST_ALLOW_REMOVE(&pPktQueue->QueueHead, pPacket,
-					       HTC_PACKET, ListLink) {
-
-			if (pEndpoint->EpCallBacks.
-			    EpSendFull(pEndpoint->EpCallBacks.pContext,
-				       pPacket) == HTC_SEND_FULL_DROP) {
-				INC_HTC_EP_STAT(pEndpoint, TxDropped, 1);
-			} else {
-				HTC_PACKET_REMOVE(pPktQueue, pPacket);
-				HTC_PACKET_ENQUEUE(pTxQueue, pPacket);
-			}
-		}
-		ITERATE_END;
-	}
-
-	UNLOCK_HTC_TX(target);
-
-	return A_OK;
-}
-
-#endif
 
 static inline QDF_STATUS __htc_send_pkt(HTC_HANDLE HTCHandle,
 				HTC_PACKET *pPacket)
@@ -1863,14 +1355,7 @@ static inline QDF_STATUS __htc_send_pkt(HTC_HANDLE HTCHandle,
 	}
 
 	INIT_HTC_PACKET_QUEUE_AND_ADD(&pPktQueue, pPacket);
-#ifdef USB_HIF_SINGLE_PIPE_DATA_SCHED
-	if (!htc_send_pkts_sched_check(HTCHandle, pEndpoint->Id))
-		htc_send_pkts_sched_queue(HTCHandle, &pPktQueue, pEndpoint->Id);
-	else
-		htc_try_send(target, pEndpoint, &pPktQueue);
-#else
 	htc_try_send(target, pEndpoint, &pPktQueue);
-#endif
 
 	/* do completion on any packets that couldn't get in */
 	while (!HTC_QUEUE_EMPTY(&pPktQueue)) {
@@ -2126,23 +1611,9 @@ QDF_STATUS htc_send_data_pkt(HTC_HANDLE HTCHandle, HTC_PACKET *pPacket,
 	}
 
 	else if (HTC_TX_BUNDLE_ENABLED(target)) {
-		if (hif_get_bus_type(target->hif_dev) == QDF_BUS_TYPE_USB) {
-			if (hif_get_free_queue_number(target->hif_dev,
-						      pEndpoint->UL_PipeID))
-				/*
-				 * Header and payload belongs to the different
-				 * fragments and consume 2 resource for one HTC
-				 * package but USB combine into one transfer.
-				 */
-				get_htc_send_packets(target, pEndpoint,
-						     &sendQueue,
-						     HTC_MAX_MSG_PER_BUNDLE_TX
-						     * 2);
-		} else {
-			/* Dequeue max packets from endpoint tx queue */
-			get_htc_send_packets(target, pEndpoint, &sendQueue,
-					     HTC_MAX_TX_BUNDLE_SEND_LIMIT);
-		}
+		/* Dequeue max packets from endpoint tx queue */
+		get_htc_send_packets(target, pEndpoint, &sendQueue,
+				     HTC_MAX_TX_BUNDLE_SEND_LIMIT);
 		UNLOCK_HTC_TX(target);
 	} else {
 		/*
@@ -2159,27 +1630,6 @@ QDF_STATUS htc_send_data_pkt(HTC_HANDLE HTCHandle, HTC_PACKET *pPacket,
 
 	/* send what we can */
 	while (true) {
-		if (HTC_TX_BUNDLE_ENABLED(target) &&
-		    (HTC_PACKET_QUEUE_DEPTH(&sendQueue) >=
-		     HTC_MIN_MSG_PER_BUNDLE) &&
-		    (hif_get_bus_type(target->hif_dev) == QDF_BUS_TYPE_SDIO ||
-		     hif_get_bus_type(target->hif_dev) == QDF_BUS_TYPE_USB)) {
-			if (pEndpoint->EpCallBacks.ep_padding_credit_update) {
-				if (htc_tx_pad_credit_avail(pEndpoint) < 1) {
-					status = QDF_STATUS_E_RESOURCES;
-					/* put the sendQueue back at the front
-					 * of pEndpoint->TxQueue
-					 */
-					LOCK_HTC_TX(target);
-					HTC_PACKET_QUEUE_TRANSFER_TO_HEAD(
-							&pEndpoint->TxQueue,
-							&sendQueue);
-					UNLOCK_HTC_TX(target);
-					break;
-				}
-			}
-			htc_issue_packets_bundle(target, pEndpoint, &sendQueue);
-		}
 		if (pEndpoint->EpCallBacks.ep_padding_credit_update) {
 			if (htc_tx_pad_credit_avail(pEndpoint) < 1) {
 				status = QDF_STATUS_E_RESOURCES;
@@ -2373,14 +1823,6 @@ QDF_STATUS htc_tx_completion_handler(void *Context,
 	HTC_TARGET *target = (HTC_TARGET *) Context;
 	HTC_ENDPOINT *pEndpoint;
 	HTC_PACKET *pPacket;
-#ifdef USB_HIF_SINGLE_PIPE_DATA_SCHED
-	HTC_ENDPOINT_ID eid[DATA_EP_SIZE] = { ENDPOINT_5, ENDPOINT_4,
-		ENDPOINT_2, ENDPOINT_3 };
-	int epidIdx;
-	uint16_t resourcesThresh[DATA_EP_SIZE]; /* urb resources */
-	uint16_t resources;
-	uint16_t resourcesMax;
-#endif
 
 	pEndpoint = &target->endpoint[EpID];
 	target->TX_comp_cnt++;
@@ -2409,12 +1851,6 @@ QDF_STATUS htc_tx_completion_handler(void *Context,
 			}
 			HTC_PACKET_QUEUE_ITERATE_END;
 			free_htc_bundle_packet(target, pPacket);
-
-			if (hif_get_bus_type(target->hif_dev) ==
-					     QDF_BUS_TYPE_USB) {
-				if (!IS_TX_CREDIT_FLOW_ENABLED(pEndpoint))
-					htc_try_send(target, pEndpoint, NULL);
-			}
 
 			return QDF_STATUS_SUCCESS;
 		}

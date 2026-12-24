@@ -23,19 +23,12 @@
 #include <ol_htt_api.h>         /* htt_pdev_handle */
 #include <cdp_txrx_cmn.h>       /* ol_txrx_vdev_t */
 
-#ifdef WLAN_PARTIAL_REORDER_OFFLOAD
-void
-ol_rx_deliver(struct ol_txrx_vdev_t *vdev,
-	      struct ol_txrx_peer_t *peer, unsigned int tid,
-	      qdf_nbuf_t head_msdu);
-#else
 static inline void
 ol_rx_deliver(struct ol_txrx_vdev_t *vdev,
 	      struct ol_txrx_peer_t *peer, unsigned int tid,
 	      qdf_nbuf_t head_msdu)
 {
 }
-#endif
 
 void
 ol_rx_discard(struct ol_txrx_vdev_t *vdev,

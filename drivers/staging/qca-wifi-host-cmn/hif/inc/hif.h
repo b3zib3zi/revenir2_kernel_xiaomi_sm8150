@@ -29,12 +29,6 @@ extern "C" {
 #include "qdf_lro.h"
 #include "ol_if_athvar.h"
 #include <linux/platform_device.h>
-#ifdef HIF_PCI
-#include <linux/pci.h>
-#endif /* HIF_PCI */
-#ifdef HIF_USB
-#include <linux/usb.h>
-#endif /* HIF_USB */
 #ifdef IPA_OFFLOAD
 #include <linux/ipa.h>
 #endif
@@ -45,28 +39,7 @@ extern "C" {
 typedef void __iomem *A_target_id_t;
 typedef void *hif_handle_t;
 
-#define HIF_TYPE_AR6002   2
-#define HIF_TYPE_AR6003   3
-#define HIF_TYPE_AR6004   5
-#define HIF_TYPE_AR9888   6
-#define HIF_TYPE_AR6320   7
-#define HIF_TYPE_AR6320V2 8
-/* For attaching Peregrine 2.0 board host_reg_tbl only */
-#define HIF_TYPE_AR9888V2 9
 #define HIF_TYPE_ADRASTEA 10
-#define HIF_TYPE_AR900B 11
-#define HIF_TYPE_QCA9984 12
-#define HIF_TYPE_IPQ4019 13
-#define HIF_TYPE_QCA9888 14
-#define HIF_TYPE_QCA8074 15
-#define HIF_TYPE_QCA6290 16
-#define HIF_TYPE_QCN7605 17
-#define HIF_TYPE_QCA6390 18
-#define HIF_TYPE_QCA8074V2 19
-#define HIF_TYPE_QCA6018  20
-#define HIF_TYPE_QCN9000 21
-#define HIF_TYPE_QCA6490 22
-#define HIF_TYPE_QCA6750 23
 
 #ifdef IPA_OFFLOAD
 #define DMA_COHERENT_MASK_IPA_VER_3_AND_ABOVE   37
@@ -812,14 +785,10 @@ uint32_t hif_hia_item_address(uint32_t target_type, uint32_t item_offset);
 void hif_set_target_sleep(struct hif_opaque_softc *hif_ctx, bool sleep_ok,
 		     bool wait_for_it);
 int hif_check_fw_reg(struct hif_opaque_softc *hif_ctx);
-#ifndef HIF_PCI
 static inline int hif_check_soc_status(struct hif_opaque_softc *hif_ctx)
 {
 	return 0;
 }
-#else
-int hif_check_soc_status(struct hif_opaque_softc *hif_ctx);
-#endif
 void hif_get_hw_info(struct hif_opaque_softc *hif_ctx, u32 *version,
 			u32 *revision, const char **target_name);
 
@@ -1231,13 +1200,6 @@ void hif_pkt_dl_len_set(void *hif_sc, unsigned int pkt_download_len);
 void hif_ce_war_disable(void);
 void hif_ce_war_enable(void);
 void hif_disable_interrupt(struct hif_opaque_softc *osc, uint32_t pipe_num);
-#ifdef QCA_NSS_WIFI_OFFLOAD_SUPPORT
-struct hif_pipe_addl_info *hif_get_addl_pipe_info(struct hif_opaque_softc *osc,
-		struct hif_pipe_addl_info *hif_info, uint32_t pipe_number);
-uint32_t hif_set_nss_wifiol_mode(struct hif_opaque_softc *osc,
-		uint32_t pipe_num);
-int32_t hif_get_nss_wifiol_bypass_nw_process(struct hif_opaque_softc *osc);
-#endif /* QCA_NSS_WIFI_OFFLOAD_SUPPORT */
 
 void hif_set_bundle_mode(struct hif_opaque_softc *hif_ctx, bool enabled,
 				int rx_bundle_cnt);

@@ -1452,33 +1452,6 @@ static enum hdd_tsf_op_result hdd_tsf_sync_deinit(struct hdd_adapter *adapter)
 	return HDD_TSF_OP_SUCC;
 }
 
-#ifdef CONFIG_HL_SUPPORT
-static inline
-enum hdd_tsf_op_result hdd_netbuf_timestamp(qdf_nbuf_t netbuf,
-					    uint64_t target_time)
-{
-	struct hdd_adapter *adapter;
-	struct net_device *net_dev = netbuf->dev;
-
-	if (!net_dev)
-		return HDD_TSF_OP_FAIL;
-
-	adapter = (struct hdd_adapter *)(netdev_priv(net_dev));
-	if (adapter && adapter->magic == WLAN_HDD_ADAPTER_MAGIC &&
-	    hdd_get_th_sync_status(adapter)) {
-		uint64_t host_time;
-		int32_t ret = hdd_get_hosttime_from_targettime(adapter,
-				target_time, &host_time);
-		if (!ret) {
-			netbuf->tstamp = ns_to_ktime(host_time);
-			return HDD_TSF_OP_SUCC;
-		}
-	}
-
-	return HDD_TSF_OP_FAIL;
-}
-
-#else
 static inline
 enum hdd_tsf_op_result hdd_netbuf_timestamp(qdf_nbuf_t netbuf,
 					    uint64_t target_time)
@@ -1507,7 +1480,6 @@ enum hdd_tsf_op_result hdd_netbuf_timestamp(qdf_nbuf_t netbuf,
 
 	return HDD_TSF_OP_FAIL;
 }
-#endif
 
 int hdd_start_tsf_sync(struct hdd_adapter *adapter)
 {

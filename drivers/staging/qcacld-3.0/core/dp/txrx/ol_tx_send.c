@@ -70,7 +70,7 @@
 
 #endif /* TX_CREDIT_RECLAIM_SUPPORT */
 
-#if defined(CONFIG_HL_SUPPORT) || defined(TX_CREDIT_RECLAIM_SUPPORT)
+#ifdef TX_CREDIT_RECLAIM_SUPPORT
 
 /*
  * HL needs to keep track of the amount of credit available to download
@@ -113,43 +113,6 @@ static inline void ol_tx_desc_update_comp_ts(struct ol_tx_desc_t *tx_desc)
 #else
 static inline void ol_tx_desc_update_comp_ts(struct ol_tx_desc_t *tx_desc)
 {
-}
-#endif
-
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_HL_NETDEV_FLOW_CONTROL)
-void ol_tx_flow_ct_unpause_os_q(ol_txrx_pdev_handle pdev)
-{
-	struct ol_txrx_vdev_t *vdev;
-	bool trigger_unpause = false;
-
-	qdf_spin_lock_bh(&pdev->tx_mutex);
-	TAILQ_FOREACH(vdev, &pdev->vdev_list, vdev_list_elem) {
-		if (vdev->tx_desc_limit == 0)
-			continue;
-
-		/* un-pause high priority queue */
-		if (vdev->prio_q_paused &&
-		    (qdf_atomic_read(&vdev->tx_desc_count)
-		     < vdev->tx_desc_limit)) {
-			pdev->pause_cb(vdev->vdev_id,
-				       WLAN_NETIF_PRIORITY_QUEUE_ON,
-				       WLAN_DATA_FLOW_CONTROL_PRIORITY);
-			vdev->prio_q_paused = 0;
-		}
-		/* un-pause non priority queues */
-		if (qdf_atomic_read(&vdev->os_q_paused) &&
-		    (qdf_atomic_read(&vdev->tx_desc_count)
-		    <= vdev->queue_restart_th)) {
-			pdev->pause_cb(vdev->vdev_id,
-				       WLAN_WAKE_NON_PRIORITY_QUEUE,
-				       WLAN_DATA_FLOW_CONTROL);
-			qdf_atomic_set(&vdev->os_q_paused, 0);
-			trigger_unpause = true;
-		}
-	}
-	qdf_spin_unlock_bh(&pdev->tx_mutex);
-	if (trigger_unpause)
-		ol_tx_hl_pdev_queue_send_all(pdev);
 }
 #endif
 
@@ -392,26 +355,6 @@ ol_tx_delay_compute(struct ol_txrx_pdev_t *pdev,
 }
 #endif /* QCA_COMPUTE_TX_DELAY */
 
-#if defined(CONFIG_HL_SUPPORT)
-int ol_tx_deduct_one_credit(struct ol_txrx_pdev_t *pdev)
-{
-	/* TODO: Check if enough credits */
-
-	if (!pdev->cfg.default_tx_comp_req) {
-		ol_tx_target_credit_update(pdev, -1);
-		ol_tx_deduct_one_any_group_credit(pdev);
-
-		DPTRACE(qdf_dp_trace_credit_record(QDF_TX_HTT_MSG,
-			QDF_CREDIT_DEC, 1,
-			qdf_atomic_read(&pdev->target_tx_credit),
-			qdf_atomic_read(&pdev->txq_grps[0].credit),
-			qdf_atomic_read(&pdev->txq_grps[1].credit)));
-	}
-
-	return 0;
-}
-#endif /* CONFIG_HL_SUPPORT */
-
 #ifndef OL_TX_RESTORE_HDR
 #define OL_TX_RESTORE_HDR(__tx_desc, __msdu)
 #endif
@@ -519,7 +462,6 @@ int ol_tx_deduct_one_credit(struct ol_txrx_pdev_t *pdev)
 #endif /* !QCA_TX_STD_PATH_ONLY */
 #endif /* QCA_TX_SINGLE_COMPLETIONS */
 
-#if !defined(CONFIG_HL_SUPPORT)
 void ol_tx_discard_target_frms(ol_txrx_pdev_handle pdev)
 {
 	int i = 0;
@@ -549,7 +491,6 @@ void ol_tx_discard_target_frms(ol_txrx_pdev_handle pdev)
 			"Warning: freed %d tx descs for which no tx completion rcvd from the target",
 			num_disarded);
 }
-#endif
 
 void ol_tx_credit_completion_handler(ol_txrx_pdev_handle pdev, int credits)
 {
@@ -1001,154 +942,6 @@ ol_tx_completion_handler(ol_txrx_pdev_handle pdev,
 	/* Do one shot statistics */
 	TXRX_STATS_UPDATE_TX_STATS(pdev, status, num_msdus, byte_cnt);
 }
-
-#ifdef FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL
-
-void ol_tx_desc_update_group_credit(ol_txrx_pdev_handle pdev,
-		u_int16_t tx_desc_id, int credit, u_int8_t absolute,
-		enum htt_tx_status status)
-{
-	uint8_t i, is_member;
-	uint16_t vdev_id_mask;
-	struct ol_tx_desc_t *tx_desc;
-
-	if (tx_desc_id >= pdev->tx_desc.pool_size) {
-		qdf_print("Invalid desc id");
-		return;
-	}
-
-	tx_desc = ol_tx_desc_find(pdev, tx_desc_id);
-	for (i = 0; i < OL_TX_MAX_TXQ_GROUPS; i++) {
-		vdev_id_mask =
-			OL_TXQ_GROUP_VDEV_ID_MASK_GET(
-					pdev->txq_grps[i].membership);
-		is_member = OL_TXQ_GROUP_VDEV_ID_BIT_MASK_GET(vdev_id_mask,
-				tx_desc->vdev_id);
-		if (is_member) {
-			ol_txrx_update_group_credit(&pdev->txq_grps[i],
-						    credit, absolute);
-			break;
-		}
-	}
-	ol_tx_update_group_credit_stats(pdev);
-}
-
-void ol_tx_deduct_one_any_group_credit(ol_txrx_pdev_handle pdev)
-{
-	int credits_group_0, credits_group_1;
-
-	qdf_spin_lock_bh(&pdev->tx_queue_spinlock);
-	credits_group_0 = qdf_atomic_read(&pdev->txq_grps[0].credit);
-	credits_group_1 = qdf_atomic_read(&pdev->txq_grps[1].credit);
-
-	if (credits_group_0 > credits_group_1)
-		ol_txrx_update_group_credit(&pdev->txq_grps[0], -1, 0);
-	else if (credits_group_1 != 0)
-		ol_txrx_update_group_credit(&pdev->txq_grps[1], -1, 0);
-
-	qdf_spin_unlock_bh(&pdev->tx_queue_spinlock);
-}
-
-#ifdef DEBUG_HL_LOGGING
-
-void ol_tx_update_group_credit_stats(ol_txrx_pdev_handle pdev)
-{
-	uint16_t curr_index;
-	uint8_t i;
-
-	qdf_spin_lock_bh(&pdev->grp_stat_spinlock);
-	pdev->grp_stats.last_valid_index++;
-	if (pdev->grp_stats.last_valid_index > (OL_TX_GROUP_STATS_LOG_SIZE
-				- 1)) {
-		pdev->grp_stats.last_valid_index -= OL_TX_GROUP_STATS_LOG_SIZE;
-		pdev->grp_stats.wrap_around = 1;
-	}
-	curr_index = pdev->grp_stats.last_valid_index;
-
-	for (i = 0; i < OL_TX_MAX_TXQ_GROUPS; i++) {
-		pdev->grp_stats.stats[curr_index].grp[i].member_vdevs =
-			OL_TXQ_GROUP_VDEV_ID_MASK_GET(
-					pdev->txq_grps[i].membership);
-		pdev->grp_stats.stats[curr_index].grp[i].credit =
-			qdf_atomic_read(&pdev->txq_grps[i].credit);
-	}
-
-	qdf_spin_unlock_bh(&pdev->grp_stat_spinlock);
-}
-
-void ol_tx_dump_group_credit_stats(ol_txrx_pdev_handle pdev)
-{
-	uint16_t i, j, is_break = 0;
-	int16_t curr_index, old_index, wrap_around;
-	uint16_t curr_credit, mem_vdevs;
-	uint16_t old_credit = 0;
-
-	txrx_nofl_info("Group credit stats:");
-	txrx_nofl_info("  No: GrpID: Credit: Change: vdev_map");
-
-	qdf_spin_lock_bh(&pdev->grp_stat_spinlock);
-	curr_index = pdev->grp_stats.last_valid_index;
-	wrap_around = pdev->grp_stats.wrap_around;
-	qdf_spin_unlock_bh(&pdev->grp_stat_spinlock);
-
-	if (curr_index < 0) {
-		txrx_nofl_info("Not initialized");
-		return;
-	}
-
-	for (i = 0; i < OL_TX_GROUP_STATS_LOG_SIZE; i++) {
-		old_index = curr_index - 1;
-		if (old_index < 0) {
-			if (wrap_around == 0)
-				is_break = 1;
-			else
-				old_index = OL_TX_GROUP_STATS_LOG_SIZE - 1;
-		}
-
-		for (j = 0; j < OL_TX_MAX_TXQ_GROUPS; j++) {
-			qdf_spin_lock_bh(&pdev->grp_stat_spinlock);
-			curr_credit =
-				pdev->grp_stats.stats[curr_index].
-								grp[j].credit;
-			if (!is_break)
-				old_credit =
-					pdev->grp_stats.stats[old_index].
-								grp[j].credit;
-
-			mem_vdevs =
-				pdev->grp_stats.stats[curr_index].grp[j].
-								member_vdevs;
-			qdf_spin_unlock_bh(&pdev->grp_stat_spinlock);
-
-			if (!is_break)
-				txrx_nofl_info("%4d: %5d: %6d %6d %8x",
-					       curr_index, j,
-					       curr_credit,
-					       (curr_credit - old_credit),
-					       mem_vdevs);
-			else
-				txrx_nofl_info("%4d: %5d: %6d %6s %8x",
-					       curr_index, j,
-					       curr_credit, "NA", mem_vdevs);
-		}
-
-		if (is_break)
-			break;
-
-		curr_index = old_index;
-	}
-}
-
-void ol_tx_clear_group_credit_stats(ol_txrx_pdev_handle pdev)
-{
-	qdf_spin_lock_bh(&pdev->grp_stat_spinlock);
-	qdf_mem_zero(&pdev->grp_stats, sizeof(pdev->grp_stats));
-	pdev->grp_stats.last_valid_index = -1;
-	pdev->grp_stats.wrap_around = 0;
-	qdf_spin_unlock_bh(&pdev->grp_stat_spinlock);
-}
-#endif
-#endif
 
 /*
  * ol_tx_single_completion_handler performs the same tx completion

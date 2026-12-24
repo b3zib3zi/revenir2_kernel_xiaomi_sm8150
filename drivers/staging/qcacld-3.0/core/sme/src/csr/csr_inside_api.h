@@ -38,11 +38,7 @@
 #define CSR_BEST_RSSI_VALUE         (-30)       /* RSSI >= this is in CAT4 */
 #define CSR_DEFAULT_RSSI_DB_GAP     30  /* every 30 dbm for one category */
 
-#ifdef QCA_WIFI_3_0_EMU
-#define CSR_ACTIVE_SCAN_LIST_CMD_TIMEOUT (1000*30*20)
-#else
 #define CSR_ACTIVE_SCAN_LIST_CMD_TIMEOUT (1000*30)
-#endif
 /* ***************************************************************************
  * The MAX BSSID Count should be lower than the command timeout value.
  * As in some case auth timeout can take upto 5 sec (in case of SAE auth) try

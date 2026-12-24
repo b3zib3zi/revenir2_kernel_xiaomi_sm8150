@@ -100,16 +100,6 @@ uint32_t lmac_get_tgt_version(struct wlan_objmgr_psoc *psoc);
 uint32_t lmac_get_tgt_revision(struct wlan_objmgr_psoc *psoc);
 
 /**
- * lmac_is_target_ar900b() - checks the target type
- * @psoc: pointer to psoc
- *
- * API to check target type
- *
- * Return: True on presence of required target type else false
- */
-bool lmac_is_target_ar900b(struct wlan_objmgr_psoc *psoc);
-
-/**
  * lmac_get_wmi_hdl() - get wmi handle
  * @psoc: pointer to psoc
  *

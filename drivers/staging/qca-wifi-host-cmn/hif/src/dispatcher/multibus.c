@@ -23,8 +23,7 @@
 #include "hif_io32.h"
 #include "multibus.h"
 #include "dummy.h"
-#if defined(HIF_PCI) || defined(HIF_SNOC) || defined(HIF_AHB) || \
-    defined(HIF_IPCI)
+#ifdef HIF_SNOC
 #include "ce_main.h"
 #include "ce_api.h"
 #include "ce_internal.h"
@@ -98,18 +97,8 @@ static QDF_STATUS hif_verify_basic_ops(struct hif_softc *hif_sc)
 int hif_bus_get_context_size(enum qdf_bus_type bus_type)
 {
 	switch (bus_type) {
-	case QDF_BUS_TYPE_PCI:
-		return hif_pci_get_context_size();
-	case QDF_BUS_TYPE_IPCI:
-		return hif_ipci_get_context_size();
-	case QDF_BUS_TYPE_AHB:
-		return hif_ahb_get_context_size();
 	case QDF_BUS_TYPE_SNOC:
 		return hif_snoc_get_context_size();
-	case QDF_BUS_TYPE_SDIO:
-		return hif_sdio_get_context_size();
-	case QDF_BUS_TYPE_USB:
-		return hif_usb_get_context_size();
 	default:
 		return 0;
 	}
@@ -130,23 +119,8 @@ QDF_STATUS hif_bus_open(struct hif_softc *hif_sc,
 	hif_initialize_default_ops(hif_sc);
 
 	switch (bus_type) {
-	case QDF_BUS_TYPE_PCI:
-		status = hif_initialize_pci_ops(hif_sc);
-		break;
-	case QDF_BUS_TYPE_IPCI:
-		status = hif_initialize_ipci_ops(hif_sc);
-		break;
 	case QDF_BUS_TYPE_SNOC:
 		status = hif_initialize_snoc_ops(&hif_sc->bus_ops);
-		break;
-	case QDF_BUS_TYPE_AHB:
-		status = hif_initialize_ahb_ops(&hif_sc->bus_ops);
-		break;
-	case QDF_BUS_TYPE_SDIO:
-		status = hif_initialize_sdio_ops(hif_sc);
-		break;
-	case QDF_BUS_TYPE_USB:
-		status = hif_initialize_usb_ops(&hif_sc->bus_ops);
 		break;
 	default:
 		status = QDF_STATUS_E_NOSUPPORT;

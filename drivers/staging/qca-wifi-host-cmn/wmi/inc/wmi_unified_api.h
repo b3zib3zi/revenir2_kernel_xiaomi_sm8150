@@ -60,10 +60,6 @@
 #include "wmi_unified_smart_ant_api.h"
 #endif
 
-#ifdef WMI_DBR_SUPPORT
-#include "wmi_unified_dbr_api.h"
-#endif
-
 #ifdef WMI_ATF_SUPPORT
 #include "wmi_unified_atf_api.h"
 #endif
@@ -1454,20 +1450,6 @@ wmi_unified_egap_conf_params_cmd(
  */
 QDF_STATUS wmi_unified_csa_offload_enable(wmi_unified_t wmi_handle,
 					  uint8_t vdev_id);
-
-#ifdef WLAN_FEATURE_CIF_CFR
-/**
- * wmi_unified_oem_dma_ring_cfg() - configure OEM DMA rings
- * @wmi_handle: wmi handle
- * @data_len: len of dma cfg req
- * @data: dma cfg req
- *
- * Return: QDF_STATUS_SUCCESS on success and QDF_STATUS_E_FAILURE for failure
- */
-QDF_STATUS
-wmi_unified_oem_dma_ring_cfg(wmi_unified_t wmi_handle,
-			     wmi_oem_dma_ring_cfg_req_fixed_param *cfg);
-#endif
 
 /**
  * wmi_unified_start_oem_data_cmd() - start oem data request to target

@@ -436,9 +436,6 @@ void pld_get_default_fw_files(struct pld_fw_files *pfw_files);
 int pld_get_fw_files_for_target(struct device *dev,
 				struct pld_fw_files *pfw_files,
 				u32 target_type, u32 target_version);
-int pld_prevent_l1(struct device *dev);
-void pld_allow_l1(struct device *dev);
-void pld_is_pci_link_down(struct device *dev);
 void pld_get_bus_reg_dump(struct device *dev, uint8_t *buf, uint32_t len);
 int pld_shadow_control(struct device *dev, bool enable);
 void pld_schedule_recovery_work(struct device *dev,
@@ -618,7 +615,6 @@ static inline int pld_get_driver_load_cnt(struct device *dev)
 	return -EINVAL;
 }
 #endif
-int pld_wlan_pm_control(struct device *dev, bool vote);
 void *pld_get_virt_ramdump_mem(struct device *dev, unsigned long *size);
 
 /**
@@ -666,8 +662,6 @@ int pld_get_ce_id(struct device *dev, int irq);
 int pld_get_irq(struct device *dev, int ce_id);
 void pld_lock_pm_sem(struct device *dev);
 void pld_release_pm_sem(struct device *dev);
-void pld_lock_reg_window(struct device *dev, unsigned long *flags);
-void pld_unlock_reg_window(struct device *dev, unsigned long *flags);
 int pld_power_on(struct device *dev);
 int pld_power_off(struct device *dev);
 int pld_athdiag_read(struct device *dev, uint32_t offset, uint32_t memtype,
@@ -691,12 +685,6 @@ static inline int pld_smmu_unmap(struct device *dev,
 	return 0;
 }
 #endif
-int pld_get_user_msi_assignment(struct device *dev, char *user_name,
-				int *num_vectors, uint32_t *user_base_data,
-				uint32_t *base_vector);
-int pld_get_msi_irq(struct device *dev, unsigned int vector);
-void pld_get_msi_address(struct device *dev, uint32_t *msi_addr_low,
-			 uint32_t *msi_addr_high);
 int pld_is_drv_connected(struct device *dev);
 unsigned int pld_socinfo_get_serial_number(struct device *dev);
 int pld_is_qmi_disable(struct device *dev);
@@ -759,94 +747,7 @@ int pld_idle_shutdown(struct device *dev,
  */
 int pld_idle_restart(struct device *dev,
 		     int (*restart_cb)(struct device *dev));
-/**
- * pld_srng_request_irq() - Register IRQ for SRNG
- * @dev: device
- * @irq: IRQ number
- * @handler: IRQ callback function
- * @irqflags: IRQ flags
- * @name: IRQ name
- * @ctx: IRQ context
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_srng_request_irq(struct device *dev, int irq, irq_handler_t handler,
-			 unsigned long irqflags,
-			 const char *name,
-			 void *ctx);
-/**
- * pld_srng_free_irq() - Free IRQ for SRNG
- * @dev: device
- * @irq: IRQ number
- * @ctx: IRQ context
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_srng_free_irq(struct device *dev, int irq, void *ctx);
 
-/**
- * pld_srng_enable_irq() - Enable IRQ for SRNG
- * @dev: device
- * @irq: IRQ number
- *
- * Return: void
- */
-void pld_srng_enable_irq(struct device *dev, int irq);
-
-/**
- * pld_srng_disable_irq() - Disable IRQ for SRNG
- * @dev: device
- * @irq: IRQ number
- *
- * Return: void
- */
-void pld_srng_disable_irq(struct device *dev, int irq);
-
-/**
- * pld_pci_read_config_word() - Read PCI config
- * @pdev: pci device
- * @offset: Config space offset
- * @val : Value
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_pci_read_config_word(struct pci_dev *pdev, int offset, uint16_t *val);
-
-/**
- * pld_pci_write_config_word() - Write PCI config
- * @pdev: pci device
- * @offset: Config space offset
- * @val : Value
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_pci_write_config_word(struct pci_dev *pdev, int offset, uint16_t val);
-
-/**
- * pld_pci_read_config_dword() - Read PCI config
- * @pdev: pci device
- * @offset: Config space offset
- * @val : Value
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_pci_read_config_dword(struct pci_dev *pdev, int offset, uint32_t *val);
-
-/**
- * pld_pci_write_config_dword() - Write PCI config
- * @pdev: pci device
- * @offset: Config space offset
- * @val : Value
- *
- * Return: 0 for success
- *         Non zero failure code for errors
- */
-int pld_pci_write_config_dword(struct pci_dev *pdev, int offset, uint32_t val);
 #if defined(CONFIG_WCNSS_MEM_PRE_ALLOC) && defined(FEATURE_SKB_PRE_ALLOC)
 
 /**
@@ -892,52 +793,5 @@ static inline int pld_nbuf_pre_alloc_free(struct sk_buff *skb)
  * Return: PLD bus type
  */
 enum pld_bus_type pld_get_bus_type(struct device *dev);
-
-static inline int pfrm_request_irq(struct device *dev, unsigned int ce_id,
-				   irqreturn_t (*handler)(int, void *),
-				   unsigned long flags, const char *name,
-				   void *ctx)
-{
-	return pld_srng_request_irq(dev, ce_id, handler, flags, name, ctx);
-}
-
-static inline int pfrm_free_irq(struct device *dev, int irq, void *ctx)
-{
-	return pld_srng_free_irq(dev, irq, ctx);
-}
-
-static inline void pfrm_enable_irq(struct device *dev, int irq)
-{
-	pld_srng_enable_irq(dev, irq);
-}
-
-static inline void pfrm_disable_irq_nosync(struct device *dev, int irq)
-{
-	pld_srng_disable_irq(dev, irq);
-}
-
-static inline int pfrm_read_config_word(struct pci_dev *pdev, int offset,
-					uint16_t *val)
-{
-	return pld_pci_read_config_word(pdev, offset, val);
-}
-
-static inline int pfrm_write_config_word(struct pci_dev *pdev, int offset,
-					 uint16_t val)
-{
-	return pld_pci_write_config_word(pdev, offset, val);
-}
-
-static inline int pfrm_read_config_dword(struct pci_dev *pdev, int offset,
-					 uint32_t *val)
-{
-	return pld_pci_read_config_dword(pdev, offset, val);
-}
-
-static inline int pfrm_write_config_dword(struct pci_dev *pdev, int offset,
-					  uint32_t val)
-{
-	return pld_pci_write_config_dword(pdev, offset, val);
-}
 
 #endif

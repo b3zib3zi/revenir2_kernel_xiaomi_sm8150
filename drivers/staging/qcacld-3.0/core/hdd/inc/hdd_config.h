@@ -25,11 +25,7 @@
 
 #include "hdd_sar_safety_config.h"
 
-#if defined(CONFIG_HL_SUPPORT)
-#include "wlan_tgt_def_config_hl.h"
-#else
 #include "wlan_tgt_def_config.h"
-#endif
 
 #define CFG_QDF_TRACE_ENABLE_DEFAULT (0xffff)
 #include <wlan_action_oui_public_struct.h>
@@ -155,11 +151,7 @@ enum hdd_dot11_mode {
 			CFG_VALUE_OR_DEFAULT, \
 			"Interface change wait")
 
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define CFG_TIMER_MULTIPLIER_DEFAULT	100
-#else
 #define CFG_TIMER_MULTIPLIER_DEFAULT	1
-#endif
 
 /*
  * <ini>

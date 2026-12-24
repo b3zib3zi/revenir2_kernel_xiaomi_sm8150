@@ -2112,9 +2112,6 @@ struct cdp_rx_indication_ppdu {
 	uint32_t nf;
 	uint8_t  per_chain_rssi[MAX_CHAIN];
 	uint8_t is_mcast_bcast;
-#if defined(WLAN_CFR_ENABLE) && defined(WLAN_ENH_CFR_ENABLE)
-	struct cdp_rx_ppdu_cfr_info cfr_info;
-#endif
 };
 
 /**
@@ -2287,14 +2284,6 @@ struct cdp_peer_cookie {
 	uint8_t cookie;
 };
 
-#ifdef WLAN_SUPPORT_RX_FISA
-struct cdp_flow_stats {
-	uint32_t aggr_count;
-	uint32_t curr_aggr_count;
-	uint32_t flush_count;
-	uint32_t bytes_aggregated;
-};
-#else
 /**
  * cdp_flow_stats - Per-Flow (5-tuple) statistics
  * @msdu_count: number of rx msdus matching this flow
@@ -2305,7 +2294,6 @@ struct cdp_flow_stats {
 struct cdp_flow_stats {
 	uint32_t msdu_count;
 };
-#endif
 
 /**
  * cdp_flow_fst_operation - RX FST operations allowed
@@ -2340,9 +2328,6 @@ enum cdp_flow_protocol_type {
  * @l4_protocol: protocol type in flow (TCP/UDP)
  */
 struct cdp_rx_flow_tuple_info {
-#ifdef WLAN_SUPPORT_RX_FISA
-	uint8_t tuple_populated;
-#endif
 	uint32_t dest_ip_127_96;
 	uint32_t dest_ip_95_64;
 	uint32_t dest_ip_63_32;

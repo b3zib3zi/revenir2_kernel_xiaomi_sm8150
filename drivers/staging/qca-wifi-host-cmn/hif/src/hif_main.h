@@ -78,61 +78,7 @@
 #define HAS_FW_INDICATOR 1
 #endif
 
-
-#define AR9888_DEVICE_ID (0x003c)
-#define AR6320_DEVICE_ID (0x003e)
-#define AR6320_FW_1_1  (0x11)
-#define AR6320_FW_1_3  (0x13)
-#define AR6320_FW_2_0  (0x20)
-#define AR6320_FW_3_0  (0x30)
-#define AR6320_FW_3_2  (0x32)
-#define QCA6290_EMULATION_DEVICE_ID (0xabcd)
-#define QCA6290_DEVICE_ID (0x1100)
-#define QCN9000_DEVICE_ID (0x1104)
-#define QCA6390_EMULATION_DEVICE_ID (0x0108)
-#define QCA6390_DEVICE_ID (0x1101)
-/* TODO: change IDs for HastingsPrime */
-#define QCA6490_EMULATION_DEVICE_ID (0x010a)
-#define QCA6490_DEVICE_ID (0x1103)
-
-/* TODO: change IDs for Moselle */
-#define QCA6750_EMULATION_DEVICE_ID (0x010c)
-#define QCA6750_DEVICE_ID (0x1105)
-
-#define ADRASTEA_DEVICE_ID_P2_E12 (0x7021)
-#define AR9887_DEVICE_ID    (0x0050)
-#define AR900B_DEVICE_ID    (0x0040)
-#define QCA9984_DEVICE_ID   (0x0046)
-#define QCA9888_DEVICE_ID   (0x0056)
-#ifndef IPQ4019_DEVICE_ID
-#define IPQ4019_DEVICE_ID   (0x12ef)
-#endif
-#define QCA8074_DEVICE_ID   (0xffff) /* Todo: replace this with
-					actual number once available.
-					currently defining this to 0xffff for
-					emulation purpose */
-#define QCA8074V2_DEVICE_ID (0xfffe) /* Todo: replace this with actual number */
-#define QCA6018_DEVICE_ID (0xfffd) /* Todo: replace this with actual number */
-/* Genoa */
-#define QCN7605_DEVICE_ID  (0x1102) /* Genoa PCIe device ID*/
-#define QCN7605_COMPOSITE  (0x9901)
-#define QCN7605_STANDALONE  (0x9900)
-#define QCN7605_STANDALONE_V2  (0x9902)
-#define QCN7605_COMPOSITE_V2  (0x9903)
-
-#define RUMIM2M_DEVICE_ID_NODE0	0xabc0
-#define RUMIM2M_DEVICE_ID_NODE1	0xabc1
-#define RUMIM2M_DEVICE_ID_NODE2	0xabc2
-#define RUMIM2M_DEVICE_ID_NODE3	0xabc3
-#define RUMIM2M_DEVICE_ID_NODE4	0xaa10
-#define RUMIM2M_DEVICE_ID_NODE5	0xaa11
-
-#define HIF_GET_PCI_SOFTC(scn) ((struct hif_pci_softc *)scn)
-#define HIF_GET_IPCI_SOFTC(scn) ((struct hif_ipci_softc *)scn)
 #define HIF_GET_CE_STATE(scn) ((struct HIF_CE_state *)scn)
-#define HIF_GET_SDIO_SOFTC(scn) ((struct hif_sdio_softc *)scn)
-#define HIF_GET_USB_SOFTC(scn) ((struct hif_usb_softc *)scn)
-#define HIF_GET_USB_DEVICE(scn) ((struct HIF_DEVICE_USB *)scn)
 #define HIF_GET_SOFTC(scn) ((struct hif_softc *)scn)
 #define GET_HIF_OPAQUE_HDL(scn) ((struct hif_opaque_softc *)scn)
 
@@ -219,9 +165,6 @@ struct hif_softc {
 	uint8_t ce_service_max_rx_ind_flush;
 	struct hif_driver_state_callbacks callbacks;
 	uint32_t hif_con_param;
-#ifdef QCA_NSS_WIFI_OFFLOAD_SUPPORT
-	uint32_t nss_wifi_ol_mode;
-#endif
 	void *hal_soc;
 	struct hif_ut_suspend_context ut_suspend_ctx;
 	uint32_t hif_attribute;
@@ -291,17 +234,10 @@ void *hif_get_hal_handle(struct hif_opaque_softc *hif_hdl)
  */
 QDF_STATUS hif_try_complete_tasks(struct hif_softc *scn);
 
-#ifdef QCA_NSS_WIFI_OFFLOAD_SUPPORT
-static inline bool hif_is_nss_wifi_enabled(struct hif_softc *sc)
-{
-	return !!(sc->nss_wifi_ol_mode);
-}
-#else
 static inline bool hif_is_nss_wifi_enabled(struct hif_softc *sc)
 {
 	return false;
 }
-#endif
 
 static inline uint8_t hif_is_attribute_set(struct hif_softc *sc,
 						uint32_t hif_attrib)
@@ -343,9 +279,6 @@ void athdiag_procfs_remove(void);
 qdf_size_t init_buffer_count(qdf_size_t maxSize);
 
 irqreturn_t hif_fw_interrupt_handler(int irq, void *arg);
-int hif_get_device_type(uint32_t device_id,
-			uint32_t revision_id,
-			uint32_t *hif_type, uint32_t *target_type);
 /*These functions are exposed to HDD*/
 void hif_nointrs(struct hif_softc *scn);
 void hif_bus_close(struct hif_softc *ol_sc);
@@ -427,13 +360,8 @@ void hif_mem_free_consistent_unaligned(struct hif_softc *scn,
  */
 int hif_get_rx_ctx_id(int ctx_id, struct hif_opaque_softc *hif_hdl);
 void hif_ramdump_handler(struct hif_opaque_softc *scn);
-#ifdef HIF_USB
-void hif_usb_get_hw_info(struct hif_softc *scn);
-void hif_usb_ramdump_handler(struct hif_opaque_softc *scn);
-#else
 static inline void hif_usb_get_hw_info(struct hif_softc *scn) {}
 static inline void hif_usb_ramdump_handler(struct hif_opaque_softc *scn) {}
-#endif
 
 /**
  * hif_wake_interrupt_handler() - interrupt handler for standalone wake irq

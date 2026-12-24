@@ -3409,7 +3409,7 @@ int32_t wma_txrx_fw_stats_reset(tp_wma_handle wma_handle,
 	((_mask) = 1 << (_rate_info))
 #endif
 
-#if defined(HELIUMPLUS) || defined(QCN7605_SUPPORT)
+#ifdef HELIUMPLUS
 static bool wma_is_valid_fw_stats_cmd(uint32_t value)
 {
 	if (value > (HTT_DBG_NUM_STATS + 1) ||

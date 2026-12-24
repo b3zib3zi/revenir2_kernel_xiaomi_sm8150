@@ -251,18 +251,6 @@ struct shadow_reg_v2_cfg {
 
 #define FW_SHARED_MEM (2 * 1024 * 1024)
 
-#ifdef QCN7605_SUPPORT
-struct msi_cfg {
-	u16 ce_id;
-	u16 msi_vector;
-} qdf_packed;
-
-struct ce_info {
-	u32 rri_over_ddr_low_paddr;
-	u32 rri_over_ddr_high_paddr;
-	struct msi_cfg cfg[CE_COUNT_MAX];
-} qdf_packed;
-#endif
 #endif
 
 /**

@@ -83,33 +83,6 @@ QDF_STATUS tgt_gpio_config(struct wlan_objmgr_psoc *psoc, uint32_t gpio_num,
 
 qdf_export_symbol(tgt_gpio_config);
 
-static bool tgt_gpio_disabled(struct wlan_objmgr_psoc *psoc)
-{
-	uint32_t target_type = 0;
-	struct wlan_lmac_if_target_tx_ops *target_type_tx_ops;
-	struct wlan_lmac_if_tx_ops *tx_ops;
-
-	tx_ops = wlan_psoc_get_lmac_if_txops(psoc);
-	if (!tx_ops) {
-		gpio_err("tx_ops is NULL");
-		return false;
-	}
-	target_type_tx_ops = &tx_ops->target_tx_ops;
-
-	if (target_type_tx_ops->tgt_get_tgt_type)
-		target_type = target_type_tx_ops->tgt_get_tgt_type(psoc);
-
-	if ((target_type == TARGET_TYPE_QCA8074) ||
-	    (target_type == TARGET_TYPE_QCN6122) ||
-	    (target_type == TARGET_TYPE_QCA8074V2) ||
-	    (target_type == TARGET_TYPE_QCA5018) ||
-	    (target_type == TARGET_TYPE_QCA6018)) {
-		return true;
-	}
-
-	return false;
-}
-
 QDF_STATUS tgt_gpio_output(struct wlan_objmgr_psoc *psoc, uint32_t gpio_num,
 			   uint32_t set)
 {
@@ -119,9 +92,6 @@ QDF_STATUS tgt_gpio_output(struct wlan_objmgr_psoc *psoc, uint32_t gpio_num,
 		gpio_err("psoc_obj is null");
 		return QDF_STATUS_E_INVAL;
 	}
-
-	if (tgt_gpio_disabled(psoc))
-		return QDF_STATUS_E_INVAL;
 
 	qdf_mem_set(&param, sizeof(param), 0);
 	param.pin_num = gpio_num;

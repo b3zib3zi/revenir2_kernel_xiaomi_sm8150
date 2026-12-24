@@ -21,13 +21,6 @@
 #include <wlan_spectral_utils_api.h>
 #include <target_type.h>
 
-#ifdef DIRECT_BUF_RX_ENABLE
-#include <target_if_direct_buf_rx_api.h>
-
-#define DBR_EVENT_TIMEOUT_IN_MS_SPECTRAL 1
-#define DBR_NUM_RESP_PER_EVENT_SPECTRAL 2
-#endif
-
 void *
 tgt_get_target_handle(struct wlan_objmgr_pdev *pdev)
 {
@@ -292,67 +285,6 @@ tgt_spectral_get_target_type(struct wlan_objmgr_psoc *psoc)
 	return target_type;
 }
 
-#ifdef DIRECT_BUF_RX_ENABLE
-QDF_STATUS
-tgt_spectral_register_to_dbr(struct wlan_objmgr_pdev *pdev)
-{
-	struct wlan_objmgr_psoc *psoc;
-	struct wlan_lmac_if_direct_buf_rx_tx_ops *dbr_tx_ops = NULL;
-	struct wlan_lmac_if_sptrl_tx_ops *sptrl_tx_ops = NULL;
-	struct dbr_module_config dbr_config = {0};
-
-	psoc = wlan_pdev_get_psoc(pdev);
-	dbr_tx_ops = &psoc->soc_cb.tx_ops.dbr_tx_ops;
-	sptrl_tx_ops = &psoc->soc_cb.tx_ops.sptrl_tx_ops;
-	dbr_config.num_resp_per_event = DBR_NUM_RESP_PER_EVENT_SPECTRAL;
-	dbr_config.event_timeout_in_ms = DBR_EVENT_TIMEOUT_IN_MS_SPECTRAL;
-
-	if ((sptrl_tx_ops->sptrlto_direct_dma_support) &&
-	    (sptrl_tx_ops->sptrlto_direct_dma_support(pdev))) {
-		if (sptrl_tx_ops->sptrlto_check_and_do_dbr_buff_debug)
-			sptrl_tx_ops->sptrlto_check_and_do_dbr_buff_debug(pdev);
-		if (dbr_tx_ops->direct_buf_rx_module_register)
-			dbr_tx_ops->direct_buf_rx_module_register
-				(pdev, 0, &dbr_config,
-				 spectral_dbr_event_handler);
-		if (sptrl_tx_ops->sptrlto_check_and_do_dbr_ring_debug)
-			sptrl_tx_ops->sptrlto_check_and_do_dbr_ring_debug(pdev);
-	}
-
-	return QDF_STATUS_SUCCESS;
-}
-
-QDF_STATUS
-tgt_spectral_unregister_to_dbr(struct wlan_objmgr_pdev *pdev)
-{
-	struct wlan_objmgr_psoc *psoc;
-	struct wlan_lmac_if_direct_buf_rx_tx_ops *dbr_tx_ops = NULL;
-	struct wlan_lmac_if_sptrl_tx_ops *sptrl_tx_ops = NULL;
-
-	psoc = wlan_pdev_get_psoc(pdev);
-	dbr_tx_ops = &psoc->soc_cb.tx_ops.dbr_tx_ops;
-	sptrl_tx_ops = &psoc->soc_cb.tx_ops.sptrl_tx_ops;
-
-	if ((sptrl_tx_ops->sptrlto_direct_dma_support) &&
-	    (sptrl_tx_ops->sptrlto_direct_dma_support(pdev))) {
-		/* Stop DBR debug as the buffers itself are freed now */
-		if (dbr_tx_ops->direct_buf_rx_stop_ring_debug)
-			dbr_tx_ops->direct_buf_rx_stop_ring_debug(pdev, 0);
-
-		/*No need to zero-out as buffers are anyway getting freed*/
-		if (dbr_tx_ops->direct_buf_rx_stop_buffer_poisoning)
-			dbr_tx_ops->direct_buf_rx_stop_buffer_poisoning
-				(pdev, 0);
-		if (dbr_tx_ops->direct_buf_rx_module_unregister)
-			dbr_tx_ops->direct_buf_rx_module_unregister
-				(pdev, 0);
-
-		return QDF_STATUS_SUCCESS;
-	}
-
-	return QDF_STATUS_E_FAILURE;
-}
-#else
 QDF_STATUS
 tgt_spectral_register_to_dbr(struct wlan_objmgr_pdev *pdev)
 {
@@ -364,7 +296,6 @@ tgt_spectral_unregister_to_dbr(struct wlan_objmgr_pdev *pdev)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif /* DIRECT_BUF_RX_ENABLE */
 
 #ifdef DIRECT_BUF_RX_DEBUG
 QDF_STATUS tgt_set_spectral_dma_debug(struct wlan_objmgr_pdev *pdev,

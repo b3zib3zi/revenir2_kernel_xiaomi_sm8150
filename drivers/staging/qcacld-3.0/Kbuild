@@ -204,15 +204,6 @@ ifeq ($(CONFIG_WLAN_FEATURE_TWT), y)
 HDD_OBJS += $(HDD_SRC_DIR)/wlan_hdd_twt.o
 endif
 
-ifeq ($(CONFIG_LITHIUM), y)
-HDD_OBJS += $(HDD_SRC_DIR)/wlan_hdd_rx_monitor.o
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-CONFIG_WLAN_FEATURE_DP_RX_THREADS := y
-CONFIG_WLAN_FEATURE_RX_SOFTIRQ_TIME_LIMIT := y
-endif
-
 ifeq ($(CONFIG_WLAN_NUD_TRACKING), y)
 HDD_OBJS += $(HDD_SRC_DIR)/wlan_hdd_nud_tracking.o
 endif
@@ -287,10 +278,6 @@ endif
 
 ifeq ($(CONFIG_FW_THERMAL_THROTTLE), y)
 HDD_OBJS += $(HDD_SRC_DIR)/wlan_hdd_thermal.o
-endif
-
-ifeq ($(CONFIG_WLAN_CFR_ENABLE), y)
-HDD_OBJS += $(HDD_SRC_DIR)/wlan_hdd_cfr.o
 endif
 
 ifeq ($(CONFIG_WLAN_HANG_EVENT), y)
@@ -811,15 +798,6 @@ WLAN_CFR_TARGET_INC_DIR := target_if/cfr/inc
 WLAN_CFR_INC := -I $(srctree)/$(WLAN_COMMON_INC)/$(WLAN_CFR_DISP_INC_DIR) \
 			-I $(srctree)/$(WLAN_COMMON_INC)/$(WLAN_CFR_CORE_INC_DIR) \
 			-I $(srctree)/$(WLAN_COMMON_INC)/$(WLAN_CFR_TARGET_INC_DIR)
-ifeq ($(CONFIG_WLAN_CFR_ENABLE),y)
-WLAN_CFR_OBJS := $(WLAN_CFR_CORE_DIR)/cfr_common.o \
-                $(WLAN_CFR_DISP_DIR)/wlan_cfr_tgt_api.o \
-                $(WLAN_CFR_DISP_DIR)/wlan_cfr_ucfg_api.o \
-                $(WLAN_CFR_DISP_DIR)/wlan_cfr_utils_api.o \
-		$(WLAN_COMMON_ROOT)/target_if/cfr/src/target_if_cfr.o \
-		$(WLAN_COMMON_ROOT)/target_if/cfr/src/target_if_cfr_6018.o \
-		$(WLAN_COMMON_ROOT)/target_if/cfr/src/target_if_cfr_6490.o
-endif
 ############# GPIO_CFG ############
 UMAC_GPIO_DIR := gpio
 UMAC_GPIO_DISP_INC_DIR := $(UMAC_GPIO_DIR)/dispatcher/inc
@@ -1259,13 +1237,6 @@ BMI_DIR := core/bmi
 
 BMI_INC := -I $(srctree)/$(WLAN_ROOT)/$(BMI_DIR)/inc
 
-ifeq ($(CONFIG_WLAN_FEATURE_BMI), y)
-BMI_OBJS := $(BMI_DIR)/src/bmi.o \
-            $(BMI_DIR)/src/bmi_1.o \
-            $(BMI_DIR)/src/ol_fw.o \
-            $(BMI_DIR)/src/ol_fw_common.o
-endif
-
 ##########  TARGET_IF #######
 TARGET_IF_DIR := $(WLAN_COMMON_ROOT)/target_if
 
@@ -1402,11 +1373,6 @@ WMI_OBJS += $(WMI_OBJ_DIR)/wmi_unified_fwol_api.o
 WMI_OBJS += $(WMI_OBJ_DIR)/wmi_unified_fwol_tlv.o
 endif
 
-ifeq ($(CONFIG_WLAN_CFR_ENABLE), y)
-WMI_OBJS += $(WMI_OBJ_DIR)/wmi_unified_cfr_tlv.o
-WMI_OBJS += $(WMI_OBJ_DIR)/wmi_unified_cfr_api.o
-endif
-
 ifeq ($(CONFIG_WLAN_HANG_EVENT), y)
 WMI_OBJS += $(WMI_OBJ_DIR)/wmi_hang_event.o
 endif
@@ -1427,7 +1393,6 @@ FWLOG_OBJS := $(FWLOG_DIR)/dbglog_host.o
 TXRX_DIR :=     core/dp/txrx
 TXRX_INC :=     -I $(srctree)/$(WLAN_ROOT)/$(TXRX_DIR)
 
-ifneq ($(CONFIG_LITHIUM), y)
 TXRX_OBJS := $(TXRX_DIR)/ol_txrx.o \
 		$(TXRX_DIR)/ol_cfg.o \
                 $(TXRX_DIR)/ol_rx.o \
@@ -1463,13 +1428,6 @@ endif
 
 endif #CONFIG_LL_DP_SUPPORT
 
-ifeq ($(CONFIG_HL_DP_SUPPORT), y)
-TXRX_OBJS +=     $(TXRX_DIR)/ol_tx_hl.o
-TXRX_OBJS +=     $(TXRX_DIR)/ol_tx_classify.o
-TXRX_OBJS +=     $(TXRX_DIR)/ol_tx_sched.o
-TXRX_OBJS +=     $(TXRX_DIR)/ol_tx_queue.o
-endif #CONFIG_HL_DP_SUPPORT
-
 ifeq ($(CONFIG_WLAN_TX_FLOW_CONTROL_LEGACY), y)
 TXRX_OBJS +=     $(TXRX_DIR)/ol_txrx_legacy_flow_control.o
 endif
@@ -1481,45 +1439,12 @@ endif
 ifeq ($(CONFIG_QCA_SUPPORT_TX_THROTTLE), y)
 TXRX_OBJS +=     $(TXRX_DIR)/ol_tx_throttle.o
 endif
-endif #LITHIUM
 
 ############ TXRX 3.0 ############
 TXRX3.0_DIR :=     core/dp/txrx3.0
 TXRX3.0_INC :=     -I $(srctree)/$(WLAN_ROOT)/$(TXRX3.0_DIR)
 TXRX3.0_OBJS := $(TXRX3.0_DIR)/dp_txrx.o \
 		$(TXRX3.0_DIR)/dp_rx_thread.o
-
-ifeq ($(CONFIG_RX_FISA), y)
-TXRX3.0_OBJS += $(TXRX3.0_DIR)/dp_fisa_rx.o
-TXRX3.0_OBJS += $(TXRX3.0_DIR)/dp_rx_fst.o
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-############ DP 3.0 ############
-DP_INC := -I $(srctree)/$(WLAN_COMMON_INC)/dp/inc \
-	-I $(srctree)/$(WLAN_COMMON_INC)/dp/wifi3.0 \
-	-I $(srctree)/$(WLAN_COMMON_INC)/target_if/dp/inc
-
-DP_SRC := $(WLAN_COMMON_ROOT)/dp/wifi3.0
-DP_OBJS := $(DP_SRC)/dp_main.o \
-		$(DP_SRC)/dp_tx.o \
-		$(DP_SRC)/dp_tx_desc.o \
-		$(DP_SRC)/dp_rx.o \
-		$(DP_SRC)/dp_rx_err.o \
-		$(DP_SRC)/dp_htt.o \
-		$(DP_SRC)/dp_peer.o \
-		$(DP_SRC)/dp_rx_desc.o \
-		$(DP_SRC)/dp_reo.o \
-		$(DP_SRC)/dp_rx_mon_dest.o \
-		$(DP_SRC)/dp_rx_mon_status.o \
-		$(DP_SRC)/dp_rx_defrag.o \
-		$(DP_SRC)/dp_mon_filter.o \
-		$(DP_SRC)/dp_stats.o \
-		$(WLAN_COMMON_ROOT)/target_if/dp/src/target_if_dp.o
-ifeq ($(CONFIG_WLAN_TX_FLOW_CONTROL_V2), y)
-DP_OBJS += $(DP_SRC)/dp_tx_flow_control.o
-endif
-endif
 
 ifeq ($(CONFIG_IPA_OFFLOAD), y)
 DP_OBJS +=     $(DP_SRC)/dp_ipa.o
@@ -1533,10 +1458,6 @@ endif
 WCFG_DIR := wlan_cfg
 WCFG_INC := -I $(srctree)/$(WLAN_COMMON_INC)/$(WCFG_DIR)
 WCFG_SRC := $(WLAN_COMMON_ROOT)/$(WCFG_DIR)
-
-ifeq ($(CONFIG_LITHIUM), y)
-WCFG_OBJS := $(WCFG_SRC)/wlan_cfg.o
-endif
 
 ############ OL ############
 OL_DIR :=     core/dp/ol
@@ -1557,8 +1478,6 @@ PKTLOG_OBJS :=	$(PKTLOG_DIR)/pktlog_ac.o \
 
 ifeq ($(CONFIG_PKTLOG_LEGACY), y)
 	PKTLOG_OBJS  += $(PKTLOG_DIR)/pktlog_wifi2.o
-else
-	PKTLOG_OBJS  += $(PKTLOG_DIR)/pktlog_wifi3.o
 endif
 
 ############ HTT ############
@@ -1578,10 +1497,6 @@ endif
 
 ifeq ($(CONFIG_LL_DP_SUPPORT), y)
 HTT_OBJS += $(HTT_DIR)/htt_rx_ll.o
-endif
-
-ifeq ($(CONFIG_HL_DP_SUPPORT), y)
-HTT_OBJS += $(HTT_DIR)/htt_rx_hl.o
 endif
 
 ############## INIT-DEINIT ###########
@@ -1763,34 +1678,9 @@ HIF_SDIO_NATIVE_SRC_DIR := $(HIF_SDIO_NATIVE_DIR)/src
 HIF_INC := -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DIR)/inc \
 	   -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DIR)/src
 
-ifeq ($(CONFIG_HIF_PCI), y)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DISPATCHER_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_PCIE_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_CE_DIR)
-endif
-
-ifeq ($(CONFIG_HIF_IPCI), y)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DISPATCHER_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_IPCIE_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_CE_DIR)
-endif
-
 ifeq ($(CONFIG_HIF_SNOC), y)
 HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DISPATCHER_DIR)
 HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_SNOC_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_CE_DIR)
-endif
-
-ifeq ($(CONFIG_HIF_USB), y)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DISPATCHER_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_USB_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_CE_DIR)
-endif
-
-ifeq ($(CONFIG_HIF_SDIO), y)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_DISPATCHER_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_SDIO_DIR)
-HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_SDIO_NATIVE_INC_DIR)
 HIF_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HIF_CE_DIR)
 endif
 
@@ -1798,9 +1688,7 @@ HIF_COMMON_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/ath_procfs.o \
 		   $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_main.o \
 		   $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_exec.o
 
-ifneq ($(CONFIG_LITHIUM), y)
 HIF_COMMON_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_main_legacy.o
-endif
 
 ifeq ($(CONFIG_WLAN_NAPI), y)
 HIF_COMMON_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_irq_affinity.o
@@ -1813,49 +1701,7 @@ HIF_CE_OBJS :=  $(WLAN_COMMON_ROOT)/$(HIF_CE_DIR)/ce_diag.o \
                 $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/mp_dev.o \
                 $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/regtable.o
 
-ifeq ($(CONFIG_WLAN_FEATURE_BMI), y)
-HIF_CE_OBJS +=  $(WLAN_COMMON_ROOT)/$(HIF_CE_DIR)/ce_bmi.o
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-
-ifeq ($(CONFIG_CNSS_QCA6490), y)
-HIF_CE_OBJS +=  $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/qca6490def.o
-endif
-
-ifeq ($(CONFIG_CNSS_QCA6750), y)
-HIF_CE_OBJS +=  $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/qca6750def.o
-endif
-
-HIF_CE_OBJS +=  $(WLAN_COMMON_ROOT)/$(HIF_CE_DIR)/ce_service_srng.o
-else
 HIF_CE_OBJS +=  $(WLAN_COMMON_ROOT)/$(HIF_CE_DIR)/ce_service_legacy.o
-endif
-
-HIF_USB_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_USB_DIR)/usbdrv.o \
-                $(WLAN_COMMON_ROOT)/$(HIF_USB_DIR)/hif_usb.o \
-                $(WLAN_COMMON_ROOT)/$(HIF_USB_DIR)/if_usb.o \
-                $(WLAN_COMMON_ROOT)/$(HIF_USB_DIR)/regtable_usb.o
-
-HIF_SDIO_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/hif_diag_reg_access.o \
-                 $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/hif_sdio_dev.o \
-                 $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/hif_sdio.o \
-                 $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/regtable_sdio.o \
-                 $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/transfer/transfer.o
-
-ifeq ($(CONFIG_WLAN_FEATURE_BMI), y)
-HIF_SDIO_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/hif_bmi_reg_access.o
-endif
-
-ifeq ($(CONFIG_SDIO_TRANSFER), adma)
-HIF_SDIO_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/transfer/adma.o
-else
-HIF_SDIO_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/transfer/mailbox.o
-endif
-
-HIF_SDIO_NATIVE_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_SDIO_NATIVE_SRC_DIR)/hif.o \
-                        $(WLAN_COMMON_ROOT)/$(HIF_SDIO_NATIVE_SRC_DIR)/hif_scatter.o \
-                        $(WLAN_COMMON_ROOT)/$(HIF_SDIO_NATIVE_SRC_DIR)/dev_quirks.o
 
 ifeq ($(CONFIG_WLAN_NAPI), y)
 HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_napi.o
@@ -1865,68 +1711,17 @@ ifeq ($(CONFIG_FEATURE_UNIT_TEST_SUSPEND), y)
 	HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DIR)/src/hif_unit_test_suspend.o
 endif
 
-HIF_PCIE_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_PCIE_DIR)/if_pci.o
-HIF_IPCIE_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_IPCIE_DIR)/if_ipci.o
 HIF_SNOC_OBJS := $(WLAN_COMMON_ROOT)/$(HIF_SNOC_DIR)/if_snoc.o
-HIF_SDIO_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_SDIO_DIR)/if_sdio.o
 
 HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus.o
 HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/dummy.o
 HIF_OBJS += $(HIF_COMMON_OBJS)
-
-ifeq ($(CONFIG_HIF_PCI), y)
-HIF_OBJS += $(HIF_PCIE_OBJS)
-HIF_OBJS += $(HIF_CE_OBJS)
-HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus_pci.o
-endif
-
-ifeq ($(CONFIG_HIF_IPCI), y)
-HIF_OBJS += $(HIF_IPCIE_OBJS)
-HIF_OBJS += $(HIF_CE_OBJS)
-HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus_ipci.o
-endif
 
 ifeq ($(CONFIG_HIF_SNOC), y)
 HIF_OBJS += $(HIF_SNOC_OBJS)
 HIF_OBJS += $(HIF_CE_OBJS)
 HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus_snoc.o
 endif
-
-ifeq ($(CONFIG_HIF_SDIO), y)
-HIF_OBJS += $(HIF_SDIO_OBJS)
-HIF_OBJS += $(HIF_SDIO_NATIVE_OBJS)
-HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus_sdio.o
-endif
-
-ifeq ($(CONFIG_HIF_USB), y)
-HIF_OBJS += $(HIF_USB_OBJS)
-HIF_OBJS += $(WLAN_COMMON_ROOT)/$(HIF_DISPATCHER_DIR)/multibus_usb.o
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-############ HAL ############
-HAL_DIR :=	hal
-HAL_INC :=	-I $(srctree)/$(WLAN_COMMON_INC)/$(HAL_DIR)/inc \
-		-I $(srctree)/$(WLAN_COMMON_INC)/$(HAL_DIR)/wifi3.0
-
-HAL_OBJS :=	$(WLAN_COMMON_ROOT)/$(HAL_DIR)/wifi3.0/hal_srng.o \
-		$(WLAN_COMMON_ROOT)/$(HAL_DIR)/wifi3.0/hal_reo.o
-
-ifeq ($(CONFIG_RX_FISA), y)
-DP_OBJS += $(WLAN_COMMON_ROOT)/$(HAL_DIR)/wifi3.0/hal_rx_flow.o
-endif
-
-ifeq ($(CONFIG_CNSS_QCA6490), y)
-HAL_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HAL_DIR)/wifi3.0/qca6490
-HAL_OBJS += $(WLAN_COMMON_ROOT)/$(HAL_DIR)/wifi3.0/qca6490/hal_6490.o
-else ifeq ($(CONFIG_CNSS_QCA6750), y)
-HAL_INC += -I $(srctree)/$(WLAN_COMMON_INC)/$(HAL_DIR)/wifi3.0/qca6750
-HAL_OBJS += $(WLAN_COMMON_ROOT)/$(HAL_DIR)/wifi3.0/qca6750/hal_6750.o
-else
-#error "Not 11ax"
-endif
-
-endif #####CONFIG_LITHIUM####
 
 ############ WMA ############
 WMA_DIR :=	core/wma
@@ -1951,16 +1746,6 @@ WMA_OBJS :=	$(WMA_SRC_DIR)/wma_main.o \
 		$(WMA_SRC_DIR)/wma_features.o \
 		$(WMA_SRC_DIR)/wlan_qct_wma_legacy.o\
 		$(WMA_NDP_OBJS)
-
-#######DIRECT_BUFFER_RX#########
-ifeq ($(CONFIG_DIRECT_BUF_RX_ENABLE), y)
-DBR_DIR = $(WLAN_COMMON_ROOT)/target_if/direct_buf_rx
-UMAC_DBR_INC := -I $(srctree)/$(WLAN_COMMON_INC)/target_if/direct_buf_tx/inc
-UMAC_DBR_OBJS := $(DBR_DIR)/src/target_if_direct_buf_rx_api.o \
-		 $(DBR_DIR)/src/target_if_direct_buf_rx_main.o \
-		 $(WLAN_COMMON_ROOT)/wmi/src/wmi_unified_dbr_api.o \
-		 $(WLAN_COMMON_ROOT)/wmi/src/wmi_unified_dbr_tlv.o
-endif
 
 ifeq ($(CONFIG_WLAN_FEATURE_DSRC), y)
 WMA_OBJS+=	$(WMA_SRC_DIR)/wma_ocb.o
@@ -1993,35 +1778,12 @@ PLD_INC :=	-I $(srctree)/$(WLAN_ROOT)/$(PLD_INC_DIR) \
 
 PLD_OBJS :=	$(PLD_SRC_DIR)/pld_common.o
 
-ifeq ($(CONFIG_PCIE_FW_SIM), y)
-PLD_OBJS +=     $(PLD_SRC_DIR)/pld_pcie_fw_sim.o
-else ifeq ($(CONFIG_HIF_PCI), y)
-PLD_OBJS +=     $(PLD_SRC_DIR)/pld_pcie.o
-endif
 ifeq ($(CONFIG_SNOC_FW_SIM),y)
-PLD_OBJS +=     $(PLD_SRC_DIR)/pld_snoc_fw_sim.o
 else ifeq ($(CONFIG_ICNSS),y)
 PLD_OBJS +=     $(PLD_SRC_DIR)/pld_snoc.o
-else ifeq ($(CONFIG_ICNSS2),y)
-PLD_OBJS +=     $(PLD_SRC_DIR)/pld_ipci.o
-endif
-
-ifeq ($(CONFIG_QCA_WIFI_SDIO), y)
-PLD_OBJS +=	$(PLD_SRC_DIR)/pld_sdio.o
-endif
-ifeq ($(CONFIG_HIF_USB), y)
-PLD_OBJS +=	$(PLD_SRC_DIR)/pld_usb.o
 endif
 
 TARGET_INC := 	-I $(srctree)/$(WLAN_FW_API)/fw
-
-ifeq ($(CONFIG_CNSS_QCA6490), y)
-TARGET_INC +=	-I $(srctree)/$(WLAN_FW_API)/hw/qca6490/v1
-endif
-
-ifeq ($(CONFIG_CNSS_QCA6750), y)
-TARGET_INC +=	-I $(srctree)/$(WLAN_FW_API)/hw/qca6750/v1
-endif
 
 LINUX_INC :=	-I $(srctree)/include
 
@@ -2047,11 +1809,6 @@ INCS := -I $(srctree)/$(WLAN_ROOT)/inc \
 		$(WCFG_INC) \
 		$(HIF_INC) \
 		$(CMN_SYS_INC)
-
-ifeq ($(CONFIG_LITHIUM), y)
-INCS += 	$(HAL_INC) \
-		$(DP_INC)
-endif
 
 ################ WIFI POS ################
 INCS +=		$(WIFI_POS_API_INC)
@@ -2148,16 +1905,7 @@ OBJS +=		$(HIF_OBJS) \
 		$(CLD_TARGET_IF_OBJ) \
 		$(GLOBAL_LMAC_IF_OBJ)
 
-ifneq ($(CONFIG_LITHIUM), y)
 OBJS += 	$(HTT_OBJS)
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-OBJS += 	$(HAL_OBJS)
-ifeq ($(CONFIG_WDI_EVENT_ENABLE), y)
-OBJS += 	$(TXRX_DIR)/ol_txrx_event.o
-endif
-endif
 
 ifeq ($(CONFIG_FEATURE_FW_LOG_PARSING), y)
 OBJS +=        $(FWLOG_OBJS)
@@ -2243,10 +1991,6 @@ ifeq ($(CONFIG_CRYPTO_COMPONENT), y)
 OBJS +=		$(UMAC_CRYPTO_OBJS)
 endif
 
-ifeq ($(CONFIG_LITHIUM), y)
-OBJS +=		$(DP_OBJS)
-endif
-
 ifeq ($(CONFIG_WLAN_FEATURE_DP_RX_THREADS), y)
 OBJS += $(TXRX3.0_OBJS)
 endif
@@ -2285,12 +2029,6 @@ cppflags-$(CONFIG_WAPI_BIG_ENDIAN) += -DFEATURE_WAPI_BIG_ENDIAN
 cppflags-$(CONFIG_SUPPORT_11AX) += -DSUPPORT_11AX
 cppflags-$(CONFIG_HDD_INIT_WITH_RTNL_LOCK) += -DCONFIG_HDD_INIT_WITH_RTNL_LOCK
 cppflags-$(CONFIG_WLAN_CONV_SPECTRAL_ENABLE) += -DWLAN_CONV_SPECTRAL_ENABLE
-cppflags-$(CONFIG_WLAN_CFR_ENABLE) += -DWLAN_CFR_ENABLE
-cppflags-$(CONFIG_WLAN_ENH_CFR_ENABLE) += -DWLAN_ENH_CFR_ENABLE
-cppflags-$(CONFIG_WLAN_CFR_ENABLE) += -DCFR_USE_FIXED_FOLDER
-cppflags-$(CONFIG_DIRECT_BUF_RX_ENABLE) += -DDIRECT_BUF_RX_ENABLE
-cppflags-$(CONFIG_WMI_DBR_SUPPORT) += -DWMI_DBR_SUPPORT
-cppflags-$(CONFIG_DIRECT_BUF_RX_ENABLE) += -DDBR_MULTI_SRNG_ENABLE
 cppflags-$(CONFIG_WMI_CMD_STRINGS) += -DWMI_CMD_STRINGS
 cppflags-$(CONFIG_WLAN_FEATURE_TWT) += -DWLAN_SUPPORT_TWT
 
@@ -2428,10 +2166,6 @@ endif
 
 #normally, TDLS negative behavior is not needed
 cppflags-$(CONFIG_QCOM_TDLS) += -DFEATURE_WLAN_TDLS
-ifeq ($(CONFIG_LITHIUM), y)
-cppflags-$(CONFIG_QCOM_TDLS) += -DTDLS_WOW_ENABLED
-endif
-
 
 cppflags-$(CONFIG_QCACLD_WLAN_LFR3) += -DWLAN_FEATURE_ROAM_OFFLOAD
 
@@ -2457,18 +2191,6 @@ ifeq ($(BUILD_DIAG_VERSION), y)
 cppflags-y += -DFEATURE_WLAN_DIAG_SUPPORT
 cppflags-y += -DFEATURE_WLAN_DIAG_SUPPORT_CSR
 cppflags-y += -DFEATURE_WLAN_DIAG_SUPPORT_LIM
-ifeq ($(CONFIG_HIF_PCI), y)
-cppflags-y += -DCONFIG_ATH_PROCFS_DIAG_SUPPORT
-endif
-ifeq ($(CONFIG_HIF_IPCI), y)
-cppflags-y += -DCONFIG_ATH_PROCFS_DIAG_SUPPORT
-endif
-endif
-
-ifeq ($(CONFIG_HIF_USB), y)
-cppflags-y += -DCONFIG_ATH_PROCFS_DIAG_SUPPORT
-cppflags-y += -DQCA_SUPPORT_OL_RX_REORDER_TIMEOUT
-cppflags-y += -DCONFIG_ATH_PCIE_MAX_PERF=0 -DCONFIG_ATH_PCIE_AWAKE_WHILE_DRIVER_LOAD=0 -DCONFIG_DISABLE_CDC_MAX_PERF_WAR=0
 endif
 
 cppflags-$(CONFIG_QCA_SUPPORT_TXRX_DRIVER_TCP_DEL_ACK) += -DQCA_SUPPORT_TXRX_DRIVER_TCP_DEL_ACK
@@ -2540,17 +2262,8 @@ cppflags-$(CONFIG_REMOVE_PKT_LOG) += -DREMOVE_PKT_LOG
 #Enable 11AC TX
 cppflags-$(CONFIG_ATH_11AC_TXCOMPACT) += -DATH_11AC_TXCOMPACT
 
-#Enable PCI specific APIS (dma, etc)
-cppflags-$(CONFIG_HIF_PCI) += -DHIF_PCI
-
-cppflags-$(CONFIG_HIF_IPCI) += -DHIF_IPCI
-
 cppflags-$(CONFIG_HIF_SNOC) += -DHIF_SNOC
 
-cppflags-$(CONFIG_HL_DP_SUPPORT) += -DCONFIG_HL_SUPPORT
-cppflags-$(CONFIG_HL_DP_SUPPORT) += -DWLAN_PARTIAL_REORDER_OFFLOAD
-cppflags-$(CONFIG_HL_DP_SUPPORT) += -DQCA_COMPUTE_TX_DELAY
-cppflags-$(CONFIG_HL_DP_SUPPORT) += -DQCA_COMPUTE_TX_DELAY_PER_TID
 cppflags-$(CONFIG_LL_DP_SUPPORT) += -DCONFIG_LL_DP_SUPPORT
 cppflags-$(CONFIG_LL_DP_SUPPORT) += -DWLAN_FULL_REORDER_OFFLOAD
 
@@ -2558,24 +2271,6 @@ cppflags-$(CONFIG_LL_DP_SUPPORT) += -DWLAN_FULL_REORDER_OFFLOAD
 cppflags-$(CONFIG_WLAN_FEATURE_WOW_PULSE) += -DWLAN_FEATURE_WOW_PULSE
 
 cppflags-$(CONFIG_AR6320_SUPPORT) += -DCONFIG_AR6320_SUPPORT
-#Enable High Latency related Flags
-ifeq ($(CONFIG_QCA_WIFI_SDIO), y)
-cppflags-y += -DSDIO_3_0 \
-            -DHIF_SDIO \
-            -DCONFIG_DISABLE_CDC_MAX_PERF_WAR=0 \
-            -DCONFIG_ATH_PROCFS_DIAG_SUPPORT \
-            -DHIF_MBOX_SLEEP_WAR \
-            -DDEBUG_HL_LOGGING \
-            -DQCA_BAD_PEER_TX_FLOW_CL \
-            -DCONFIG_SDIO \
-            -DFEATURE_WLAN_FORCE_SAP_SCC
-
-ifeq ($(CONFIG_SDIO_TRANSFER), adma)
-cppflags-y += -DCONFIG_SDIO_TRANSFER_ADMA
-else
-cppflags-y += -DCONFIG_SDIO_TRANSFER_MAILBOX
-endif
-endif
 
 ifeq ($(CONFIG_WLAN_FEATURE_DSRC), y)
 cppflags-y += -DWLAN_FEATURE_DSRC
@@ -2588,15 +2283,8 @@ endif
 
 cppflags-$(CONFIG_FEATURE_SKB_PRE_ALLOC) += -DFEATURE_SKB_PRE_ALLOC
 
-#Enable USB specific APIS
-ifeq ($(CONFIG_HIF_USB), y)
-cppflags-y += -DHIF_USB \
-            -DDEBUG_HL_LOGGING
-endif
-
 #Enable Genoa specific features.
 cppflags-$(CONFIG_QCA_HL_NETDEV_FLOW_CONTROL) += -DQCA_HL_NETDEV_FLOW_CONTROL
-cppflags-$(CONFIG_FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL) += -DFEATURE_HL_GROUP_CREDIT_FLOW_CONTROL
 cppflags-$(CONFIG_FEATURE_HL_DBS_GROUP_CREDIT_SHARING) += -DFEATURE_HL_DBS_GROUP_CREDIT_SHARING
 cppflags-$(CONFIG_CREDIT_REP_THROUGH_CREDIT_UPDATE) += -DCONFIG_CREDIT_REP_THROUGH_CREDIT_UPDATE
 cppflags-$(CONFIG_RX_PN_CHECK_OFFLOAD) += -DCONFIG_RX_PN_CHECK_OFFLOAD
@@ -2656,21 +2344,6 @@ cppflags-$(CONFIG_CHECKSUM_OFFLOAD) += -DCHECKSUM_OFFLOAD
 cppflags-$(CONFIG_IPA_OFFLOAD) += -DIPA_OFFLOAD
 
 cppflags-$(CONFIG_WDI3_IPA_OVER_GSI) += -DIPA_WDI3_GSI
-
-ifeq ($(CONFIG_ARCH_SDX20), y)
-cppflags-y += -DSYNC_IPA_READY
-endif
-
-ifeq ($(CONFIG_ARCH_SDXPOORWILLS), y)
-CONFIG_FEATURE_SG := y
-endif
-
-ifeq ($(CONFIG_ARCH_MSM8996), y)
-ifneq ($(CONFIG_QCN7605_SUPPORT), y)
-CONFIG_FEATURE_SG := y
-CONFIG_RX_THREAD_PRIORITY := y
-endif
-endif
 
 ifeq ($(CONFIG_FEATURE_SG), y)
 cppflags-y += -DFEATURE_SG
@@ -2838,19 +2511,8 @@ cppflags-$(CONFIG_FEATURE_WLAN_D0WOW) += -DFEATURE_WLAN_D0WOW
 
 cppflags-$(CONFIG_WLAN_FEATURE_PKT_CAPTURE) += -DWLAN_FEATURE_PKT_CAPTURE
 
-cppflags-$(CONFIG_QCA_WIFI_NAPIER_EMULATION) += -DQCA_WIFI_NAPIER_EMULATION
 cppflags-$(CONFIG_SHADOW_V2) += -DCONFIG_SHADOW_V2
-cppflags-$(CONFIG_QCA6290_HEADERS_DEF) += -DQCA6290_HEADERS_DEF
-cppflags-$(CONFIG_QCA_WIFI_QCA6290) += -DQCA_WIFI_QCA6290
-cppflags-$(CONFIG_QCA6390_HEADERS_DEF) += -DQCA6390_HEADERS_DEF
-cppflags-$(CONFIG_QCA6750_HEADERS_DEF) += -DQCA6750_HEADERS_DEF
-cppflags-$(CONFIG_QCA_WIFI_QCA6390) += -DQCA_WIFI_QCA6390
-cppflags-$(CONFIG_QCA6490_HEADERS_DEF) += -DQCA6490_HEADERS_DEF
-cppflags-$(CONFIG_QCA_WIFI_QCA6490) += -DQCA_WIFI_QCA6490
-cppflags-$(CONFIG_QCA_WIFI_QCA6750) += -DQCA_WIFI_QCA6750
-cppflags-$(CONFIG_QCA_WIFI_QCA8074) += -DQCA_WIFI_QCA8074
 cppflags-$(CONFIG_SCALE_INCLUDES) += -DSCALE_INCLUDES
-cppflags-$(CONFIG_QCA_WIFI_QCA8074_VP) += -DQCA_WIFI_QCA8074_VP
 cppflags-$(CONFIG_DP_INTR_POLL_BASED) += -DDP_INTR_POLL_BASED
 cppflags-$(CONFIG_TX_PER_PDEV_DESC_POOL) += -DTX_PER_PDEV_DESC_POOL
 cppflags-$(CONFIG_DP_TRACE) += -DCONFIG_DP_TRACE
@@ -2863,32 +2525,14 @@ cppflags-$(CONFIG_DP_TXRX_SOC_ATTACH) += -DDP_TXRX_SOC_ATTACH
 cppflags-$(CONFIG_HTT_PADDR64) += -DHTT_PADDR64
 cppflags-$(CONFIG_WLAN_FEATURE_BMI) += -DWLAN_FEATURE_BMI
 cppflags-$(CONFIG_QCA_TX_PADDING_CREDIT_SUPPORT) += -DQCA_TX_PADDING_CREDIT_SUPPORT
-cppflags-$(CONFIG_QCN7605_SUPPORT) += -DQCN7605_SUPPORT -DPLATFORM_GENOA
 cppflags-$(CONFIG_HIF_REG_WINDOW_SUPPORT) += -DHIF_REG_WINDOW_SUPPORT
 cppflags-$(CONFIG_WLAN_ALLOCATE_GLOBAL_BUFFERS_DYNAMICALLY) += -DWLAN_ALLOCATE_GLOBAL_BUFFERS_DYNAMICALLY
 cppflags-$(CONFIG_HIF_CE_DEBUG_DATA_BUF) += -DHIF_CE_DEBUG_DATA_BUF
 cppflags-$(CONFIG_IPA_DISABLE_OVERRIDE) += -DIPA_DISABLE_OVERRIDE
 ccflags-$(CONFIG_QCA_LL_TX_FLOW_CONTROL_RESIZE) += -DQCA_LL_TX_FLOW_CONTROL_RESIZE
-ccflags-$(CONFIG_HIF_PCI) += -DCE_SVC_CMN_INIT
-ccflags-$(CONFIG_HIF_IPCI) += -DCE_SVC_CMN_INIT
 ccflags-$(CONFIG_HIF_SNOC) += -DCE_SVC_CMN_INIT
 cppflags-$(CONFIG_RX_DESC_SANITY_WAR) += -DRX_DESC_SANITY_WAR
 cppflags-$(CONFIG_DYNAMIC_RX_AGGREGATION) += -DWLAN_FEATURE_DYNAMIC_RX_AGGREGATION
-
-ifeq ($(CONFIG_QCA6290_11AX), y)
-cppflags-y += -DQCA_WIFI_QCA6290_11AX -DQCA_WIFI_QCA6290_11AX_MU_UL
-endif
-
-ifeq ($(CONFIG_LITHIUM), y)
-cppflags-$(CONFIG_WLAN_TX_FLOW_CONTROL_V2) += -DQCA_AC_BASED_FLOW_CONTROL
-cppflags-y += -DHAL_DISABLE_NON_BA_2K_JUMP_ERROR
-cppflags-y += -DENABLE_HAL_SOC_STATS
-cppflags-y += -DENABLE_HAL_REG_WR_HISTORY
-cppflags-y += -DDP_RX_DESC_COOKIE_INVALIDATE
-cppflags-y += -DPCI_LINK_STATUS_SANITY
-cppflags-y += -DDISABLE_EAPOL_INTRABSS_FWD
-cppflags-y += -DSYSTEM_PM_CHECK
-endif
 
 cppflags-$(CONFIG_WLAN_CLD_PM_QOS) += -DCLD_PM_QOS
 cppflags-$(CONFIG_REO_DESC_DEFER_FREE) += -DREO_DESC_DEFER_FREE
@@ -2900,14 +2544,6 @@ cppflags-$(CONFIG_MAX_ALLOC_PAGE_SIZE) += -DMAX_ALLOC_PAGE_SIZE
 cppflags-$(CONFIG_DELIVERY_TO_STACK_STATUS_CHECK) += -DDELIVERY_TO_STACK_STATUS_CHECK
 cppflags-$(CONFIG_WLAN_TRACE_HIDE_MAC_ADDRESS) += -DWLAN_TRACE_HIDE_MAC_ADDRESS
 
-cppflags-$(CONFIG_LITHIUM) += -DFEATURE_AST
-cppflags-$(CONFIG_LITHIUM) += -DPEER_PROTECTED_ACCESS
-cppflags-$(CONFIG_LITHIUM) += -DSERIALIZE_QUEUE_SETUP
-cppflags-$(CONFIG_LITHIUM) += -DDP_RX_PKT_NO_PEER_DELIVER
-cppflags-$(CONFIG_LITHIUM) += -DDP_RX_DROP_RAW_FRM
-cppflags-$(CONFIG_LITHIUM) += -DFEATURE_ALIGN_STATS_FROM_DP
-cppflags-$(CONFIG_LITHIUM) += -DDP_RX_SPECIAL_FRAME_NEED
-cppflags-$(CONFIG_LITHIUM) += -DFEATURE_STATS_EXT_V2
 cppflags-$(CONFIG_VERBOSE_DEBUG) += -DENABLE_VERBOSE_DEBUG
 cppflags-$(CONFIG_RX_DESC_DEBUG_CHECK) += -DRX_DESC_DEBUG_CHECK
 cppflags-$(CONFIG_REGISTER_OP_DEBUG) += -DHAL_REGISTER_WRITE_DEBUG
@@ -3238,8 +2874,6 @@ cppflags-y += -DCONFIG_CHAN_FREQ_API
 cppflags-$(CONFIG_BAND_6GHZ) += -DCONFIG_BAND_6GHZ
 cppflags-$(CONFIG_6G_SCAN_CHAN_SORT_ALGO) += -DFEATURE_6G_SCAN_CHAN_SORT_ALGO
 
-cppflags-$(CONFIG_RX_FISA) += -DWLAN_SUPPORT_RX_FISA
-
 cppflags-$(CONFIG_RX_DEFRAG_DO_NOT_REINJECT) += -DRX_DEFRAG_DO_NOT_REINJECT
 
 cppflags-$(CONFIG_HANDLE_BC_EAP_TX_FRM) += -DHANDLE_BROADCAST_EAPOL_TX_FRAME
@@ -3247,8 +2881,6 @@ cppflags-$(CONFIG_HANDLE_BC_EAP_TX_FRM) += -DHANDLE_BROADCAST_EAPOL_TX_FRAME
 cppflags-$(CONFIG_MORE_TX_DESC) += -DTX_TO_NPEERS_INC_TX_DESCS
 
 cppflags-$(CONFIG_FIX_TXDMA_ALIGNMENT) += -DFIX_TXDMA_LIMITATION
-
-ccflags-$(CONFIG_HASTINGS_BT_WAR) += -DHASTINGS_BT_WAR
 
 cppflags-$(CONFIG_SLUB_DEBUG_ON) += -DHIF_CONFIG_SLUB_DEBUG_ON
 cppflags-$(CONFIG_SLUB_DEBUG_ON) += -DHAL_CONFIG_SLUB_DEBUG_ON
@@ -3264,7 +2896,6 @@ cppflags-$(CONFIG_WLAN_SEND_DSCP_UP_MAP_TO_FW) += -DWLAN_SEND_DSCP_UP_MAP_TO_FW
 
 cppflags-$(CONFIG_HIF_CPU_PERF_AFFINE_MASK) += -DHIF_CPU_PERF_AFFINE_MASK
 cppflags-$(CONFIG_SMMU_S1_UNMAP) += -DCONFIG_SMMU_S1_UNMAP
-cppflags-$(CONFIG_GENERIC_SHADOW_REGISTER_ACCESS_ENABLE) += -DGENERIC_SHADOW_REGISTER_ACCESS_ENABLE
 cppflags-$(CONFIG_IPA_SET_RESET_TX_DB_PA) += -DIPA_SET_RESET_TX_DB_PA
 cppflags-$(CONFIG_DUMP_REO_QUEUE_INFO_IN_DDR) += -DDUMP_REO_QUEUE_INFO_IN_DDR
 

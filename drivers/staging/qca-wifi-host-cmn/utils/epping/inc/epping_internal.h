@@ -83,22 +83,6 @@ typedef enum {
 #define MAX_COOKIE_SLOT_SIZE 512
 #define MAX_TX_PKT_DUP_NUM   4
 
-#if defined(HIF_PCI) || defined(HIF_IPCI)
-#define WLAN_EPPING_DELAY_TIMEOUT_US     10
-#define EPPING_MAX_CE_NUMS               8
-#define EPPING_MAX_WATER_MARK            8
-typedef struct {
-	struct task_struct *pid;
-	void *arg;
-	bool done;
-	qdf_nbuf_t skb;
-	HTC_ENDPOINT_ID eid;
-	struct semaphore sem;
-	bool inited;
-	qdf_atomic_t atm;
-} epping_poll_t;
-#endif
-
 typedef struct epping_context {
 	int32_t con_mode;
 	char *pwlan_module_name;
@@ -114,9 +98,6 @@ typedef struct epping_context {
 	unsigned int kperf_num_tx_acks[EPPING_MAX_NUM_EPIDS];
 	unsigned int total_rx_recv;
 	unsigned int total_tx_acks;
-#if defined(HIF_PCI) || defined(HIF_IPCI)
-	epping_poll_t epping_poll[EPPING_MAX_NUM_EPIDS];
-#endif
 	struct epping_cookie *cookie_list;
 	int cookie_count;
 	struct epping_cookie *s_cookie_mem[MAX_COOKIE_SLOTS_NUM];
@@ -165,18 +146,10 @@ void epping_tx_timer_expire(epping_adapter_t *adapter);
 void epping_tx_complete(void *ctx, HTC_PACKET *htc_pkt);
 int epping_tx_send(qdf_nbuf_t skb, epping_adapter_t *adapter);
 
-#ifdef HIF_SDIO
-enum htc_send_full_action epping_tx_queue_full(void *Context,
-						struct _HTC_PACKET *pPacket);
-#endif
 void epping_tx_dup_pkt(epping_adapter_t *adapter,
 		       HTC_ENDPOINT_ID eid, qdf_nbuf_t skb);
 /* epping_rx signatures */
 void epping_rx(void *Context, HTC_PACKET *pPacket);
-
-#ifdef HIF_SDIO
-void epping_refill(void *ctx, HTC_ENDPOINT_ID Endpoint);
-#endif
 
 /* epping_txrx signatures */
 epping_adapter_t *epping_add_adapter(epping_context_t *pEpping_ctx,
@@ -185,12 +158,4 @@ epping_adapter_t *epping_add_adapter(epping_context_t *pEpping_ctx,
 				     bool rtnl_held);
 void epping_destroy_adapter(epping_adapter_t *adapter);
 int epping_connect_service(epping_context_t *pEpping_ctx);
-#if defined(HIF_PCI) || defined(HIF_IPCI)
-void epping_register_tx_copier(HTC_ENDPOINT_ID eid,
-			       epping_context_t *pEpping_ctx);
-void epping_unregister_tx_copier(HTC_ENDPOINT_ID eid,
-				 epping_context_t *pEpping_ctx);
-void epping_tx_copier_schedule(epping_context_t *pEpping_ctx,
-			       HTC_ENDPOINT_ID eid, qdf_nbuf_t skb);
-#endif /* HIF_PCI || HIF_IPCI */
 #endif /* end #ifndef EPPING_INTERNAL_H */

@@ -1971,7 +1971,7 @@ int qdf_mem_cmp(const void *left, const void *right, size_t size)
 }
 qdf_export_symbol(qdf_mem_cmp);
 
-#if defined(A_SIMOS_DEVHOST) || defined(HIF_SDIO) || defined(HIF_USB)
+#ifdef A_SIMOS_DEVHOST
 /**
  * qdf_mem_dma_alloc() - allocates memory for dma
  * @osdev: OS device handle
@@ -1996,8 +1996,7 @@ static inline void *qdf_mem_dma_alloc(qdf_device_t osdev, void *dev,
 	return vaddr;
 }
 
-#elif defined(CONFIG_WIFI_EMULATION_WIFI_3_0) && defined(BUILD_X86) && \
-	!defined(QCA_WIFI_QCN9000)
+#elif defined(CONFIG_WIFI_EMULATION_WIFI_3_0) && defined(BUILD_X86)
 
 #define QCA8074_RAM_BASE 0x50000000
 #define QDF_MEM_ALLOC_X86_MAX_RETRIES 10
@@ -2035,7 +2034,7 @@ static inline void *qdf_mem_dma_alloc(qdf_device_t osdev, void *dev,
 }
 #endif
 
-#if defined(A_SIMOS_DEVHOST) || defined(HIF_SDIO) || defined(HIF_USB)
+#ifdef A_SIMOS_DEVHOST
 static inline void
 qdf_mem_dma_free(void *dev, qdf_size_t size, void *vaddr, qdf_dma_addr_t paddr)
 {

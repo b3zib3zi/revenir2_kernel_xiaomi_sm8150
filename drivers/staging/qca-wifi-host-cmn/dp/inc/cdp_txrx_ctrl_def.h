@@ -28,14 +28,13 @@
 /*
  * Cleanups --  Might need cleanup
  */
-#if !QCA_OL_TX_PDEV_LOCK && QCA_NSS_PLATFORM || \
-	(defined QCA_PARTNER_PLATFORM && QCA_PARTNER_SUPPORT_FAST_TX)
+#if defined QCA_PARTNER_PLATFORM && QCA_PARTNER_SUPPORT_FAST_TX
 #define VAP_TX_SPIN_LOCK(_x) spin_lock(_x)
 #define VAP_TX_SPIN_UNLOCK(_x) spin_unlock(_x)
-#else /* QCA_OL_TX_PDEV_LOCK */
+#else
 #define VAP_TX_SPIN_LOCK(_x)
 #define VAP_TX_SPIN_UNLOCK(_x)
-#endif /* QCA_OL_TX_PDEV_LOCK */
+#endif
 
 #if QCA_OL_TX_PDEV_LOCK
 void ol_ll_pdev_tx_lock(void *);

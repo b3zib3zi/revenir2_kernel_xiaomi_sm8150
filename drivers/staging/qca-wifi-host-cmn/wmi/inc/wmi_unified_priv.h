@@ -53,20 +53,12 @@
 #include "wmi_unified_smart_ant_param.h"
 #endif
 
-#ifdef WMI_DBR_SUPPORT
-#include "wmi_unified_dbr_param.h"
-#endif
-
 #ifdef WMI_ATF_SUPPORT
 #include "wmi_unified_atf_param.h"
 #endif
 
 #ifdef WLAN_FEATURE_INTEROP_ISSUES_AP
 #include <wlan_interop_issues_ap_public_structs.h>
-#endif
-
-#ifdef WLAN_CFR_ENABLE
-#include <wmi_unified_cfr_param.h>
 #endif
 
 #define WMI_UNIFIED_MAX_EVENT 0x100
@@ -848,11 +840,6 @@ QDF_STATUS (*send_pktlog_wmi_send_cmd)(wmi_unified_t wmi_handle,
 #ifdef WLAN_SUPPORT_GREEN_AP
 QDF_STATUS (*send_egap_conf_params_cmd)(wmi_unified_t wmi_handle,
 			struct wlan_green_ap_egap_params *egap_params);
-#endif
-
-#ifdef WLAN_FEATURE_CIF_CFR
-QDF_STATUS (*send_oem_dma_cfg_cmd)(wmi_unified_t wmi_handle,
-				   wmi_oem_dma_ring_cfg_req_fixed_param *cfg);
 #endif
 
 QDF_STATUS (*send_start_oem_data_cmd)(wmi_unified_t wmi_handle,
@@ -1777,26 +1764,6 @@ QDF_STATUS (*extract_sar_cap_service_ready_ext)(
 		uint8_t *evt_buf,
 		struct wlan_psoc_host_service_ext_param *ext_param);
 
-#ifdef WMI_DBR_SUPPORT
-QDF_STATUS (*send_dbr_cfg_cmd)(wmi_unified_t wmi_handle,
-				   struct direct_buf_rx_cfg_req *cfg);
-
-QDF_STATUS (*extract_dbr_buf_release_fixed)(
-			wmi_unified_t wmi_handle,
-			uint8_t *evt_buf,
-			struct direct_buf_rx_rsp *param);
-
-QDF_STATUS (*extract_dbr_buf_release_entry)(
-			wmi_unified_t wmi_handle,
-			uint8_t *evt_buf, uint8_t idx,
-			struct direct_buf_rx_entry *param);
-
-QDF_STATUS (*extract_dbr_buf_metadata)(
-			wmi_unified_t wmi_handle,
-			uint8_t *evt_buf, uint8_t idx,
-			struct direct_buf_rx_metadata *param);
-#endif
-
 QDF_STATUS (*extract_pdev_utf_event)(wmi_unified_t wmi_hdl,
 				     uint8_t *evt_buf,
 				     struct wmi_host_pdev_utf_event *param);
@@ -2127,19 +2094,6 @@ QDF_STATUS
 QDF_STATUS (*send_peer_del_all_wds_entries_cmd)(wmi_unified_t wmi_handle,
 		struct peer_del_all_wds_entries_params *param);
 
-#ifdef WLAN_CFR_ENABLE
-QDF_STATUS
-(*extract_cfr_peer_tx_event_param)(wmi_unified_t wmi_handle, void *evt_buf,
-				   wmi_cfr_peer_tx_event_param *peer_tx_event);
-
-QDF_STATUS (*send_peer_cfr_capture_cmd)(wmi_unified_t wmi_handle,
-					struct peer_cfr_params *param);
-#ifdef WLAN_ENH_CFR_ENABLE
-QDF_STATUS (*send_cfr_rcc_cmd)(wmi_unified_t wmi_handle,
-			  struct cfr_rcc_param *cfg);
-#endif
-#endif
-
 #ifdef WMI_AP_SUPPORT
 QDF_STATUS (*send_vdev_pcp_tid_map_cmd)(wmi_unified_t wmi_handle,
 					struct vap_pcp_tid_map_params *param);
@@ -2427,13 +2381,9 @@ static inline void wmi_smart_ant_attach_tlv(struct wmi_unified *wmi_handle)
 }
 #endif
 
-#ifdef WMI_DBR_SUPPORT
-void wmi_dbr_attach_tlv(struct wmi_unified *wmi_handle);
-#else
 static inline void wmi_dbr_attach_tlv(struct wmi_unified *wmi_handle)
 {
 }
-#endif
 
 #ifdef WMI_ATF_SUPPORT
 void wmi_atf_attach_tlv(struct wmi_unified *wmi_handle);
@@ -2787,11 +2737,7 @@ static inline QDF_STATUS wmi_ext_dbgfs_deinit(struct wmi_unified *wmi_handle)
 
 #endif /*WMI_EXT_DBG */
 
-#ifdef WLAN_CFR_ENABLE
-void wmi_cfr_attach_tlv(struct wmi_unified *wmi_handle);
-#else
 static inline void wmi_cfr_attach_tlv(struct wmi_unified *wmi_handle)
 {
 }
-#endif
 #endif

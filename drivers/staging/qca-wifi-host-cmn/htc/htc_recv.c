@@ -693,16 +693,6 @@ static A_STATUS htc_process_trailer(HTC_TARGET *target,
 					       FromEndpoint);
 			break;
 
-#ifdef HIF_SDIO
-		case HTC_RECORD_LOOKAHEAD:
-			/* Process in HIF layer */
-			break;
-
-		case HTC_RECORD_LOOKAHEAD_BUNDLE:
-			/* Process in HIF layer */
-			break;
-#endif /* HIF_SDIO */
-
 		default:
 			AR_DEBUG_PRINTF(ATH_DEBUG_ERR,
 					("HTC unhandled record: id:%d length:%d\n",

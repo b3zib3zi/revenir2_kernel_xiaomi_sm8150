@@ -116,42 +116,11 @@ QDF_STATUS hdd_rx_flush_packet_cbk(void *adapter_context, uint8_t vdev_id);
  */
 QDF_STATUS hdd_rx_packet_cbk(void *adapter_context, qdf_nbuf_t rxBuf);
 
-#if defined(WLAN_SUPPORT_RX_FISA)
-/**
- * hdd_rx_fisa_cbk() - Entry function to FISA to handle aggregation
- * @soc: core txrx main context
- * @vdev: Handle DP vdev
- * @nbuf_list: List nbufs to be aggregated
- *
- * Return: Success on aggregation
- */
-QDF_STATUS hdd_rx_fisa_cbk(void *dp_soc, void *dp_vdev, qdf_nbuf_t rxbuf_list);
-
-/**
- * hdd_rx_fisa_flush_by_ctx_id() - Flush function to end of context
- *				   flushing of aggregates
- * @soc: core txrx main context
- * @ring_num: REO number to flush the flow Rxed on the REO
- *
- * Return: Success on flushing the flows for the REO
- */
-QDF_STATUS hdd_rx_fisa_flush_by_ctx_id(void *dp_soc, int ring_num);
-
-/**
- * hdd_rx_fisa_flush_by_vdev_id() - Flush fisa aggregates per vdev id
- * @soc: core txrx main context
- * @vdev_id: vdev ID
- *
- * Return: Success on flushing the flows for the vdev
- */
-QDF_STATUS hdd_rx_fisa_flush_by_vdev_id(void *dp_soc, uint8_t vdev_id);
-#else
 static inline QDF_STATUS hdd_rx_fisa_flush_by_vdev_id(void *dp_soc,
 						      uint8_t vdev_id)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif
 
 /**
  * hdd_rx_deliver_to_stack() - HDD helper function to deliver RX pkts to stack
@@ -324,8 +293,7 @@ void hdd_get_tx_resource(struct hdd_adapter *adapter,
 }
 #endif /* QCA_LL_LEGACY_TX_FLOW_CONTROL */
 
-#if defined(QCA_LL_LEGACY_TX_FLOW_CONTROL) || \
-		defined(QCA_HL_NETDEV_FLOW_CONTROL)
+#ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 void hdd_tx_resume_timer_expired_handler(void *adapter_context);
 #else
 static inline void hdd_tx_resume_timer_expired_handler(void *adapter_context)
@@ -333,11 +301,6 @@ static inline void hdd_tx_resume_timer_expired_handler(void *adapter_context)
 }
 #endif
 
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-void hdd_register_hl_netdev_fc_timer(struct hdd_adapter *adapter,
-				     qdf_mc_timer_callback_t timer_callback);
-void hdd_deregister_hl_netdev_fc_timer(struct hdd_adapter *adapter);
-#else
 static inline void hdd_register_hl_netdev_fc_timer(struct hdd_adapter *adapter,
 						   qdf_mc_timer_callback_t
 						   timer_callback)
@@ -346,7 +309,6 @@ static inline void hdd_register_hl_netdev_fc_timer(struct hdd_adapter *adapter,
 static inline void
 	hdd_deregister_hl_netdev_fc_timer(struct hdd_adapter *adapter)
 {}
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 const char *hdd_reason_type_to_string(enum netif_reason_type reason);
 const char *hdd_action_type_to_string(enum netif_action_type action);
@@ -508,13 +470,6 @@ hdd_skb_fill_gso_size(struct net_device *dev, struct sk_buff *skb)
  */
 uint32_t hdd_txrx_get_tx_ack_count(struct hdd_adapter *adapter);
 
-#ifdef CONFIG_HL_SUPPORT
-static inline QDF_STATUS
-hdd_skb_nontso_linearize(struct sk_buff *skb)
-{
-	return QDF_STATUS_SUCCESS;
-}
-#else
 static inline QDF_STATUS
 hdd_skb_nontso_linearize(struct sk_buff *skb)
 {
@@ -524,7 +479,6 @@ hdd_skb_nontso_linearize(struct sk_buff *skb)
 	}
 	return QDF_STATUS_SUCCESS;
 }
-#endif
 
 /**
  * hdd_dp_cfg_update() - update hdd config for HDD DP INIs

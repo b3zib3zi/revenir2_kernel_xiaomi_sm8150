@@ -58,11 +58,7 @@
 #define MEMORY_DEBUG_STR ""
 #endif
 
-#ifdef HIF_SDIO
-#define WLAN_WAIT_TIME_WLANSTART 10000
-#else
 #define WLAN_WAIT_TIME_WLANSTART 2000
-#endif
 
 #ifdef WLAN_FEATURE_EPPING
 static struct epping_context *g_epping_ctx;

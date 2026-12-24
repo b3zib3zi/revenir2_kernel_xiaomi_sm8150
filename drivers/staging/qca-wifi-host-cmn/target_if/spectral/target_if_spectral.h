@@ -27,9 +27,6 @@
 #include <qdf_lock.h>
 #include <wlan_spectral_public_structs.h>
 #include <reg_services_public_struct.h>
-#ifdef DIRECT_BUF_RX_ENABLE
-#include <target_if_direct_buf_rx_api.h>
-#endif
 #ifdef WIN32
 #pragma pack(push, target_if_spectral, 1)
 #define __ATTRIB_PACK
@@ -401,19 +398,6 @@ struct spectral_sscan_summary_report_gen3 {
 	u_int32_t hdr_c;
 } __ATTRIB_PACK;
 
-#ifdef DIRECT_BUF_RX_ENABLE
-/**
- * struct Spectral_report - spectral report
- * @data: Report buffer
- * @noisefloor: Noise floor values
- * @reset_delay: Time taken for warm reset in us
- */
-struct spectral_report {
-	uint8_t *data;
-	int32_t noisefloor[DBR_MAX_CHAINS];
-	uint32_t reset_delay;
-};
-#endif
 /* END of spectral GEN III HW specific details */
 
 typedef signed char pwr_dbm;
@@ -2048,21 +2032,6 @@ void target_if_register_wmi_spectral_cmd_ops(
 QDF_STATUS
 target_if_160mhz_delivery_state_change(struct target_if_spectral *spectral,
 				       uint8_t detector_id);
-#ifdef DIRECT_BUF_RX_ENABLE
-/**
- * target_if_consume_sfft_report_gen3() -  Process fft report for gen3
- * @spectral: Pointer to spectral object
- * @report: Pointer to spectral report
- *
- * Process fft report for gen3
- *
- * Return: Success/Failure
- */
-int
-target_if_consume_spectral_report_gen3(
-	 struct target_if_spectral *spectral,
-	 struct spectral_report *report);
-#endif
 
 /**
  * target_if_spectral_fw_hang() - Crash the FW from Spectral module

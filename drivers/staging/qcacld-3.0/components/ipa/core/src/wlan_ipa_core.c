@@ -424,13 +424,7 @@ drop_pkt:
 /*
  * TODO: Get WDI version through FW capabilities
  */
-#if defined(QCA_WIFI_QCA6290) || defined(QCA_WIFI_QCA6390) || \
-    defined(QCA_WIFI_QCA6490) || defined(QCA_WIFI_QCA6750)
-static inline void wlan_ipa_wdi_get_wdi_version(struct wlan_ipa_priv *ipa_ctx)
-{
-	ipa_ctx->wdi_version = IPA_WDI_3;
-}
-#elif defined(QCA_WIFI_3_0)
+#ifdef QCA_WIFI_3_0
 static inline void wlan_ipa_wdi_get_wdi_version(struct wlan_ipa_priv *ipa_ctx)
 {
 	ipa_ctx->wdi_version = IPA_WDI_2;
@@ -1704,126 +1698,6 @@ end:
 	return status;
 }
 
-#if defined(QCA_WIFI_QCA6290) || defined(QCA_WIFI_QCA6390) || \
-    defined(QCA_WIFI_QCA6490) || defined(QCA_WIFI_QCA6750)
-
-#ifdef IPA_LAN_RX_NAPI_SUPPORT
-void ipa_set_rps(struct wlan_ipa_priv *ipa_ctx, enum QDF_OPMODE mode,
-		 bool enable)
-{
-	struct wlan_ipa_iface_context *iface_ctx;
-	wlan_ipa_rps_enable cb = ipa_ctx->rps_enable;
-	int i;
-
-	if (!cb)
-		return;
-
-	for (i = 0; i < WLAN_IPA_MAX_IFACE; i++) {
-		iface_ctx = &ipa_ctx->iface_context[i];
-		if (iface_ctx->device_mode == mode)
-			cb(iface_ctx->session_id, enable);
-	}
-}
-#endif
-
-/**
- * wlan_ipa_uc_handle_first_con() - Handle first uC IPA connection
- * @ipa_ctx: IPA context
- *
- * Return: QDF STATUS
- */
-static QDF_STATUS wlan_ipa_uc_handle_first_con(struct wlan_ipa_priv *ipa_ctx)
-{
-	ipa_debug("enter");
-
-	if (qdf_ipa_get_lan_rx_napi() && (ipa_ctx->num_sap_connected > 1)) {
-		ipa_debug("Multiple SAP connected. Not enabling pipes. Exit");
-		return QDF_STATUS_E_PERM;
-	}
-
-	if (qdf_ipa_get_lan_rx_napi() && ipa_ctx->sta_connected)
-		ipa_set_rps(ipa_ctx, QDF_STA_MODE, true);
-
-	if (wlan_ipa_uc_enable_pipes(ipa_ctx) != QDF_STATUS_SUCCESS) {
-		ipa_err("IPA WDI Pipe activation failed");
-		return QDF_STATUS_E_BUSY;
-	}
-
-	ipa_debug("exit");
-
-	return QDF_STATUS_SUCCESS;
-}
-
-static
-void wlan_ipa_uc_handle_last_discon(struct wlan_ipa_priv *ipa_ctx,
-				    bool force_disable)
-{
-	ipa_debug("enter");
-
-	wlan_ipa_uc_disable_pipes(ipa_ctx, force_disable);
-
-	if (qdf_ipa_get_lan_rx_napi() && ipa_ctx->sta_connected)
-		ipa_set_rps(ipa_ctx, QDF_STA_MODE, false);
-
-	ipa_debug("exit: IPA WDI Pipes deactivated");
-}
-
-bool wlan_ipa_is_fw_wdi_activated(struct wlan_ipa_priv *ipa_ctx)
-{
-	return !ipa_ctx->ipa_pipes_down;
-}
-
-/* Time(ms) to wait for pending TX comps after last SAP client disconnects */
-#define WLAN_IPA_TX_PENDING_TIMEOUT_MS 15000
-
-static void wlan_ipa_set_pending_tx_timer(struct wlan_ipa_priv *ipa_ctx)
-{
-	ipa_ctx->pending_tx_start_ticks = qdf_system_ticks();
-	qdf_atomic_set(&ipa_ctx->waiting_on_pending_tx, 1);
-	ipa_info("done. pending_tx_start_ticks %llu wait_on_pending %u",
-		 ipa_ctx->pending_tx_start_ticks,
-		 qdf_atomic_read(&ipa_ctx->waiting_on_pending_tx));
-}
-
-bool wlan_ipa_is_tx_pending(struct wlan_ipa_priv *ipa_ctx)
-{
-	bool ret = false;
-	uint64_t diff_ms = 0;
-	uint64_t current_ticks = 0;
-
-	if (!qdf_atomic_read(&ipa_ctx->waiting_on_pending_tx)) {
-		ipa_debug("nothing pending");
-		return false;
-	}
-
-	current_ticks = qdf_system_ticks();
-
-	diff_ms = qdf_system_ticks_to_msecs(current_ticks -
-					    ipa_ctx->pending_tx_start_ticks);
-
-	if (diff_ms < WLAN_IPA_TX_PENDING_TIMEOUT_MS) {
-		ret = true;
-	} else {
-		ipa_debug("disabling pipes");
-		wlan_ipa_uc_disable_pipes(ipa_ctx, true);
-	}
-
-	ipa_debug("diff_ms %llu pending_tx_start_ticks %llu current_ticks %llu wait_on_pending %u",
-		  diff_ms, ipa_ctx->pending_tx_start_ticks, current_ticks,
-		  qdf_atomic_read(&ipa_ctx->waiting_on_pending_tx));
-
-	return ret;
-}
-
-static void wlan_ipa_reset_pending_tx_timer(struct wlan_ipa_priv *ipa_ctx)
-{
-	ipa_ctx->pending_tx_start_ticks = 0;
-	qdf_atomic_set(&ipa_ctx->waiting_on_pending_tx, 0);
-	ipa_info("done");
-}
-
-#else
-
 /**
  * wlan_ipa_uc_handle_first_con() - Handle first uC IPA connection
  * @ipa_ctx: IPA context
@@ -1912,8 +1786,6 @@ static inline
 void wlan_ipa_reset_pending_tx_timer(struct wlan_ipa_priv *ipa_ctx)
 {
 }
-
-#endif
 
 static inline
 bool wlan_sap_no_client_connected(struct wlan_ipa_priv *ipa_ctx)

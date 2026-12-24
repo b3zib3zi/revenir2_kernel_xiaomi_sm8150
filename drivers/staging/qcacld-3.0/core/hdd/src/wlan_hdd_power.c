@@ -85,11 +85,7 @@
 #include "wlan_hdd_thermal.h"
 
 /* Preprocessor definitions and constants */
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define HDD_SSR_BRING_UP_TIME 3000000
-#else
 #define HDD_SSR_BRING_UP_TIME 30000
-#endif
 
 /* Type declarations */
 

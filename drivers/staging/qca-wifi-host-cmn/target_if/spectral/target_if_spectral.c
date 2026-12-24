@@ -1358,25 +1358,14 @@ target_if_init_spectral_param_min_max(
 		param_min_max->fft_size_min = SPECTRAL_PARAM_FFT_SIZE_MIN_GEN3;
 		param_min_max->fft_size_max[CH_WIDTH_20MHZ] =
 				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
-		if (target_type == TARGET_TYPE_QCN9000) {
-			param_min_max->fft_size_max[CH_WIDTH_40MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_QCN9000;
-			param_min_max->fft_size_max[CH_WIDTH_80MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_QCN9000;
-			param_min_max->fft_size_max[CH_WIDTH_160MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_QCN9000;
-			param_min_max->fft_size_max[CH_WIDTH_80P80MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_QCN9000;
-		} else {
-			param_min_max->fft_size_max[CH_WIDTH_40MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
-			param_min_max->fft_size_max[CH_WIDTH_80MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
-			param_min_max->fft_size_max[CH_WIDTH_160MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
-			param_min_max->fft_size_max[CH_WIDTH_80P80MHZ] =
-				SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
-		}
+		param_min_max->fft_size_max[CH_WIDTH_40MHZ] =
+			SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
+		param_min_max->fft_size_max[CH_WIDTH_80MHZ] =
+			SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
+		param_min_max->fft_size_max[CH_WIDTH_160MHZ] =
+			SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
+		param_min_max->fft_size_max[CH_WIDTH_80P80MHZ] =
+			SPECTRAL_PARAM_FFT_SIZE_MAX_GEN3_DEFAULT;
 		break;
 
 	case SPECTRAL_GEN2:
@@ -2093,31 +2082,12 @@ static void
 target_if_spectral_len_adj_swar_init(struct spectral_fft_bin_len_adj_swar *swar,
 				     uint32_t target_type)
 {
-	if (target_type == TARGET_TYPE_QCA8074V2 ||
-	    target_type == TARGET_TYPE_QCN9000)
-		swar->fftbin_size_war = SPECTRAL_FFTBIN_SIZE_WAR_2BYTE_TO_1BYTE;
-	else if (target_type == TARGET_TYPE_QCA8074 ||
-		 target_type == TARGET_TYPE_QCA6018 ||
-		 target_type == TARGET_TYPE_QCA6390)
-		swar->fftbin_size_war = SPECTRAL_FFTBIN_SIZE_WAR_4BYTE_TO_1BYTE;
-	else
-		swar->fftbin_size_war = SPECTRAL_FFTBIN_SIZE_NO_WAR;
+	swar->fftbin_size_war = SPECTRAL_FFTBIN_SIZE_NO_WAR;
 
-	if (target_type == TARGET_TYPE_QCA8074 ||
-	    target_type == TARGET_TYPE_QCA8074V2 ||
-	    target_type == TARGET_TYPE_QCA6018 ||
-	    target_type == TARGET_TYPE_QCN9000) {
-		swar->inband_fftbin_size_adj = 1;
-		swar->null_fftbin_adj = 1;
-	} else {
-		swar->inband_fftbin_size_adj = 0;
-		swar->null_fftbin_adj = 0;
-	}
+	swar->inband_fftbin_size_adj = 0;
+	swar->null_fftbin_adj = 0;
 
-	if (target_type == TARGET_TYPE_QCA8074V2)
-		swar->packmode_fftbin_size_adj = 1;
-	else
-		swar->packmode_fftbin_size_adj = 0;
+	swar->packmode_fftbin_size_adj = 0;
 }
 
 /**
@@ -2141,10 +2111,7 @@ target_if_spectral_report_params_init(
 	 * initialization is done for gen3 alone. In future if other generations
 	 * needs to use them they have to add proper initial values.
 	 */
-	if (target_type == TARGET_TYPE_QCN9000)
-		rparams->version = SPECTRAL_REPORT_FORMAT_VERSION_2;
-	else
-		rparams->version = SPECTRAL_REPORT_FORMAT_VERSION_1;
+	rparams->version = SPECTRAL_REPORT_FORMAT_VERSION_1;
 
 	switch (rparams->version) {
 	case SPECTRAL_REPORT_FORMAT_VERSION_1:
@@ -2202,7 +2169,6 @@ target_if_pdev_spectral_init(struct wlan_objmgr_pdev *pdev)
 	struct target_if_spectral_ops *p_sops = NULL;
 	struct target_if_spectral *spectral = NULL;
 	uint32_t target_type;
-	uint32_t target_revision;
 	struct wlan_objmgr_psoc *psoc;
 	struct wlan_lmac_if_target_tx_ops *tx_ops;
 	enum spectral_scan_mode smode = SPECTRAL_SCAN_MODE_NORMAL;
@@ -2232,13 +2198,6 @@ target_if_pdev_spectral_init(struct wlan_objmgr_pdev *pdev)
 		return NULL;
 	}
 
-	if (tx_ops->tgt_get_tgt_revision) {
-		target_revision = tx_ops->tgt_get_tgt_revision(psoc);
-	} else {
-		qdf_mem_free(spectral);
-		return NULL;
-	}
-
 	/* init the function ptr table */
 	target_if_spectral_init_dummy_function_table(spectral);
 
@@ -2261,37 +2220,16 @@ target_if_pdev_spectral_init(struct wlan_objmgr_pdev *pdev)
 	qdf_spinlock_create(&spectral->noise_pwr_reports_lock);
 	target_if_spectral_clear_stats(spectral);
 
-	if (target_type == TARGET_TYPE_QCA8074 ||
-	    target_type == TARGET_TYPE_QCA8074V2 ||
-	    target_type == TARGET_TYPE_QCA6018 ||
-	    target_type == TARGET_TYPE_QCA6390 ||
-	    target_type == TARGET_TYPE_QCN9000)
-		spectral->direct_dma_support = true;
-
 	target_if_spectral_len_adj_swar_init(&spectral->len_adj_swar,
 					     target_type);
 	target_if_spectral_report_params_init(&spectral->rparams, target_type);
 
-	if ((target_type == TARGET_TYPE_QCA8074) ||
-	    (target_type == TARGET_TYPE_QCA8074V2) ||
-	    (target_type == TARGET_TYPE_QCA6018) ||
-	    (target_type == TARGET_TYPE_QCN9000) ||
-	    (target_type == TARGET_TYPE_QCA6290) ||
-	    (target_type == TARGET_TYPE_QCA6390)) {
-		spectral->spectral_gen = SPECTRAL_GEN3;
-		spectral->hdr_sig_exp = SPECTRAL_PHYERR_SIGNATURE_GEN3;
-		spectral->tag_sscan_summary_exp =
-		    TLV_TAG_SPECTRAL_SUMMARY_REPORT_GEN3;
-		spectral->tag_sscan_fft_exp = TLV_TAG_SEARCH_FFT_REPORT_GEN3;
-		spectral->tlvhdr_size = SPECTRAL_PHYERR_TLVSIZE_GEN3;
-	} else {
-		spectral->spectral_gen = SPECTRAL_GEN2;
-		spectral->hdr_sig_exp = SPECTRAL_PHYERR_SIGNATURE_GEN2;
-		spectral->tag_sscan_summary_exp =
-		    TLV_TAG_SPECTRAL_SUMMARY_REPORT_GEN2;
-		spectral->tag_sscan_fft_exp = TLV_TAG_SEARCH_FFT_REPORT_GEN2;
-		spectral->tlvhdr_size = sizeof(struct spectral_phyerr_tlv_gen2);
-	}
+	spectral->spectral_gen = SPECTRAL_GEN2;
+	spectral->hdr_sig_exp = SPECTRAL_PHYERR_SIGNATURE_GEN2;
+	spectral->tag_sscan_summary_exp =
+	    TLV_TAG_SPECTRAL_SUMMARY_REPORT_GEN2;
+	spectral->tag_sscan_fft_exp = TLV_TAG_SEARCH_FFT_REPORT_GEN2;
+	spectral->tlvhdr_size = sizeof(struct spectral_phyerr_tlv_gen2);
 
 	status = target_if_init_spectral_param_min_max(
 					&spectral->param_min_max,
@@ -2333,20 +2271,6 @@ target_if_pdev_spectral_init(struct wlan_objmgr_pdev *pdev)
 		spectral->is_160_format = false;
 		spectral->is_lb_edge_extrabins_format = false;
 		spectral->is_rb_edge_extrabins_format = false;
-
-		if (target_type == TARGET_TYPE_QCA9984 ||
-		    target_type == TARGET_TYPE_QCA9888) {
-			spectral->is_160_format = true;
-			spectral->is_lb_edge_extrabins_format = true;
-			spectral->is_rb_edge_extrabins_format = true;
-		} else  if ((target_type == TARGET_TYPE_AR900B) &&
-			    (target_revision == AR900B_REV_2)) {
-			spectral->is_rb_edge_extrabins_format = true;
-		}
-
-		if (target_type == TARGET_TYPE_QCA9984 ||
-		    target_type == TARGET_TYPE_QCA9888)
-			spectral->is_sec80_rssi_war_required = true;
 
 		spectral->use_nl_bcast = SPECTRAL_USE_NL_BCAST;
 

@@ -2990,51 +2990,7 @@ static int hdd_enable_unit_test_commands(struct hdd_adapter *adapter,
 		return -EINVAL;
 	}
 
-	if (bus_type == PLD_BUS_TYPE_PCIE) {
-		arg[0] = 360;
-		arg[1] = 3;
-
-		status = sme_send_unit_test_cmd(adapter->vdev_id,
-						WLAN_MODULE_TX,
-						2,
-						arg);
-		if (status != QDF_STATUS_SUCCESS)
-			return qdf_status_to_os_return(status);
-
-		arg[0] = 361;
-		arg[1] = 1;
-
-		status = sme_send_unit_test_cmd(adapter->vdev_id,
-						WLAN_MODULE_TX,
-						2,
-						arg);
-		if (status != QDF_STATUS_SUCCESS)
-			return qdf_status_to_os_return(status);
-
-		if (hdd_ctx->target_type == TARGET_TYPE_QCA6390) {
-			arg[0] = 37;
-			arg[1] = 3000;
-
-			status = sme_send_unit_test_cmd(adapter->vdev_id,
-							WLAN_MODULE_RX,
-							2,
-							arg);
-			if (status != QDF_STATUS_SUCCESS)
-				return qdf_status_to_os_return(status);
-		}
-
-		if (hdd_ctx->target_type == TARGET_TYPE_QCA6490) {
-			arg[0] = 39;
-			arg[1] = 3000;
-
-			status = sme_send_unit_test_cmd(adapter->vdev_id,
-							WLAN_MODULE_RX,
-							2,
-							arg);
-			if (status != QDF_STATUS_SUCCESS)
-				return qdf_status_to_os_return(status);
-		}
-	} else if (bus_type == PLD_BUS_TYPE_SNOC) {
+	if (bus_type == PLD_BUS_TYPE_SNOC) {
 		arg[0] = 7;
 		arg[1] = 1;
 
@@ -3066,38 +3022,7 @@ static int hdd_disable_unit_test_commands(struct hdd_adapter *adapter,
 		return -EINVAL;
 	}
 
-	if (bus_type == PLD_BUS_TYPE_PCIE) {
-		arg[0] = 360;
-		arg[1] = 0;
-
-		status = sme_send_unit_test_cmd(adapter->vdev_id,
-						WLAN_MODULE_TX,
-						2,
-						arg);
-		if (status != QDF_STATUS_SUCCESS)
-			return qdf_status_to_os_return(status);
-
-		arg[0] = 361;
-		arg[1] = 0;
-
-		status = sme_send_unit_test_cmd(adapter->vdev_id,
-						WLAN_MODULE_TX,
-						2,
-						arg);
-		if (status != QDF_STATUS_SUCCESS)
-			return qdf_status_to_os_return(status);
-
-		arg[0] = 39;
-		arg[1] = 0;
-
-		status = sme_send_unit_test_cmd(adapter->vdev_id,
-						WLAN_MODULE_RX,
-						2,
-						arg);
-		if (status != QDF_STATUS_SUCCESS)
-			return qdf_status_to_os_return(status);
-
-	} else if (bus_type == PLD_BUS_TYPE_SNOC) {
+	if (bus_type == PLD_BUS_TYPE_SNOC) {
 		arg[0] = 7;
 		arg[1] = 0;
 

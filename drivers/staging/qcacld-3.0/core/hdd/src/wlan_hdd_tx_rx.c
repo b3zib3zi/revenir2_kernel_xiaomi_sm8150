@@ -62,9 +62,6 @@
 
 #include "wlan_hdd_nud_tracking.h"
 #include "dp_txrx.h"
-#if defined(WLAN_SUPPORT_RX_FISA)
-#include "dp_fisa_rx.h"
-#endif
 #include <ol_defines.h>
 #include "cfg_ucfg_api.h"
 #include "target_type.h"
@@ -97,81 +94,6 @@ const uint8_t hdd_qdisc_ac_to_tl_ac[] = {
 };
 
 #endif
-
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-void hdd_register_hl_netdev_fc_timer(struct hdd_adapter *adapter,
-				     qdf_mc_timer_callback_t timer_callback)
-{
-	if (!adapter->tx_flow_timer_initialized) {
-		qdf_mc_timer_init(&adapter->tx_flow_control_timer,
-				  QDF_TIMER_TYPE_SW, timer_callback, adapter);
-		adapter->tx_flow_timer_initialized = true;
-	}
-}
-
-/**
- * hdd_deregister_hl_netdev_fc_timer() - Deregister HL Flow Control Timer
- * @adapter: adapter handle
- *
- * Return: none
- */
-void hdd_deregister_hl_netdev_fc_timer(struct hdd_adapter *adapter)
-{
-	if (adapter->tx_flow_timer_initialized) {
-		qdf_mc_timer_stop(&adapter->tx_flow_control_timer);
-		qdf_mc_timer_destroy(&adapter->tx_flow_control_timer);
-		adapter->tx_flow_timer_initialized = false;
-	}
-}
-
-/**
- * hdd_tx_resume_timer_expired_handler() - TX Q resume timer handler
- * @adapter_context: pointer to vdev adapter
- *
- * Return: None
- */
-void hdd_tx_resume_timer_expired_handler(void *adapter_context)
-{
-	struct hdd_adapter *adapter = (struct hdd_adapter *)adapter_context;
-	void *soc = cds_get_context(QDF_MODULE_ID_SOC);
-	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
-	u32 p_qpaused;
-	u32 np_qpaused;
-
-	if (!adapter) {
-		hdd_err("invalid adapter context");
-		return;
-	}
-
-	cdp_display_stats(soc, CDP_DUMP_TX_FLOW_POOL_INFO,
-			  QDF_STATS_VERBOSITY_LEVEL_LOW);
-	wlan_hdd_display_netif_queue_history(hdd_ctx,
-					     QDF_STATS_VERBOSITY_LEVEL_LOW);
-	hdd_debug("Enabling queues");
-	spin_lock_bh(&adapter->pause_map_lock);
-	p_qpaused = adapter->pause_map & BIT(WLAN_DATA_FLOW_CONTROL_PRIORITY);
-	np_qpaused = adapter->pause_map & BIT(WLAN_DATA_FLOW_CONTROL);
-	spin_unlock_bh(&adapter->pause_map_lock);
-
-	if (p_qpaused) {
-		wlan_hdd_netif_queue_control(adapter,
-					     WLAN_NETIF_PRIORITY_QUEUE_ON,
-					     WLAN_DATA_FLOW_CONTROL_PRIORITY);
-		cdp_hl_fc_set_os_queue_status(soc,
-					      adapter->vdev_id,
-					      WLAN_NETIF_PRIORITY_QUEUE_ON);
-	}
-	if (np_qpaused) {
-		wlan_hdd_netif_queue_control(adapter,
-					     WLAN_WAKE_NON_PRIORITY_QUEUE,
-					     WLAN_DATA_FLOW_CONTROL);
-		cdp_hl_fc_set_os_queue_status(soc,
-					      adapter->vdev_id,
-					      WLAN_WAKE_NON_PRIORITY_QUEUE);
-	}
-}
-
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 #ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 /**
@@ -1612,39 +1534,6 @@ static QDF_STATUS hdd_gro_rx_bh_disable(struct hdd_adapter *adapter,
 #endif /* WLAN_FEATURE_DYNAMIC_RX_AGGREGATION */
 
 /**
- * hdd_gro_rx_dp_thread() - Handle Rx procesing via GRO for DP thread
- * @adapter: pointer to adapter context
- * @skb: pointer to sk_buff
- *
- * Return: QDF_STATUS_SUCCESS if processed via GRO or non zero return code
- */
-static
-QDF_STATUS hdd_gro_rx_dp_thread(struct hdd_adapter *adapter,
-				struct sk_buff *skb)
-{
-	struct napi_struct *napi_to_use = NULL;
-	QDF_STATUS status = QDF_STATUS_E_FAILURE;
-
-	if (!adapter->hdd_ctx->enable_dp_rx_threads) {
-		hdd_dp_err_rl("gro not supported without DP RX thread!");
-		return status;
-	}
-
-	napi_to_use =
-		dp_rx_get_napi_context(cds_get_context(QDF_MODULE_ID_SOC),
-				       QDF_NBUF_CB_RX_CTX_ID(skb));
-
-	if (!napi_to_use) {
-		hdd_dp_err_rl("no napi to use for GRO!");
-		return status;
-	}
-
-	status = hdd_gro_rx_bh_disable(adapter, napi_to_use, skb);
-
-	return status;
-}
-
-/**
  * hdd_gro_rx_legacy() - Handle Rx processing via GRO for ihelium based targets
  * @adapter: pointer to adapter context
  * @skb: pointer to sk_buff
@@ -1750,12 +1639,10 @@ static void hdd_qdf_lro_flush(void *data)
 /**
  * hdd_register_rx_ol() - Register LRO/GRO rx processing callbacks
  * @hdd_ctx: pointer to hdd_ctx
- * @lithium_based_target: whether its a lithium arch based target or not
  *
  * Return: none
  */
-static void hdd_register_rx_ol_cb(struct hdd_context *hdd_ctx,
-				  bool lithium_based_target)
+static void hdd_register_rx_ol_cb(struct hdd_context *hdd_ctx)
 {
 	void *soc = cds_get_context(QDF_MODULE_ID_SOC);
 
@@ -1773,19 +1660,14 @@ static void hdd_register_rx_ol_cb(struct hdd_context *hdd_ctx,
 	} else if (hdd_ctx->ol_enable == CFG_GRO_ENABLED ||
 		   hdd_ctx->ol_enable == CFG_DYNAMIC_GRO_ENABLED) {
 		qdf_atomic_set(&hdd_ctx->dp_agg_param.rx_aggregation, 1);
-		if (lithium_based_target) {
-		/* no flush registration needed, it happens in DP thread */
-			hdd_ctx->receive_offload_cb = hdd_gro_rx_dp_thread;
-		} else {
-			/*ihelium based targets */
-			if (hdd_ctx->enable_rxthread)
-				cdp_register_rx_offld_flush_cb(soc,
-							       hdd_rxthread_napi_gro_flush);
-			else
-				cdp_register_rx_offld_flush_cb(soc,
-							       hdd_hif_napi_gro_flush);
-			hdd_ctx->receive_offload_cb = hdd_gro_rx_legacy;
-		}
+		/*ihelium based targets */
+		if (hdd_ctx->enable_rxthread)
+			cdp_register_rx_offld_flush_cb(soc,
+						       hdd_rxthread_napi_gro_flush);
+		else
+			cdp_register_rx_offld_flush_cb(soc,
+						       hdd_hif_napi_gro_flush);
+		hdd_ctx->receive_offload_cb = hdd_gro_rx_legacy;
 		hdd_debug("GRO is enabled");
 	} else if (HDD_MSM_CFG(hdd_ctx->config->enable_tcp_delack)) {
 		hdd_ctx->en_tcp_delack_no_lro = 1;
@@ -1840,23 +1722,15 @@ static int hdd_rx_ol_send_config(struct hdd_context *hdd_ctx)
 int hdd_rx_ol_init(struct hdd_context *hdd_ctx)
 {
 	int ret = 0;
-	bool lithium_based_target = false;
-
-	if (hdd_ctx->target_type == TARGET_TYPE_QCA6290 ||
-	    hdd_ctx->target_type == TARGET_TYPE_QCA6390 ||
-	    hdd_ctx->target_type == TARGET_TYPE_QCA6490)
-		lithium_based_target = true;
 
 	hdd_resolve_rx_ol_mode(hdd_ctx);
-	hdd_register_rx_ol_cb(hdd_ctx, lithium_based_target);
+	hdd_register_rx_ol_cb(hdd_ctx);
 
-	if (!lithium_based_target) {
-		ret = hdd_rx_ol_send_config(hdd_ctx);
-		if (ret) {
-			hdd_ctx->ol_enable = 0;
-			hdd_err("Failed to send LRO/GRO configuration! %u", ret);
-			return ret;
-		}
+	ret = hdd_rx_ol_send_config(hdd_ctx);
+	if (ret) {
+		hdd_ctx->ol_enable = 0;
+		hdd_err("Failed to send LRO/GRO configuration! %u", ret);
+		return ret;
 	}
 
 	return 0;
@@ -1987,51 +1861,12 @@ QDF_STATUS hdd_rx_pkt_thread_enqueue_cbk(void *adapter,
 	return dp_rx_enqueue_pkt(cds_get_context(QDF_MODULE_ID_SOC), nbuf_list);
 }
 
-#ifdef CONFIG_HL_SUPPORT
-QDF_STATUS hdd_rx_deliver_to_stack(struct hdd_adapter *adapter,
-				   struct sk_buff *skb)
-{
-	struct hdd_context *hdd_ctx = adapter->hdd_ctx;
-	int status = QDF_STATUS_E_FAILURE;
-	int netif_status;
-
-	adapter->hdd_stats.tx_rx_stats.rx_non_aggregated++;
-	hdd_ctx->no_rx_offload_pkt_cnt++;
-	netif_status = netif_rx_ni(skb);
-
-	if (netif_status == NET_RX_SUCCESS)
-		status = QDF_STATUS_SUCCESS;
-
-	return status;
-}
-#else
-
 #ifdef WLAN_FEATURE_DYNAMIC_RX_AGGREGATION
-#if defined(WLAN_SUPPORT_RX_FISA)
-/**
- * hdd_set_fisa_disallowed_for_vdev() - Set fisa disallowed bit for a vdev
- * @soc: DP soc handle
- * @vdev_id: Vdev id
- * @rx_ctx_id: rx context id
- * @val: Enable or disable
- *
- * The function sets the fisa disallowed flag for a given vdev
- *
- * Return: None
- */
-static inline
-void hdd_set_fisa_disallowed_for_vdev(ol_txrx_soc_handle soc, uint8_t vdev_id,
-				      uint8_t rx_ctx_id, uint8_t val)
-{
-	dp_set_fisa_disallowed_for_vdev(soc, vdev_id, rx_ctx_id, val);
-}
-#else
 static inline
 void hdd_set_fisa_disallowed_for_vdev(ol_txrx_soc_handle soc, uint8_t vdev_id,
 				      uint8_t rx_ctx_id, uint8_t val)
 {
 }
-#endif
 
 QDF_STATUS hdd_rx_deliver_to_stack(struct hdd_adapter *adapter,
 				   struct sk_buff *skb)
@@ -2177,7 +2012,6 @@ QDF_STATUS hdd_rx_deliver_to_stack(struct hdd_adapter *adapter,
 	return status;
 }
 #endif /* WLAN_FEATURE_DYNAMIC_RX_AGGREGATION */
-#endif
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0))
 static bool hdd_is_gratuitous_arp_unsolicited_na(struct sk_buff *skb)
@@ -2225,24 +2059,6 @@ QDF_STATUS hdd_rx_flush_packet_cbk(void *adapter_context, uint8_t vdev_id)
 
 	return QDF_STATUS_SUCCESS;
 }
-
-#if defined(WLAN_SUPPORT_RX_FISA)
-QDF_STATUS hdd_rx_fisa_cbk(void *dp_soc, void *dp_vdev, qdf_nbuf_t nbuf_list)
-{
-	return dp_fisa_rx((struct dp_soc *)dp_soc, (struct dp_vdev *)dp_vdev,
-			  nbuf_list);
-}
-
-QDF_STATUS hdd_rx_fisa_flush_by_ctx_id(void *dp_soc, int ring_num)
-{
-	return dp_rx_fisa_flush_by_ctx_id((struct dp_soc *)dp_soc, ring_num);
-}
-
-QDF_STATUS hdd_rx_fisa_flush_by_vdev_id(void *dp_soc, uint8_t vdev_id)
-{
-	return dp_rx_fisa_flush_by_vdev_id((struct dp_soc *)dp_soc, vdev_id);
-}
-#endif
 
 QDF_STATUS hdd_rx_packet_cbk(void *adapter_context,
 			     qdf_nbuf_t rxBuf)
@@ -3379,25 +3195,10 @@ static void hdd_ini_tcp_del_ack_settings(struct hdd_config *config,
 }
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-static void hdd_dp_hl_bundle_cfg_update(struct hdd_config *config,
-					struct wlan_objmgr_psoc *psoc)
-{
-	config->pkt_bundle_threshold_high =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_HIGH_TH);
-	config->pkt_bundle_threshold_low =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_LOW_TH);
-	config->pkt_bundle_timer_value =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_TIMER_VALUE);
-	config->pkt_bundle_size =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_SIZE);
-}
-#else
 static void hdd_dp_hl_bundle_cfg_update(struct hdd_config *config,
 					struct wlan_objmgr_psoc *psoc)
 {
 }
-#endif
 
 void hdd_dp_cfg_update(struct wlan_objmgr_psoc *psoc,
 		       struct hdd_context *hdd_ctx)

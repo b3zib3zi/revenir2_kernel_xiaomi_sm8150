@@ -78,11 +78,7 @@
 #include "cdp_txrx_flow_ctrl_legacy.h"
 #include <cdp_txrx_peer_ops.h>
 #include "wlan_hdd_nan_datapath.h"
-#if defined(CONFIG_HL_SUPPORT)
-#include "wlan_tgt_def_config_hl.h"
-#else
 #include "wlan_tgt_def_config.h"
-#endif
 #include <wlan_objmgr_cmn.h>
 #include <wlan_objmgr_global_obj.h>
 #include <wlan_objmgr_psoc_obj.h>
@@ -148,9 +144,7 @@ struct hdd_apf_context {
 #endif /* FEATURE_WLAN_APF */
 
 /** Number of Tx Queues */
-#if defined(QCA_LL_TX_FLOW_CONTROL_V2) || \
-	defined(QCA_HL_NETDEV_FLOW_CONTROL) || \
-	defined(QCA_LL_PDEV_TX_FLOW_CONTROL)
+#if defined(QCA_LL_TX_FLOW_CONTROL_V2) || defined(QCA_LL_PDEV_TX_FLOW_CONTROL)
 #define NUM_TX_QUEUES 5
 #else
 #define NUM_TX_QUEUES 4
@@ -1371,11 +1365,10 @@ struct hdd_adapter {
 	uint64_t prev_fwd_rx_packets;
 #endif /*WLAN_FEATURE_DP_BUS_BANDWIDTH*/
 
-#if  defined(QCA_LL_LEGACY_TX_FLOW_CONTROL) || \
-				defined(QCA_HL_NETDEV_FLOW_CONTROL)
+#ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 	qdf_mc_timer_t tx_flow_control_timer;
 	bool tx_flow_timer_initialized;
-#endif /* QCA_LL_LEGACY_TX_FLOW_CONTROL || QCA_HL_NETDEV_FLOW_CONTROL */
+#endif
 #ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 	unsigned int tx_flow_low_watermark;
 	unsigned int tx_flow_hi_watermark_offset;
@@ -3399,15 +3392,10 @@ void hdd_clean_up_pre_cac_interface(struct hdd_context *hdd_ctx);
 void wlan_hdd_txrx_pause_cb(uint8_t vdev_id,
 	enum netif_action_type action, enum netif_reason_type reason);
 
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-void wlan_hdd_mod_fc_timer(struct hdd_adapter *adapter,
-			   enum netif_action_type action);
-#else
 static inline void wlan_hdd_mod_fc_timer(struct hdd_adapter *adapter,
 					 enum netif_action_type action)
 {
 }
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 int hdd_wlan_dump_stats(struct hdd_adapter *adapter, int value);
 void wlan_hdd_display_tx_rx_histogram(struct hdd_context *hdd_ctx);
@@ -3515,7 +3503,7 @@ int hdd_process_pktlog_command(struct hdd_context *hdd_ctx,
 }
 #endif /* REMOVE_PKT_LOG */
 
-#if defined(FEATURE_SG) && !defined(CONFIG_HL_SUPPORT)
+#ifdef FEATURE_SG
 /**
  * hdd_set_sg_flags() - enable SG flag in the network device
  * @hdd_ctx: HDD context
@@ -3628,34 +3616,6 @@ static inline int wlan_hdd_get_host_log_nl_proto(struct hdd_context *hdd_ctx)
 }
 #endif
 
-#ifdef CONFIG_CNSS_LOGGER
-/**
- * wlan_hdd_nl_init() - wrapper function to CNSS_LOGGER case
- * @hdd_ctx:	the hdd context pointer
- *
- * The nl_srv_init() will call to cnss_logger_device_register() and
- * expect to get a radio_index from cnss_logger module and assign to
- * hdd_ctx->radio_index, then to maintain the consistency to original
- * design, adding the radio_index check here, then return the error
- * code if radio_index is not assigned correctly, which means the nl_init
- * from cnss_logger is failed.
- *
- * Return: 0 if successfully, otherwise error code
- */
-static inline int wlan_hdd_nl_init(struct hdd_context *hdd_ctx)
-{
-	int proto;
-
-	proto = wlan_hdd_get_host_log_nl_proto(hdd_ctx);
-	hdd_ctx->radio_index = nl_srv_init(hdd_ctx->wiphy, proto);
-
-	/* radio_index is assigned from 0, so only >=0 will be valid index  */
-	if (hdd_ctx->radio_index >= 0)
-		return 0;
-	else
-		return -EINVAL;
-}
-#else
 /**
  * wlan_hdd_nl_init() - wrapper function to non CNSS_LOGGER case
  * @hdd_ctx:	the hdd context pointer
@@ -3672,7 +3632,6 @@ static inline int wlan_hdd_nl_init(struct hdd_context *hdd_ctx)
 	proto = wlan_hdd_get_host_log_nl_proto(hdd_ctx);
 	return nl_srv_init(hdd_ctx->wiphy, proto);
 }
-#endif
 QDF_STATUS hdd_sme_open_session_callback(uint8_t vdev_id,
 					 QDF_STATUS qdf_status);
 QDF_STATUS hdd_sme_close_session_callback(uint8_t vdev_id);

@@ -158,36 +158,11 @@ static inline unsigned long __qdf_get_system_timestamp(void)
 	return (jiffies / HZ) * 1000 + (jiffies % HZ) * (1000 / HZ);
 }
 
-#ifdef CONFIG_ARM
-/**
- * __qdf_udelay() - delay execution for given microseconds
- * @usecs: Micro seconds to delay
- *
- * Return: none
- */
-static inline void __qdf_udelay(uint32_t usecs)
-{
-	/*
-	 * This is in support of XScale build.  They have a limit on the udelay
-	 * value, so we have to make sure we don't approach the limit
-	 */
-	uint32_t mticks;
-	uint32_t leftover;
-	int i;
-	/* slice into 1024 usec chunks (simplifies calculation) */
-	mticks = usecs >> 10;
-	leftover = usecs - (mticks << 10);
-	for (i = 0; i < mticks; i++)
-		udelay(1024);
-	udelay(leftover);
-}
-#else
 static inline void __qdf_udelay(uint32_t usecs)
 {
 	/* Normal Delay functions. Time specified in microseconds */
 	udelay(usecs);
 }
-#endif
 
 /**
  * __qdf_mdelay() - delay execution for given milliseconds
