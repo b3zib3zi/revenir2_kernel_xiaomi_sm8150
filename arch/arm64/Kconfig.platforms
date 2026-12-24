@@ -87,11 +87,6 @@ config ARCH_LAYERSCAPE
 	help
 	  This enables support for the Freescale Layerscape SoC family.
 
-config ARCH_LG1K
-	bool "LG Electronics LG1K SoC Family"
-	help
-	  This enables support for LG Electronics LG1K SoC Family
-
 config ARCH_HISI
 	bool "Hisilicon SoC Family"
 	select ARM_TIMER_SP804
@@ -162,26 +157,6 @@ config ARCH_SM8150
 	  This enables support for the SM8150 chipset. If you do not
 	  wish to build a kernel that runs on this chipset, say 'N' here.
 
-config ARCH_SDMSHRIKE
-	bool "Enable Support for Qualcomm Technologies, Inc. SDMSHRIKE"
-	depends on ARCH_QCOM
-	select COMMON_CLK
-	select COMMON_CLK_QCOM
-	help
-	  This configuration option enables support to build kernel for
-	  SDMSHRIKE SoC.
-	  If you do not wish to build a kernel that runs on this chipset,
-	  say 'N' here.
-
-config ARCH_SM6150
-	bool "Enable Support for Qualcomm Technologies, Inc. SM6150"
-	depends on ARCH_QCOM
-	select COMMON_CLK
-	select COMMON_CLK_QCOM
-	help
-	  This enables support for the SM6150 chipset. If you do not
-	  wish to build a kernel that runs on this chipset, say 'N' here.
-
 config ARCH_ATOLL
 	bool "Enable Support for Qualcomm Technologies, Inc. ATOLL"
 	depends on ARCH_QCOM
@@ -214,15 +189,6 @@ config ARCH_QCS403
          If you do not wish to build a kernel that runs on this chipset,
          say 'N' here.
 
-config ARCH_SDMMAGPIE
-	bool "Enable Support for Qualcomm Technologies, Inc. SDMMAGPIE"
-	depends on ARCH_QCOM
-	select COMMON_CLK
-	select COMMON_CLK_QCOM
-	help
-	  This enables support for the SDMMAGPIE chipset. If you do not
-	  wish to build a kernel that runs on this chipset, say 'N' here.
-
 config ARCH_TRINKET
 	bool "Enable Support for Qualcomm Technologies, Inc. TRINKET"
 	depends on ARCH_QCOM
@@ -243,12 +209,6 @@ config ARCH_SDM429W
 	  SDM429W SoC.
 	  If you do not wish to build a kernel that runs on this chipset,
 	  say 'N' here.
-
-config ARCH_REALTEK
-	bool "Realtek Platforms"
-	help
-	  This enables support for the ARMv8 based Realtek chipsets,
-	  like the RTD1295.
 
 config ARCH_ROCKCHIP
 	bool "Rockchip Platforms"
@@ -299,11 +259,6 @@ config ARCH_R8A77995
 	help
 	  This enables support for the Renesas R-Car D3 SoC.
 
-config ARCH_STRATIX10
-	bool "Altera's Stratix 10 SoCFPGA Family"
-	help
-	  This enables support for Altera's Stratix 10 SoCFPGA Family.
-
 config ARCH_TEGRA
 	bool "NVIDIA Tegra SoC Family"
 	select ARCH_HAS_RESET_CONTROLLER
@@ -323,18 +278,6 @@ config ARCH_SPRD
 	bool "Spreadtrum SoC platform"
 	help
 	  Support for Spreadtrum ARM based SoCs
-
-config ARCH_THUNDER
-	bool "Cavium Inc. Thunder SoC Family"
-	help
-	  This enables support for Cavium's Thunder Family of SoCs.
-
-config ARCH_THUNDER2
-	bool "Cavium ThunderX2 Server Processors"
-	select GPIOLIB
-	help
-	  This enables support for Cavium's ThunderX2 CN99XX family of
-	  server processors.
 
 config ARCH_UNIPHIER
 	bool "Socionext UniPhier SoC Family"
