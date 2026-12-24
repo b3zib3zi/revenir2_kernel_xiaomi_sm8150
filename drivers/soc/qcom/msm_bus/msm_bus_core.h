@@ -299,14 +299,6 @@ int msm_bus_get_num_fab(void);
 int msm_bus_hw_fab_init(struct msm_bus_fabric_registration *pdata,
 	struct msm_bus_hw_algorithm *hw_algo);
 void msm_bus_board_init(struct msm_bus_fabric_registration *pdata);
-#if defined(CONFIG_MSM_RPM_SMD)
-int msm_bus_rpm_hw_init(struct msm_bus_fabric_registration *pdata,
-	struct msm_bus_hw_algorithm *hw_algo);
-int msm_bus_remote_hw_commit(struct msm_bus_fabric_registration
-	*fab_pdata, void *hw_data, void **cdata);
-void msm_bus_rpm_fill_cdata_buffer(int *curr, char *buf, const int max_size,
-	void *cdata, int nmasters, int nslaves, int ntslaves);
-#else
 static inline int msm_bus_rpm_hw_init(struct msm_bus_fabric_registration *pdata,
 	struct msm_bus_hw_algorithm *hw_algo)
 {
@@ -322,7 +314,6 @@ static inline void msm_bus_rpm_fill_cdata_buffer(int *curr, char *buf,
 	int ntslaves)
 {
 }
-#endif
 
 int msm_bus_noc_hw_init(struct msm_bus_fabric_registration *pdata,
 	struct msm_bus_hw_algorithm *hw_algo);

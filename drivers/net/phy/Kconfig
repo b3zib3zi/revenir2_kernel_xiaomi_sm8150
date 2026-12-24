@@ -16,16 +16,6 @@ config MDIO_BUS
 	  reflects whether the mdio_bus/mdio_device code is built as a
 	  loadable module or built-in.
 
-config PHYLINK
-	tristate
-	depends on NETDEVICES
-	select PHYLIB
-	select SWPHY
-	help
-	  PHYlink models the link between the PHY and MAC, allowing fixed
-	  configuration links, PHYs, and Serdes links with MAC level
-	  autonegotiation modes.
-
 menuconfig PHYLIB
 	tristate "PHY Device support and infrastructure"
 	depends on NETDEVICES
@@ -54,10 +44,6 @@ config LED_TRIGGER_PHY
 		<Speed in megabits>Mbps or <Speed in gigabits>Gbps
 
 comment "MII PHY device drivers"
-
-config SFP
-	tristate "SFP cage support"
-	depends on I2C && PHYLINK
 
 config AMD_PHY
 	tristate "AMD PHYs"

@@ -43,57 +43,6 @@ config DMA_OF
 	depends on OF
 	select DMA_ENGINE
 
-config AMBA_PL08X
-	bool "ARM PrimeCell PL080 or PL081 support"
-	depends on ARM_AMBA
-	select DMA_ENGINE
-	select DMA_VIRTUAL_CHANNELS
-	help
-	  Say yes if your platform has a PL08x DMAC device which can
-	  provide DMA engine support. This includes the original ARM
-	  PL080 and PL081, Samsungs PL080 derivative and Faraday
-	  Technology's FTDMAC020 PL080 derivative.
-
-config COH901318
-	bool "ST-Ericsson COH901318 DMA support"
-	select DMA_ENGINE
-	depends on COMPILE_TEST
-	help
-	  Enable support for ST-Ericsson COH 901 318 DMA.
-
-config DMA_OMAP
-	tristate "OMAP DMA support"
-	depends on COMPILE_TEST
-	select DMA_ENGINE
-	select DMA_VIRTUAL_CHANNELS
-
-config DMA_SA11X0
-	tristate "SA-11x0 DMA support"
-	depends on COMPILE_TEST
-	select DMA_ENGINE
-	select DMA_VIRTUAL_CHANNELS
-	help
-	  Support the DMA engine found on Intel StrongARM SA-1100 and
-	  SA-1110 SoCs.  This DMA engine can only be used with on-chip
-	  devices.
-
-config MMP_PDMA
-	bool "MMP PDMA support"
-	depends on COMPILE_TEST
-	select DMA_ENGINE
-	help
-	  Support the MMP PDMA engine for PXA and MMP platform.
-
-config TI_EDMA
-	bool "TI EDMA support"
-	depends on COMPILE_TEST
-	select DMA_ENGINE
-	select DMA_VIRTUAL_CHANNELS
-	default n
-	help
-	  Enable support for the TI EDMA controller. This DMA
-	  engine is found on TI DaVinci and AM33xx parts.
-
 source "drivers/dma/qcom/Kconfig"
 
 # clients

@@ -45,14 +45,4 @@ config ARM_ARCH_TIMER_VCT_ACCESS
 	  This option enables support for reading the ARM architected timer's
 	  virtual counter in userspace.
 
-config CLKSRC_SAMSUNG_PWM
-	bool "PWM timer driver for Samsung S3C, S5P" if COMPILE_TEST
-	depends on GENERIC_CLOCKEVENTS
-	depends on HAS_IOMEM
-	help
-	  This is a new clocksource driver for the PWM timer found in
-	  Samsung S3C, S5P and Exynos SoCs, replacing an earlier driver
-	  for all devicetree enabled platforms. This driver will be
-	  needed only on systems that do not have the Exynos MCT available.
-
 endmenu

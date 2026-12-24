@@ -23,7 +23,4 @@ config ARCH_SM8150
 	  This enables support for the SM8150 chipset. If you do not
 	  wish to build a kernel that runs on this chipset, say 'N' here.
 
-config ARCH_SHMOBILE
-	bool
-
 endmenu
