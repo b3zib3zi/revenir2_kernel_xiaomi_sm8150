@@ -89,13 +89,7 @@ int msm_qti_pp_send_chmix_cfg_cmd(int port_id, int copp_idx,
 #define msm_qti_pp_add_controls(platform) do {} while (0)
 #endif /* CONFIG_QTI_PP */
 
-
-#if defined(CONFIG_QTI_PP) && defined(CONFIG_QTI_PP_AUDIOSPHERE)
-int msm_qti_pp_asphere_init(int port_id, int copp_idx);
-void msm_qti_pp_asphere_deinit(int port_id);
-#else
 #define msm_qti_pp_asphere_init(port_id, copp_idx) (0)
 #define msm_qti_pp_asphere_deinit(port_id) do {} while (0)
-#endif
 
 #endif /* _MSM_QTI_PP_H_ */

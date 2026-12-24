@@ -37,14 +37,13 @@ struct swr_mstr_port {
 #define MCLK_FREQ		9600000
 #define MCLK_FREQ_NATIVE	11289600
 
-#if (IS_ENABLED(CONFIG_SOUNDWIRE_WCD_CTRL) || \
-	IS_ENABLED(CONFIG_SOUNDWIRE_MSTR_CTRL))
+#if IS_ENABLED(CONFIG_SOUNDWIRE_WCD_CTRL)
 extern int swrm_wcd_notify(struct platform_device *pdev, u32 id, void *data);
-#else /* CONFIG_SOUNDWIRE_WCD_CTRL */
+#else
 static inline int swrm_wcd_notify(struct platform_device *pdev, u32 id,
 				  void *data)
 {
 	return 0;
 }
-#endif /* CONFIG_SOUNDWIRE_WCD_CTRL */
+#endif
 #endif /* _LINUX_SWR_WCD_H */

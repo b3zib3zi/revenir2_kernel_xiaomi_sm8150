@@ -119,7 +119,6 @@ enum codec_variant {
 	WCD9335,
 	WCD9326,
 	WCD934X,
-	WCD9360,
 };
 
 enum wcd9xxx_slim_slave_addr_type {

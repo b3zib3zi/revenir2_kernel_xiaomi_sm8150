@@ -31,17 +31,10 @@
 #include "wcd-mbhc-v2.h"
 #include "pdata.h"
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-#define WCD_MBHC_ADC_HS_THRESHOLD_MV    2600
-#define WCD_MBHC_ADC_HPH_THRESHOLD_MV   50
-#define WCD_MBHC_ADC_MICBIAS_MV         2700
-#define WCD_MBHC_FAKE_INS_RETRY         4
-#else
 #define WCD_MBHC_ADC_HS_THRESHOLD_MV    1700
 #define WCD_MBHC_ADC_HPH_THRESHOLD_MV   75
 #define WCD_MBHC_ADC_MICBIAS_MV         1800
 #define WCD_MBHC_FAKE_INS_RETRY         4
-#endif
 
 static int wcd_mbhc_get_micbias(struct wcd_mbhc *mbhc)
 {
@@ -723,15 +716,6 @@ correct_plug_type:
 
 		msleep(180);
 
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		/* In the case of system bootup with headset pluged, mbhc
-		 * begin to detect without sound card registered. delay
-		 * about 150ms to wait sound card registe.
-		 */
-		if ((mbhc->mbhc_cfg->swap_gnd_mic == NULL) && (mbhc->mbhc_cfg->enable_usbc_analog))
-			msleep(600);
-#endif
-
 		/*
 		 * Use ADC single mode to minimize the chance of missing out
 		 * btn press/release for HEADSET type during correct work.
@@ -1017,13 +1001,8 @@ static irqreturn_t wcd_mbhc_adc_hs_rem_irq(int irq, void *data)
 				hphpa_on = true;
 				WCD_MBHC_REG_UPDATE_BITS(
 					WCD_MBHC_HPHL_PA_EN, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-				WCD_MBHC_REG_UPDATE_BITS(
-					WCD_MBHC_HPHR_PA_EN, 0);
-#else
 				WCD_MBHC_REG_UPDATE_BITS(
 					WCD_MBHC_HPH_PA_EN, 0);
-#endif
 			}
 		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_HPHR_GND, 1);
 		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_HPHL_GND, 1);
@@ -1067,11 +1046,7 @@ static irqreturn_t wcd_mbhc_adc_hs_rem_irq(int irq, void *data)
 		if (hphpa_on) {
 			hphpa_on = false;
 			WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_HPHL_PA_EN, 1);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_HPHR_PA_EN, 1);
-#else
 			WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_HPH_PA_EN, 1);
-#endif
 		}
 	}
 exit:

@@ -14,21 +14,6 @@ ifeq ($(KERNEL_BUILD), 1)
 endif
 
 ifeq ($(KERNEL_BUILD), 0)
-	ifeq ($(CONFIG_ARCH_SDM845), y)
-		include $(AUDIO_ROOT)/config/sdm845auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm845autoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_SDM670), y)
-		include $(AUDIO_ROOT)/config/sdm670auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm670autoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_SDM450), y)
-		include $(AUDIO_ROOT)/config/sdm670auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm670autoconf.h
-	endif
 	ifeq ($(CONFIG_ARCH_SM8150), y)
 		include $(AUDIO_ROOT)/config/sm8150auto.conf
 		export
@@ -102,16 +87,8 @@ endif
 # for mius end
 endif
 
-ifdef CONFIG_XT_LOGGING
-	Q6_OBJS += sp_params.o
-endif
-
 ifdef CONFIG_DTS_SRS_TM
 	Q6_OBJS += msm-dts-srs-tm-config.o
-endif
-
-ifdef CONFIG_AFE_HWDEP
-	Q6_OBJS += q6afecal-hwdep.o
 endif
 
 ifdef CONFIG_MSM_ADSP_LOADER
@@ -130,20 +107,8 @@ ifdef CONFIG_MSM_ULTRASOUND
 USF_OBJS += usf.o usfcdev.o q6usm.o
 endif
 
-ifdef CONFIG_MSM_MDF
-	Q6_OBJS += msm_mdf.o
-endif
-
 ifdef CONFIG_MSM_CSPL
 	Q6_OBJS += msm-cirrus-playback.o
-endif
-
-ifdef CONFIG_MSM_CSPL_V2
-	Q6_OBJS += msm-cirrus-playback-v2.o
-endif
-
-ifdef CONFIG_VOICE_MHI
-	Q6_OBJS += voice_mhi.o
 endif
 
 LINUX_INC +=	-I$(srctree)/include/linux
@@ -196,10 +161,6 @@ endif
 
 ifeq ($(KERNEL_BUILD), 1)
 	obj-y += codecs/
-endif
-
-ifeq ($(CONFIG_SND_SOC_GCOV), y)
-GCOV_PROFILE := y
 endif
 
 obj-$(CONFIG_SND_SOC_MSM_QDSP6V2_INTF) += q6_dlkm.o

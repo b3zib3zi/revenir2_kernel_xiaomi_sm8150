@@ -37,9 +37,6 @@
  */
 int copy_to_user_fromio(void __user *dst, const volatile void __iomem *src, size_t count)
 {
-#if defined(__i386__) || defined(CONFIG_SPARC32)
-	return copy_to_user(dst, (const void __force*)src, count) ? -EFAULT : 0;
-#else
 	char buf[256];
 	while (count) {
 		size_t c = count;
@@ -53,7 +50,6 @@ int copy_to_user_fromio(void __user *dst, const volatile void __iomem *src, size
 		src += c;
 	}
 	return 0;
-#endif
 }
 EXPORT_SYMBOL(copy_to_user_fromio);
 
@@ -69,9 +65,6 @@ EXPORT_SYMBOL(copy_to_user_fromio);
  */
 int copy_from_user_toio(volatile void __iomem *dst, const void __user *src, size_t count)
 {
-#if defined(__i386__) || defined(CONFIG_SPARC32)
-	return copy_from_user((void __force *)dst, src, count) ? -EFAULT : 0;
-#else
 	char buf[256];
 	while (count) {
 		size_t c = count;
@@ -85,6 +78,5 @@ int copy_from_user_toio(volatile void __iomem *dst, const void __user *src, size
 		src += c;
 	}
 	return 0;
-#endif
 }
 EXPORT_SYMBOL(copy_from_user_toio);

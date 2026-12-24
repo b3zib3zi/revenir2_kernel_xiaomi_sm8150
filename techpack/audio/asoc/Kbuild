@@ -14,21 +14,6 @@ ifeq ($(KERNEL_BUILD), 1)
 endif
 
 ifeq ($(KERNEL_BUILD), 0)
-	ifeq ($(CONFIG_ARCH_SDM845), y)
-		include $(AUDIO_ROOT)/config/sdm845auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm845autoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_SDM670), y)
-		include $(AUDIO_ROOT)/config/sdm670auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm670autoconf.h
-	endif
-	ifeq ($(CONFIG_ARCH_SDM450), y)
-		include $(AUDIO_ROOT)/config/sdm670auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/sdm670autoconf.h
-	endif
 	ifeq ($(CONFIG_ARCH_SM8150), y)
 		include $(AUDIO_ROOT)/config/sm8150auto.conf
 		export
@@ -62,51 +47,10 @@ COMMON_INC :=	-I$(AUDIO_ROOT)/$(COMMON_DIR)
 
 ############ ASoC Drivers ############
 
-
-# for SDM6xx sound card driver
-ifdef CONFIG_SND_SOC_SDM660
-	MACHINE_OBJS += sdm660-common.o
-endif
-
-ifdef CONFIG_SND_SOC_SDM670
-	MACHINE_OBJS += sdm660-common.o
-endif
-
-# for SDM6xx sound card driver
-ifdef CONFIG_SND_SOC_INT_CODEC
-	MACHINE_OBJS += sdm660-internal.o
-endif
-
-# for SDM6xx sound card driver
-ifdef CONFIG_SND_SOC_EXT_CODEC
-	MACHINE_OBJS += sdm660-external.o
-	MACHINE_OBJS += sdm660-ext-dai-links.o
-endif
-
-# for SDM845 sound card driver
-ifdef CONFIG_SND_SOC_MACHINE_SDM845
-	MACHINE_OBJS += sdm845.o
-endif
-
 # for SM8150 sound card driver
 ifdef CONFIG_SND_SOC_SM8150
-	MACHINE_OBJS += sa8155.o
 	MACHINE_OBJS += sm8150.o
 	MACHINE_OBJS += machine_815x_init.o
-endif
-
-# for SM6150 sound card driver
-ifdef CONFIG_SND_SOC_SM6150
-	MACHINE_OBJS += sm6150.o
-endif
-
-# for qcs405 sound card driver
-ifdef CONFIG_SND_SOC_QCS405
-	MACHINE_OBJS += qcs405.o
-endif
-
-ifdef CONFIG_SND_SOC_CPE
-	CPE_LSM_OBJS += msm-cpe-lsm.o
 endif
 
 ifdef CONFIG_SND_SOC_QDSP6V2
@@ -192,31 +136,19 @@ ifeq ($(KERNEL_BUILD), 1)
 	obj-y += codecs/
 endif
 
-ifeq ($(CONFIG_SND_SOC_GCOV), y)
-GCOV_PROFILE := y
-endif
-
 # Module information used by KBuild framework
 obj-$(CONFIG_SND_SOC_QDSP6V2) += platform_dlkm.o
 platform_dlkm-y := $(PLATFORM_OBJS)
 
-obj-$(CONFIG_SND_SOC_MACHINE_SDM845) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
 
 obj-$(CONFIG_SND_SOC_SM8150) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
 
-obj-$(CONFIG_SND_SOC_SM6150) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
 
-obj-$(CONFIG_SND_SOC_QCS405) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
 
-obj-$(CONFIG_SND_SOC_EXT_CODEC) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
 
-obj-$(CONFIG_SND_SOC_INT_CODEC) += machine_dlkm.o
 machine_dlkm-y := $(MACHINE_OBJS)
-
-obj-$(CONFIG_SND_SOC_CPE) += cpe_lsm_dlkm.o
-cpe_lsm_dlkm-y := $(CPE_LSM_OBJS)

@@ -31,28 +31,9 @@
 #include "adsp_err.h"
 #include "q6afecal-hwdep.h"
 
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-#include "../asoc/codecs/tfa98xx/inc/tfa_platform_interface_definition.h"
-#endif
-
 #ifdef CONFIG_MSM_CSPL
 #include <dsp/msm-cirrus-playback.h>
 #endif
-
-#ifdef CONFIG_MSM_CSPL_V2
-#include <dsp/msm-cirrus-playback-v2.h>
-#endif
-
-#ifdef CONFIG_TAS25XX_ALGO
-#include <dsp/tas_smart_amp_v2.h>
-#ifdef INSTANCE_ID_0 /*APR Version 3*/
-static int32_t tas_smartamp_algo_callback(uint32_t opcode, uint32_t *payload,
-				    uint32_t payload_size);
-#else /*APR Version 2*/
-static int32_t tas_smartamp_algo_callback(uint32_t *payload,
-				    uint32_t payload_size);
-#endif /*INSTANCE_ID_0*/
-#endif /*CONFIG_TAS25XX_ALGO*/
 
 #ifdef AUDIO_FORCE_RESTART_ADSP
 #include <soc/qcom/subsystem_restart.h>
@@ -183,9 +164,6 @@ struct afe_ctl {
 	int set_custom_topology;
 	int dev_acdb_id[AFE_MAX_PORTS];
 	routing_cb rt_cb;
-#ifdef CONFIG_TAS25XX_ALGO
-	struct afe_smartamp_calib_get_resp tas_calib_data;
-#endif	/*CONFIG_TAS25XX_ALGO*/
 	struct audio_uevent_data *uevent_data;
 	/* cal info for AFE */
 	struct afe_fw_info *fw_data;
@@ -193,10 +171,6 @@ struct afe_ctl {
 	struct vad_config vad_cfg[AFE_MAX_PORTS];
 	struct work_struct afe_dc_work;
 	struct notifier_block event_notifier;
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-	struct rtac_cal_block_data tfa_cal;
-	atomic_t tfa_state;
-#endif /*CONFIG_SND_SOC_TFA9874_FOR_DAVI*/
 	/* FTM spk params */
 	uint32_t initial_cal;
 	uint32_t v_vali_flag;
@@ -337,7 +311,7 @@ static void av_dev_drift_afe_cb_handler(uint32_t opcode, uint32_t *payload,
 					uint32_t payload_size)
 {
 	u32 param_id;
-#if !defined(CONFIG_MACH_XIAOMI_SM8150) || defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 	size_t expected_size =
 		sizeof(u32) + sizeof(struct afe_param_id_dev_timing_stats);
 #endif
@@ -352,7 +326,7 @@ static void av_dev_drift_afe_cb_handler(uint32_t opcode, uint32_t *payload,
 
 	switch (opcode) {
 	case AFE_PORT_CMDRSP_GET_PARAM_V2:
-#if !defined(CONFIG_MACH_XIAOMI_SM8150) || defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 		expected_size += sizeof(struct param_hdr_v1);
 		if (payload_size < expected_size) {
 			pr_err("%s: Error: received size %d, expected size %zu\n",
@@ -370,7 +344,7 @@ static void av_dev_drift_afe_cb_handler(uint32_t opcode, uint32_t *payload,
 		       sizeof(struct afe_param_id_dev_timing_stats));
 		break;
 	case AFE_PORT_CMDRSP_GET_PARAM_V3:
-#if !defined(CONFIG_MACH_XIAOMI_SM8150) || defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 		expected_size += sizeof(struct param_hdr_v3);
 		if (payload_size < expected_size) {
 			pr_err("%s: Error: received size %d, expected size %zu\n",
@@ -408,13 +382,11 @@ static int32_t sp_make_afe_callback(uint32_t opcode, uint32_t *payload,
 	/* Set command specific details */
 	switch (opcode) {
 	case AFE_PORT_CMDRSP_GET_PARAM_V2:
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 		if (payload_size < (5 * sizeof(uint32_t))) {
 			pr_err("%s: Error: size %d is less than expected\n",
 				__func__, payload_size);
 			return -EINVAL;
 		}
-#endif
 		expected_size += sizeof(struct param_hdr_v1);
 		param_hdr.module_id = payload[1];
 		param_hdr.instance_id = INSTANCE_ID_0;
@@ -423,7 +395,7 @@ static int32_t sp_make_afe_callback(uint32_t opcode, uint32_t *payload,
 		data_start = &payload[4];
 		break;
 	case AFE_PORT_CMDRSP_GET_PARAM_V3:
-#if !defined(CONFIG_MACH_XIAOMI_SM8150) || (defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 		if (payload_size < (6 * sizeof(uint32_t))) {
 			pr_err("%s: Error: size %d is less than expected\n",
 				__func__, payload_size);
@@ -667,14 +639,6 @@ static int32_t afe_callback(struct apr_client_data *data, void *priv)
 		}
 #endif
 
-#ifdef CONFIG_MSM_CSPL_V2
-		if (crus_afe_callback(data->opcode, data->payload, data->payload_size) == 0){
-			if (afe_token_is_valid(data->token))
-				wake_up(&this_afe.wait[data->token]);
-			return 0;
-		}
-#endif
-
 		if (!payload || (data->token >= AFE_MAX_PORTS)) {
 			pr_err("%s: Error: size %d payload %pK token %d\n",
 				__func__, data->payload_size,
@@ -685,24 +649,6 @@ static int32_t afe_callback(struct apr_client_data *data, void *priv)
 		if (rtac_make_afe_callback(data->payload,
 					   data->payload_size))
 			return 0;
-
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-		/* A TFA status reply carries only the status word */
-		if (atomic_read(&this_afe.tfa_state) == 1 &&
-			data->payload_size == sizeof(uint32_t)) {
-
-			atomic_set(&this_afe.status, payload[0]);
-			if (payload[0])
-				atomic_set(&this_afe.state, -1);
-			else
-				atomic_set(&this_afe.state, 0);
-
-			atomic_set(&this_afe.tfa_state, 0);
-			wake_up(&this_afe.wait[data->token]);
-
-			return 0;
-		}
-#endif /*CONFIG_SND_SOC_TFA9874_FOR_DAVI*/
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		if (data->payload_size < hdr_size) {
@@ -733,30 +679,9 @@ static int32_t afe_callback(struct apr_client_data *data, void *priv)
 			av_dev_drift_afe_cb_handler(data->opcode, data->payload,
 						    data->payload_size);
 		} else {
-#ifdef CONFIG_TAS25XX_ALGO
-			{
-	                u32 *payload32 = data->payload;
-	                pr_info ("TI-SmartPA: payload1 = 0x%x, 0x%x", payload32[0], payload32[1]);
-
-					if((payload32[1] == AFE_SMARTAMP_MODULE_RX) ||
-					   (payload32[1] == AFE_SMARTAMP_MODULE_TX))
-					{
-#ifdef INSTANCE_ID_0 /*APR Version 3*/
-					if (tas_smartamp_algo_callback(data->opcode, data->payload, data->payload_size))
-						return -EINVAL;
-#else /*APR Version 2*/
-					if (tas_smartamp_algo_callback(data->payload, data->payload_size))
-						return -EINVAL;
-#endif /* INSTANCE_ID_0 */
-					} else if (sp_make_afe_callback(data->opcode,data->payload, data->payload_size)) {
-						return -EINVAL;
-					}
-	        }
-#else
 			if (sp_make_afe_callback(data->opcode, data->payload,
 						 data->payload_size))
 				return -EINVAL;
-#endif
 		}
 		if (afe_token_is_valid(data->token))
 			wake_up(&this_afe.wait[data->token]);
@@ -1900,15 +1825,6 @@ static int afe_spk_prot_prepare(int src_port, int dst_port, int param_id,
 	case AFE_PARAM_ID_SP_V2_EX_VI_FTM_CFG:
 		param_info.module_id = AFE_MODULE_SPEAKER_PROTECTION_V2_EX_VI;
 		break;
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-	case AFE_PARAM_ID_TFADSP_RX_CFG:
-	case AFE_PARAM_ID_TFADSP_RX_SET_BYPASS:
-		param_info.module_id = AFE_MODULE_ID_TFADSP_RX;
-		break;
-	case AFE_PARAM_ID_TFADSP_TX_SET_ENABLE:
-		param_info.module_id = AFE_MODULE_ID_TFADSP_TX;
-		break;
-#endif	/*CONFIG_SND_SOC_TFA9874_FOR_DAVI*/
 	default:
 		pr_err("%s: default case 0x%x\n", __func__, param_id);
 		goto fail_cmd;
@@ -2195,110 +2111,6 @@ static void afe_send_cal_spkr_prot_rx(int port_id)
 done:
 	return;
 }
-
-#ifdef CONFIG_MSM_CSPL_V2
-static int crus_cb_buffer[CRUS_BUF_SIZE];
-int crus_afe_callback(uint32_t opcode, void* payload, int size)
-{
-    uint32_t* payload32 = payload;
-
-    pr_debug("%s: module=0x%x size = %d\n", __func__,
-            (int)payload32[1], size);
-
-    if (payload32[1]!= CIRRUS_SP)
-        return -EINVAL;
-
-    if (size > CRUS_BUF_SIZE*sizeof(int)) {
-        pr_err("%s: module=0x%x, size(%d) > buf(%d), error!\n",
-                __func__,(int)payload32[1], size,
-                CRUS_BUF_SIZE*sizeof(int));
-        return -EINVAL;
-    }
-
-    memset(crus_cb_buffer, 0, CRUS_BUF_SIZE*sizeof(int));
-    if(opcode==AFE_PORT_CMDRSP_GET_PARAM_V2) {
-        memcpy(crus_cb_buffer, &payload32[4], size);
-    } else if(opcode==AFE_PORT_CMDRSP_GET_PARAM_V3) {
-        memcpy(crus_cb_buffer, &payload32[5], size);
-    } else {
-        pr_info("%s:opcode %d no surport!\n",__func__, opcode);
-        memcpy(crus_cb_buffer, &payload32[5], size);
-    }
-
-    atomic_set(&this_afe.state, 0);
-
-    return 0;
-}
-
-int crus_afe_get_params(u16 port_id, uint32_t module, uint32_t param_id,
-         void* data, int size) {
-    struct param_hdr_v3 param_hdr;
-    int ret = -EINVAL;
-
-	//mutex_lock(&this_afe.afe_cmd_lock);
-    pr_info("%s: enter ++, size=%d; module = 0x%08x, port = 0x%04x, param = 0x%08x\n",
-            __func__, size, module, port_id, param_id);
-
-    memset(&param_hdr, 0, sizeof(param_hdr));
-
-    param_hdr.module_id = module;
-    param_hdr.instance_id = INSTANCE_ID_0;
-    param_hdr.param_id = param_id;
-    param_hdr.param_size = size;
-
-    ret = q6afe_get_params(port_id, NULL, &param_hdr);
-    if (ret) {
-        pr_err("%s: Failed to get CSPL data\n", __func__);
-        goto done;
-    }
-
-    memcpy((u8 *)data, crus_cb_buffer, size);
-    ret = 0;
-done:
-	//mutex_unlock(&this_afe.afe_cmd_lock);
-    pr_info("%s: exit --\n", __func__);
-    return ret;
-}
-EXPORT_SYMBOL(crus_afe_get_params);
-int crus_afe_set_params(u16 port_id, uint32_t module_id, uint32_t param_id,
-        void* data, int size)
-{
-    int ret = 0;
-    struct param_hdr_v3 param_hdr;
-
-
-	//mutex_lock(&this_afe.afe_cmd_lock);
-    pr_info("%s: enter ++; module = 0x%08x, port = 0x%04x, param = 0x%08x\n",
-            __func__, module_id, port_id, param_id);
-
-    memset(&param_hdr, 0, sizeof(param_hdr));
-
-    /*  Set stream index */
-    param_hdr.module_id = module_id;
-    param_hdr.instance_id = INSTANCE_ID_0;
-    param_hdr.param_id = param_id;
-    param_hdr.param_size = size;
-
-    ret = q6afe_pack_and_set_param_in_band(port_id,
-            q6audio_get_port_index(port_id),
-            param_hdr, (u8 *) data);
-    if (ret) {
-        pr_err("%s: Failed to set cmd duration param, err %d\n",
-                __func__, ret);
-        goto fail_cmd;
-    }
-
-	//mutex_unlock(&this_afe.afe_cmd_lock);
-    ret = 0;
-fail_cmd:
-    pr_debug("%s: param_id =  0x%x ret = %d\n", __func__,
-            param_id, ret);
-    pr_info("%s: exit --\n", __func__);
-    return ret;
-
-}
-EXPORT_SYMBOL(crus_afe_set_params);
-#endif
 
 static int afe_send_hw_delay(u16 port_id, u32 rate)
 {
@@ -4751,9 +4563,6 @@ static int __afe_port_start(u16 port_id, union afe_port_config *afe_config,
 #ifdef CONFIG_MSM_CSPL
 	if (ret == 0)
 		crus_afe_port_start(port_id);
-#elif defined(CONFIG_MSM_CSPL_V2)
-	if (ret == 0)
-		crus_qdsp_port_start(port_id, -1);
 #endif
 
 fail_cmd:
@@ -5476,386 +5285,6 @@ fail_cmd:
 	return ret;
 }
 EXPORT_SYMBOL(afe_loopback_gain);
-
-#ifdef CONFIG_TAS25XX_ALGO
-/*For DC Detection*/
-void (*tas256x_sw_reset)(void *data);
-dc_detection_data_t *s_dc_detect = NULL;
-void register_tas256x_reset_func(void *fptr, dc_detection_data_t* data)
-{
-	pr_err("[TI-SmartPA:%s] ", __func__);
-	tas256x_sw_reset = fptr;
-	s_dc_detect = data;
-}
-
-EXPORT_SYMBOL(register_tas256x_reset_func);
-#ifdef INSTANCE_ID_0 /* APR Version 3 */
-static int32_t tas_smartamp_algo_callback(uint32_t opcode, uint32_t *payload,
-				    uint32_t payload_size)
-{
-	struct param_hdr_v3 param_hdr;
-	u32 *data_dest = NULL;
-	u32 *data_start = NULL;
-
-	pr_debug("[TI-SmartPA:%s] ", __func__);
-	memset(&param_hdr, 0, sizeof(param_hdr));
-	switch (opcode) {
-	case AFE_PORT_CMDRSP_GET_PARAM_V2:
-		param_hdr.module_id = payload[1];
-		param_hdr.instance_id = INSTANCE_ID_0;
-		param_hdr.param_id = payload[2];
-		param_hdr.param_size = payload[3];
-		data_start = &payload[4];
-		break;
-	case AFE_PORT_CMDRSP_GET_PARAM_V3:
-		memcpy(&param_hdr, &payload[1], sizeof(struct param_hdr_v3));
-		data_start = &payload[5];
-		break;
-	default:
-		pr_err("[TI-SmartPA:%s] Unrecognized command %d\n", __func__, opcode);
-		return -EINVAL;
-	}
-	data_dest = (u32 *) &this_afe.tas_calib_data;
-	data_dest[0] = payload[0];
-	memcpy(&data_dest[1], &param_hdr, sizeof(struct param_hdr_v3));
-	memcpy(&data_dest[5], data_start, param_hdr.param_size);
-	if (param_hdr.param_id == CAPI_V2_TAS_SA_DC_DETECT) {
-		pr_err("[TI-SmartPA:%s] Detected DC, Calling TAS256X Software Reset \n", __func__);
-		s_dc_detect->channel = this_afe.tas_calib_data.res_cfg.payload[0];
-		tas256x_sw_reset(s_dc_detect);
-	}
-	if (!data_dest[0]) {
-		atomic_set(&this_afe.state, 0);
-	} else {
-		pr_debug("[TI-SmartPA:%s] status: %d", __func__, data_dest[0]);
-		atomic_set(&this_afe.state, -1);
-	}
-	return 0;
-}
-
-int afe_tas_smartamp_get_calib_data(uint32_t module_id, uint32_t param_id,
-		int32_t length, uint8_t *data)
-{
-	int ret = -EINVAL;
-	struct param_hdr_v3 param_hdr;
-	uint32_t port = 0x0;
-
-	if (!data || length <= 0) {
-		pr_err("[TI-SmartPA:%s] Invalid params, length: %d\n",
-			__func__, length);
-		goto fail_cmd;
-	}
-
-	pr_info("[TI-SmartPA:%s] module id : 0x%x ", __func__, module_id);
-	if (module_id == AFE_SMARTAMP_MODULE_RX) {
-		port = TAS_RX_PORT;
-	} else if (module_id == AFE_SMARTAMP_MODULE_TX) {
-		port = TAS_TX_PORT;
-	} else {
-		pr_err("[TI-SmartPA:%s] Invalid module id 0x%x\n", __func__, module_id);
-		goto fail_cmd;
-	}
-
-	memset(&param_hdr, 0, sizeof(param_hdr));
-	param_hdr.module_id = module_id;
-	param_hdr.instance_id = INSTANCE_ID_0;
-	param_hdr.param_id = param_id;
-	param_hdr.param_size = sizeof(struct afe_smartamp_get_calib);
-	ret = q6afe_get_params(port, NULL, &param_hdr);
-	if (ret < 0) {
-		pr_err("[TI-SmartPA:%s] get param port 0x%x param id[0x%x]failed %d\n",
-		       __func__, port, param_hdr.param_id, ret);
-		goto fail_cmd;
-	}
-
-	memcpy(data, &this_afe.tas_calib_data.res_cfg, length);
-
-	ret = 0;
-fail_cmd:
-	return ret;
-}
-EXPORT_SYMBOL(afe_tas_smartamp_get_calib_data);
-
-int afe_tas_smartamp_set_calib_data(uint32_t module_id, uint32_t param_id,
-				int32_t length, uint8_t* data)
-{
-	int ret = -EINVAL;
-	uint32_t port = 0x0;
-	struct param_hdr_v3 param_hdr;
-
-	u8 *packed_param_data = NULL;
-	u32 packed_param_size = 0;
-	u32 single_param_size = 0;
-	pr_info("[TI-SmartPA:%s] length: %d\n", __func__, length);
-	if (!data || (length < 0)) {
-		pr_err("[TI-SmartPA:%s] Invalid params\n", __func__);
-		return ret;
-	}
-
-	pr_info("[TI-SmartPA:%s] module id : 0x%x \n", __func__, module_id);
-	if (module_id == AFE_SMARTAMP_MODULE_RX) {
-		port = TAS_RX_PORT;
-	} else if (module_id == AFE_SMARTAMP_MODULE_TX) {
-		port = TAS_TX_PORT;
-	} else {
-		pr_err("[TI-SmartPA:%s] Invalid module id 0x%x\n", __func__, module_id);
-		return ret;
-	}
-	packed_param_size = sizeof(param_hdr) + length;
-	packed_param_data = kzalloc(packed_param_size, GFP_KERNEL);
-	if (!packed_param_data)
-		return -ENOMEM;
-	packed_param_size = 0;
-	param_hdr.module_id = module_id;
-	param_hdr.instance_id = INSTANCE_ID_0;
-	param_hdr.param_id = param_id;
-	param_hdr.param_size = length;
-	ret = q6common_pack_pp_params(packed_param_data, &param_hdr,
-			(u8 *) data, &single_param_size);
-	if (ret) {
-		pr_err("[TI-SmartPA:%s] Failed to pack param data, error %d\n", __func__,
-		       ret);
-		goto done;
-	}
-	packed_param_size += single_param_size;
-	ret = q6afe_set_params(port, q6audio_get_port_index(port),
-			       NULL, packed_param_data, packed_param_size);
-done:
-	kfree(packed_param_data);
-	return ret;
-}
-EXPORT_SYMBOL(afe_tas_smartamp_set_calib_data);
-
-#else /* APR Version 2 */
-static int32_t tas_smartamp_algo_callback(uint32_t *payload, uint32_t payload_size)
-{
-	struct afe_smartamp_calib_get_resp *resp =
-		(struct afe_smartamp_calib_get_resp *) payload;
-
-    pr_debug("[TI-SmartPA:%s] callback\n", __func__);
-
-	if (!(&(resp->pdata))) {
-		pr_err("[TI-SmartPA:%s] Error: resp pdata is NULL", __func__);
-		return -EINVAL;
-	}
-
-	memcpy(&this_afe.tas_calib_data, payload,
-		sizeof(this_afe.tas_calib_data));
-
-	pr_debug("[TI-SmartPA:%s] callback, 0x%x\n", __func__, resp->pdata.param_id);
-
-	if(resp->pdata.param_id == CAPI_V2_TAS_SA_DC_DETECT) {
-		s_dc_detect->channel = resp->res_cfg.payload[0];
-		pr_err("[TI-SmartPA:%s] Detected DC, Calling TAS256X Software Reset Channel-%s\n", __func__,
-			(s_dc_detect->channel == 0)?"Left":"Right");
-		tas256x_sw_reset(s_dc_detect);
-	}
-	if (!this_afe.tas_calib_data.status) {
-		atomic_set(&this_afe.state, 0);
-	} else {
-		pr_debug("[TI-SmartPA:%s] calib resp status: %d", __func__,
-			  this_afe.tas_calib_data.status);
-		atomic_set(&this_afe.state, -1);
-	}
-
-	return 0;
-}
-
-/*
-* data is writable memroy
-* length is the max size of the data
-* retuns number of bytes returned by the algorithm
-* 	-ve error number in case of failure.
-*/
-int afe_tas_smartamp_get_calib_data(uint32_t module_id, uint32_t param_id,
-		int32_t length, uint8_t *data)
-{
-	int ret = -EINVAL;
-	int index = 0, port_id = TAS_RX_PORT;
-	struct afe_smartamp_get_calib calib_resp_o;
-	struct afe_smartamp_get_calib* calib_resp = &calib_resp_o;
-
-	if (!data || (length <= 0)) {
-		pr_err("[TI-SmartPA: %s] Invalid params\n", __func__);
-		goto fail_cmd;
-	}
-	if ((q6audio_validate_port(port_id) < 0)) {
-		pr_err("%s invalid port %d\n", __func__, port_id);
-		goto fail_cmd;
-	}
-
-	index = q6audio_get_port_index(port_id);
-
-	memset (calib_resp, 0, sizeof(*calib_resp));
-
-	//header
-	calib_resp->hdr.hdr_field =
-			APR_HDR_FIELD(APR_MSG_TYPE_SEQ_CMD,
-			APR_HDR_LEN(APR_HDR_SIZE), APR_PKT_VER);
-	calib_resp->hdr.src_svc = APR_SVC_AFE;
-	calib_resp->hdr.src_domain = APR_DOMAIN_APPS;
-	calib_resp->hdr.dest_svc = APR_SVC_AFE;
-	calib_resp->hdr.dest_domain = APR_DOMAIN_ADSP;
-	calib_resp->hdr.pkt_size = sizeof(*calib_resp);
-	calib_resp->hdr.src_port = 0;
-	calib_resp->hdr.dest_port = 0;
-	calib_resp->hdr.token = index;
-	calib_resp->hdr.opcode =  AFE_PORT_CMD_GET_PARAM_V2;
-
-	//parameter
-	calib_resp->get_param.mem_map_handle = 0;
-	calib_resp->get_param.module_id = module_id;
-	calib_resp->get_param.param_id = param_id;
-	calib_resp->get_param.payload_address_lsw = 0;
-	calib_resp->get_param.payload_address_msw = 0;
-	calib_resp->get_param.payload_size = sizeof(*calib_resp)
-				- sizeof(calib_resp->hdr)
-				- sizeof(calib_resp->get_param);
-	calib_resp->get_param.port_id = q6audio_get_port_id(port_id);
-
-	//data
-	calib_resp->pdata.module_id = module_id;
-	calib_resp->pdata.param_id = param_id;
-	calib_resp->pdata.param_size = sizeof(calib_resp->res_cfg);
-	calib_resp->pdata.reserved = 0;
-	atomic_set(&this_afe.state, 1);
-
-	ret = apr_send_pkt(this_afe.apr, (uint32_t *)calib_resp);
-
-	if (ret < 0) {
-		pr_err("[TI-SmartPA %s]: get param port %d param id[0x%x]failed",
-				__func__, port_id, calib_resp->get_param.param_id);
-		goto fail_cmd;
-	}
-
-	ret = wait_event_timeout(this_afe.wait[index],
-			(atomic_read(&this_afe.state) == 0),
-			msecs_to_jiffies(TIMEOUT_MS * 5));
-	if (!ret) {
-		pr_err("[TI-SmartPA %s]: wait_event timeout", __func__);
-		ret = -EINVAL;
-		goto fail_cmd;
-	}
-	if (atomic_read(&this_afe.status) != 0) {
-		pr_err("[TI-SmartPA %s]: config cmd failed", __func__);
-		ret = -EINVAL;
-		goto fail_cmd;
-	}
-
-	if (length <= sizeof (this_afe.tas_calib_data.res_cfg)) {
-		memcpy(data, &this_afe.tas_calib_data.res_cfg, length);
-		ret = 0;
-	} else {
-		ret = -EINVAL;
-		memcpy(data, &this_afe.tas_calib_data.res_cfg, length);
-	}
-	pr_info("[TI-SmartPA: %s] ret=%d", __func__, ret);
-
-fail_cmd:
-	return ret;
-}
-EXPORT_SYMBOL(afe_tas_smartamp_get_calib_data);
-
-/*
-* length -> length in bytes of 'data'
-*/
-int afe_tas_smartamp_set_calib_data(uint32_t module_id, uint32_t param_id,
-		int32_t length, uint8_t* data)
-{
-	int ret = -EINVAL;
-	int index = 0 , port_id = 0;
-	struct afe_smartamp_config_command configV;
-	struct afe_smartamp_config_command *config;
-
-
-	config = &configV;
-	memset(config, 0 , sizeof(struct afe_smartamp_config_command));
-	if (!data) {
-		pr_err("[TI-SmartPA:%s] Invalid params\n", __func__);
-		goto fail_cmd;
-	}
-
-	if (module_id == AFE_SMARTAMP_MODULE_RX){
-		port_id = TAS_RX_PORT;
-	} else if(module_id == AFE_SMARTAMP_MODULE_TX) {
-		port_id = TAS_TX_PORT;
-	} else {
-		pr_err("[TI-SmartPA: %s] unknown module id %d", __func__, module_id);
-	}
-
-	if ((q6audio_validate_port(port_id) < 0)) {
-		pr_err("[TI-SmartPA: %s] invalid port %d", __func__, port_id);
-		goto fail_cmd;
-	}
-
-
-	index = q6audio_get_port_index(port_id);
-
-	//header
-	config->hdr.hdr_field = APR_HDR_FIELD(APR_MSG_TYPE_SEQ_CMD,
-				APR_HDR_LEN(APR_HDR_SIZE), APR_PKT_VER);
-	config->hdr.pkt_size = sizeof(struct afe_smartamp_config_command)
-                                - sizeof(struct afe_smartamp_get_set_params_t)
-                                + length;
-	config->hdr.src_port = 0;
-	config->hdr.dest_port = 0;
-	config->hdr.token = index;
-	config->hdr.opcode = AFE_PORT_CMD_SET_PARAM_V2;
-
-	//param
-	config->param.port_id = q6audio_get_port_id(port_id);
-	config->param.payload_size = sizeof(struct afe_smartamp_config_command)
-					- sizeof(struct apr_hdr)
-					- sizeof(struct afe_port_cmd_set_param_v2)
-                                        - sizeof(struct afe_smartamp_get_set_params_t)
-                                        + length;
-
-	//data
-	config->pdata.module_id = module_id;
-	config->pdata.param_id = param_id;
-	config->pdata.param_size = length; //should be same as
-					/*
-					sizeof(struct afe_smartamp_config_command)
-					- sizeof(struct apr_hdr)
-					- sizeof(struct afe_port_cmd_set_param_v2)
-					- sizeof(struct afe_port_param_data_v2);
-					*/
-
-	memcpy(config->prot_config.payload, data, length);
-	atomic_set(&this_afe.state, 1);
-	ret = apr_send_pkt(this_afe.apr, (uint32_t *) config);
-
-
-	if (ret < 0) {
-		pr_err("[TI-SmartPA %s]: Setting param for port %d param[0x%x]failed\n",
-		       __func__, port_id, param_id);
-		goto fail_cmd;
-	}
-
-	ret = wait_event_timeout(this_afe.wait[index],
-			(atomic_read(&this_afe.state) == 0),
-			msecs_to_jiffies(TIMEOUT_MS*10));
-	if (!ret) {
-		pr_err("[TI-SmartPA %s]: wait_event timeout\n", __func__);
-		ret = -EINVAL;
-		goto fail_cmd;
-	}
-	if (atomic_read(&this_afe.status) != 0) {
-		pr_err("[TI-SmartPA %s]: config cmd failed\n", __func__);
-		ret = -EINVAL;
-		goto fail_cmd;
-	}
-        ret = 0;
-
-fail_cmd:
-	pr_info("[TI-SmartPA %s]: config->pdata.param_id %x status %d\n",
-	__func__, config->pdata.param_id, ret);
-	return ret;
-
-}
-EXPORT_SYMBOL(afe_tas_smartamp_set_calib_data);
-#endif /* INSTANCE_ID_0 */
-#endif /*CONFIG_TAS25XX_ALGO*/
 
 int afe_pseudo_port_start_nowait(u16 port_id)
 {
@@ -7848,8 +7277,6 @@ int afe_close(int port_id)
 
 #ifdef CONFIG_MSM_CSPL
     crus_afe_port_close(port_id);
-#elif defined(CONFIG_MSM_CSPL_V2)
-    crus_qdsp_port_close(port_id, -1);
 #endif
 
 fail_cmd:
@@ -9289,209 +8716,6 @@ static void afe_release_uevent_data(struct kobject *kobj)
 	kfree(data);
 }
 
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-int send_tfa_cal_apr(void *buf, int cmd_size, bool bRead)
-{
-	int32_t result, port_id = AFE_PORT_ID_TFADSP_RX;
-	uint32_t port_index = 0, payload_size = 0;
-	size_t len;
-	struct rtac_cal_block_data *tfa_cal = &(this_afe.tfa_cal);
-	struct mem_mapping_hdr mem_hdr;
-	struct param_hdr_v3  param_hdr;
-
-	pr_debug("%s\n", __func__);
-
-	memset(&mem_hdr, 0x00, sizeof(mem_hdr));
-	memset(&param_hdr, 0x00, sizeof(param_hdr));
-
-	if (0 == tfa_cal->map_data.dma_buf ) {
-		/*Minimal chunk size is 4K*/
-		tfa_cal->map_data.map_size = SZ_4K;
-		result = msm_audio_ion_alloc(&(tfa_cal->map_data.dma_buf),
-								tfa_cal->map_data.map_size,
-								&(tfa_cal->cal_data.paddr),
-								&len,
-								&(tfa_cal->cal_data.kvaddr));
-		if (result < 0) {
-			pr_err("%s: allocate buffer failed! ret = %d\n",
-				__func__, result);
-			goto err;
-		}
-		pr_debug("%s: paddr 0x%pK, kvaddr 0x%pK, map_size 0x%x\n",
-				__func__,
-				&tfa_cal->cal_data.paddr,
-				tfa_cal->cal_data.kvaddr,
-				tfa_cal->map_data.map_size);
-	}
-
-	if (0 == tfa_cal->map_data.map_handle ) {
-		result = afe_map_rtac_block(tfa_cal);
-		if (result < 0) {
-			pr_err("%s: map buffer failed! ret = %d\n",
-				__func__, result);
-			goto err;
-		}
-	}
-
-	port_index = q6audio_get_port_index(port_id);
-	if (port_index >= AFE_MAX_PORTS) {
-		pr_err("%s: Invalid AFE port = 0x%x\n", __func__, port_id);
-		goto err;
-	}
-
-	if (cmd_size > (SZ_4K - sizeof(struct param_hdr_v3))) {
-		pr_err("%s: Invalid payload size = %d\n", __func__, cmd_size);
-		result = -EINVAL;
-		goto err;
-	}
-
-	/* Pack message header with data */
-	param_hdr.module_id = AFE_MODULE_ID_TFADSP_RX;
-	param_hdr.instance_id = INSTANCE_ID_0;
-	param_hdr.param_size = cmd_size;
-
-	if (!bRead) {
-		param_hdr.param_id = AFE_PARAM_ID_TFADSP_RX_CFG;
-
-		q6common_pack_pp_params(tfa_cal->cal_data.kvaddr,
-							&param_hdr,
-							buf,
-							&payload_size);
-		tfa_cal->cal_data.size = payload_size;
-	}
-	else {
-		param_hdr.param_id = AFE_PARAM_ID_TFADSP_RX_GET_RESULT;
-		tfa_cal->cal_data.size = cmd_size + sizeof(struct param_hdr_v3) ;
-	}
-
-	/*Send/Get package to/from ADSP*/
-	mem_hdr.data_payload_addr_lsw =
-		lower_32_bits(tfa_cal->cal_data.paddr);
-	mem_hdr.data_payload_addr_msw =
-		msm_audio_populate_upper_32_bits(tfa_cal->cal_data.paddr);
-	mem_hdr.mem_map_handle =
-		tfa_cal->map_data.map_handle;
-
-	pr_debug("%s: Sending tfa_cal port = 0x%x, cal size = %zd, cal addr = 0x%pK\n",
-		__func__, port_id, tfa_cal->cal_data.size, &tfa_cal->cal_data.paddr);
-
-	result = afe_q6_interface_prepare();
-	if (result != 0) {
-		pr_err("%s: Q6 interface prepare failed %d\n", __func__, result);
-		goto err;
-	}
-
-	if (!bRead) {
-		if (q6common_is_instance_id_supported())
-			result = q6afe_set_params_v3(port_id, port_index, &mem_hdr, NULL, payload_size);
-		else
-			result = q6afe_set_params_v2(port_id, port_index, &mem_hdr, NULL, payload_size);
-	} else {
-		int8_t *resp = (int8_t *)tfa_cal->cal_data.kvaddr;
-
-		atomic_set(&this_afe.tfa_state, 1);
-		if (q6common_is_instance_id_supported()){
-			result = q6afe_get_params_v3(port_id, port_index, &mem_hdr, &param_hdr);
-			resp += sizeof(struct param_hdr_v3);
-		}
-		else {
-			result = q6afe_get_params_v2(port_id, port_index, &mem_hdr, &param_hdr);
-			resp += sizeof(struct param_hdr_v1);
-		}
-
-		if (result) {
-			pr_err("%s: get response from port 0x%x failed %d\n", __func__, port_id, result);
-			goto err;
-		}
-		else {
-			/*Copy response data to command buffer*/
-			memcpy(buf,  resp,  cmd_size);
-		}
-	}
-
-err:
-	return result;
-}
-EXPORT_SYMBOL(send_tfa_cal_apr);
-
-void send_tfa_cal_unmap_memory(void)
-{
-	int result = 0;
-
-	if (this_afe.tfa_cal.map_data.map_handle) {
-		result = afe_unmap_rtac_block(&this_afe.tfa_cal.map_data.map_handle);
-
-		/*Force to remap after unmap failed*/
-		if (result)
-			this_afe.tfa_cal.map_data.map_handle = 0;
-	}
-}
-EXPORT_SYMBOL(send_tfa_cal_unmap_memory);
-
-int send_tfa_cal_in_band(void *buf, int cmd_size)
-{
-	union afe_spkr_prot_config afe_spk_config;
-	int32_t port_id = AFE_PORT_ID_TFADSP_RX;
-
-	if (cmd_size > sizeof(afe_spk_config))
-		return -EINVAL;
-
-	memcpy(&afe_spk_config, buf, cmd_size);
-
-	if (afe_spk_prot_prepare(port_id, 0,
-			AFE_PARAM_ID_TFADSP_RX_CFG,
-			&afe_spk_config)) {
-			pr_err("%s: AFE_PARAM_ID_TFADSP_RX_CFG failed\n",
-				   __func__);
-	}
-
-	return 0;
-}
-EXPORT_SYMBOL(send_tfa_cal_in_band);
-
-int send_tfa_cal_set_bypass(void *buf, int cmd_size)
-{
-	union afe_spkr_prot_config afe_spk_config;
-	int32_t port_id = AFE_PORT_ID_TFADSP_RX;
-
-	if (cmd_size > sizeof(afe_spk_config))
-		return -EINVAL;
-
-	memcpy(&afe_spk_config, buf, cmd_size);
-
-	if (afe_spk_prot_prepare(port_id, 0,
-			AFE_PARAM_ID_TFADSP_RX_SET_BYPASS,
-			&afe_spk_config)) {
-		pr_err("%s: AFE_PARAM_ID_TFADSP_RX_SET_BYPASS failed\n",
-				   __func__);
-	}
-
-	return 0;
-}
-EXPORT_SYMBOL(send_tfa_cal_set_bypass);
-
-int send_tfa_cal_set_tx_enable(void *buf, int cmd_size)
-{
-	union afe_spkr_prot_config afe_spk_config;
-	int32_t port_id = AFE_PORT_ID_TFADSP_TX;
-
-	if (cmd_size > sizeof(afe_spk_config))
-		return -EINVAL;
-
-	memcpy(&afe_spk_config, buf, cmd_size);
-
-	if (afe_spk_prot_prepare(port_id, 0,
-			AFE_PARAM_ID_TFADSP_TX_SET_ENABLE,
-			&afe_spk_config)) {
-		pr_err("%s: AFE_PARAM_ID_TFADSP_TX_SET_ENABLE failed\n",
-				   __func__);
-	}
-
-	return 0;
-}
-EXPORT_SYMBOL(send_tfa_cal_set_tx_enable);
-#endif /*CONFIG_SND_SOC_TFA9874_FOR_DAVI*/
-
 int __init afe_init(void)
 {
 	int i = 0, ret;
@@ -9550,10 +8774,6 @@ int __init afe_init(void)
 
 void afe_exit(void)
 {
-#ifdef CONFIG_SND_SOC_TFA9874_FOR_DAVI
-	afe_unmap_rtac_block(&this_afe.tfa_cal.map_data.map_handle);
-#endif /*CONFIG_SND_SOC_TFA9874_FOR_DAVI*/
-
 	if (this_afe.apr) {
 		apr_reset(this_afe.apr);
 		atomic_set(&this_afe.state, 0);

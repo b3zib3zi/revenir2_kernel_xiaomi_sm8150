@@ -33,11 +33,6 @@ struct firmware_cal {
 	size_t size;
 };
 
-#if IS_ENABLED(CONFIG_AFE_HWDEP)
-int q6afe_cal_create_hwdep(void *fw, int node, void *card);
-struct firmware_cal *q6afecal_get_fw_cal(struct afe_fw_info *fw_data,
-					enum q6afe_cal_type type);
-#else /* CONFIG_AFE_HWDEP */
 static inline int q6afe_cal_create_hwdep(void *fw, int node, void *card)
 {
 	return 0;
@@ -49,5 +44,4 @@ static inline struct firmware_cal *q6afecal_get_fw_cal(
 {
 	return NULL;
 }
-#endif /* CONFIG_AFE_HWDEP */
 #endif /* __Q6AFECAL_HWDEP_H__ */

@@ -63,34 +63,6 @@
 /* Unexpected error code. */
 #define ADSP_ERR_MAX_STR      "ADSP_ERR_MAX"
 
-#if IS_ENABLED(CONFIG_SND_SOC_QDSP_DEBUG)
-static bool adsp_err_panic;
-
-#ifdef CONFIG_DEBUG_FS
-static struct dentry *debugfs_adsp_err;
-
-static ssize_t adsp_err_debug_write(struct file *filp,
-	const char __user *ubuf, size_t cnt, loff_t *ppos)
-{
-	char cmd;
-
-	if (copy_from_user(&cmd, ubuf, 1))
-		return -EFAULT;
-
-	if (cmd == '0')
-		adsp_err_panic = false;
-	else
-		adsp_err_panic = true;
-
-	return cnt;
-}
-
-static const struct file_operations adsp_err_debug_ops = {
-	.write = adsp_err_debug_write,
-};
-#endif
-#endif
-
 struct adsp_err_code {
 	int		lnx_err_code;
 	char	*adsp_err_str;
@@ -123,15 +95,7 @@ static struct adsp_err_code adsp_err_code_info[ADSP_ERR_MAX+1] = {
 	{ -EADV, ADSP_ERR_MAX_STR},
 };
 
-#if IS_ENABLED(CONFIG_SND_SOC_QDSP_DEBUG)
-static inline void adsp_err_check_panic(u32 adsp_error)
-{
-	if (adsp_err_panic && adsp_error != ADSP_EALREADY)
-		panic("%s: encounter adsp_err=0x%x\n", __func__, adsp_error);
-}
-#else
 static inline void adsp_err_check_panic(u32 adsp_error) {}
-#endif
 
 int adsp_err_get_lnx_err_code(u32 adsp_error)
 {
@@ -151,21 +115,7 @@ char *adsp_err_get_err_str(u32 adsp_error)
 		return adsp_err_code_info[adsp_error].adsp_err_str;
 }
 
-#if IS_ENABLED(CONFIG_SND_SOC_QDSP_DEBUG) && defined(CONFIG_DEBUG_FS)
-int __init adsp_err_init(void)
-{
-
-
-	debugfs_adsp_err = debugfs_create_file("msm_adsp_audio_debug",
-					       S_IFREG | 0444, NULL, NULL,
-					       &adsp_err_debug_ops);
-
-	return 0;
-}
-#else
 int __init adsp_err_init(void) { return 0; }
-
-#endif
 
 void adsp_err_exit(void)
 {
