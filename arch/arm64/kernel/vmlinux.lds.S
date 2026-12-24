@@ -85,12 +85,7 @@ jiffies = jiffies_64;
  */
 PECOFF_FILE_ALIGNMENT = 0x200;
 
-#ifdef CONFIG_EFI
-#define PECOFF_EDATA_PADDING	\
-	.pecoff_edata_padding : { BYTE(0); . = ALIGN(PECOFF_FILE_ALIGNMENT); }
-#else
 #define PECOFF_EDATA_PADDING
-#endif
 
 SECTIONS
 {
