@@ -2,7 +2,7 @@ menu "CPU Idle"
 
 config CPU_IDLE
 	bool "CPU idle PM support"
-	default y if ACPI || PPC_PSERIES
+	default y if ACPI
 	select CPU_IDLE_GOV_LADDER if (!NO_HZ && !NO_HZ_IDLE)
 	select CPU_IDLE_GOV_MENU if (NO_HZ || NO_HZ_IDLE)
 	help
@@ -27,18 +27,8 @@ config DT_IDLE_STATES
 	bool
 
 menu "ARM CPU Idle Drivers"
-depends on ARM || ARM64
+depends on ARM64
 source "drivers/cpuidle/Kconfig.arm"
-endmenu
-
-menu "MIPS CPU Idle Drivers"
-depends on MIPS
-source "drivers/cpuidle/Kconfig.mips"
-endmenu
-
-menu "POWERPC CPU Idle Drivers"
-depends on PPC
-source "drivers/cpuidle/Kconfig.powerpc"
 endmenu
 
 endif

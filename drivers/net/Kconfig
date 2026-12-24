@@ -3,7 +3,6 @@
 #
 
 menuconfig NETDEVICES
-	default y if UML
 	depends on NET
 	bool "Network device support"
 	---help---
@@ -78,12 +77,7 @@ config WIREGUARD
 	select DST_CACHE
 	select CRYPTO
 	select CRYPTO_ALGAPI
-	select ARM_CRYPTO if ARM
 	select ARM64_CRYPTO if ARM64
-	select VFP
-	select VFPv3 if CPU_V7
-	select NEON if CPU_V7
-	select KERNEL_MODE_NEON if CPU_V7
 	help
 	  WireGuard is a secure, fast, and easy to use replacement for IPSec
 	  that uses modern cryptography and clever networking tricks. It's
@@ -179,7 +173,6 @@ config MACVTAP
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called macvtap.
-
 
 config IPVLAN
     tristate "IP-VLAN support"
@@ -307,20 +300,6 @@ config RMNET_IPLO
 	   rmnet_iplo supports most of the IOCTL's which will be defined by
 	   a physical device which uses rmnet_data. rmnet_iplo will
 	   loopback any data which is sent to it.
-
-config RIONET
-	tristate "RapidIO Ethernet over messaging driver support"
-	depends on RAPIDIO
-
-config RIONET_TX_SIZE
-	int "Number of outbound queue entries"
-	depends on RIONET
-	default "128"
-
-config RIONET_RX_SIZE
-	int "Number of inbound queue entries"
-	depends on RIONET
-	default "128"
 
 config TUN
 	tristate "Universal TUN/TAP device driver support"
@@ -459,8 +438,6 @@ source "drivers/net/ppp/Kconfig"
 
 source "drivers/net/slip/Kconfig"
 
-source "drivers/s390/net/Kconfig"
-
 source "drivers/net/usb/Kconfig"
 
 source "drivers/net/wireless/Kconfig"
@@ -513,9 +490,7 @@ config XEN_NETDEV_BACKEND
 config VMXNET3
 	tristate "VMware VMXNET3 ethernet driver"
 	depends on PCI && INET
-	depends on !(PAGE_SIZE_64KB || ARM64_64K_PAGES || \
-		     IA64_PAGE_SIZE_64KB || MICROBLAZE_64K_PAGES || \
-		     PARISC_PAGE_SIZE_64KB || PPC_64K_PAGES)
+	depends on !ARM64_64K_PAGES
 	help
 	  This driver supports VMware's vmxnet3 virtual ethernet NIC.
 	  To compile this driver as a module, choose M here: the
@@ -527,7 +502,5 @@ config FUJITSU_ES
 	help
 	  This driver provides support for Extended Socket network device
           on Extended Partitioning of FUJITSU PRIMEQUEST 2000 E2 series.
-
-source "drivers/net/hyperv/Kconfig"
 
 endif # NETDEVICES

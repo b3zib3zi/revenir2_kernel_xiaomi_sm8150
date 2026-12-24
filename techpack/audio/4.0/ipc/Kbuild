@@ -15,16 +15,6 @@ ifeq ($(KERNEL_BUILD), 1)
 endif
 
 ifeq ($(KERNEL_BUILD), 0)
-	ifeq ($(CONFIG_ARCH_ATOLL), y)
-                include $(AUDIO_ROOT)/4.0/config/atollauto.conf
-                export
-                INCS    +=  -include $(AUDIO_ROOT)/4.0/config/atollautoconf.h
-        endif
-        ifeq ($(CONFIG_ARCH_TRINKET), y)
-                include $(AUDIO_ROOT)/config/sm6150auto.conf
-                export
-                INCS    +=  -include $(AUDIO_ROOT)/config/sm6150autoconf.h
-        endif
 	ifeq ($(CONFIG_ARCH_KONA), y)
 		include $(AUDIO_ROOT)/config/konaauto.conf
 		INCS    +=  -include $(AUDIO_ROOT)/config/konaautoconf.h
@@ -44,11 +34,6 @@ ifeq ($(KERNEL_BUILD), 0)
 			export
 			INCS    +=  -include $(AUDIO_ROOT)/config/sm8150autoconf.h
 		endif
-	endif
-	ifeq ($(CONFIG_ARCH_QCS405), y)
-		include $(AUDIO_ROOT)/config/qcs405auto.conf
-		export
-		INCS    +=  -include $(AUDIO_ROOT)/config/qcs405autoconf.h
 	endif
 	ifeq ($(CONFIG_QTI_GVM), y)
 		include $(AUDIO_ROOT)/config/gvmauto.conf
@@ -80,13 +65,6 @@ UAPI_INC :=	-I$(AUDIO_ROOT)/include/$(UAPI_DIR)
 ############ COMMON ############
 COMMON_DIR :=	include
 COMMON_INC :=	-I$(AUDIO_ROOT)/$(COMMON_DIR)
-
-ifeq ($(CONFIG_ARCH_ATOLL), y)
-		UAPI_DIR :=	uapi
-		UAPI_INC :=	-I$(AUDIO_ROOT)/4.0/include/$(UAPI_DIR)
-		COMMON_DIR :=	include
-		COMMON_INC :=	-I$(AUDIO_ROOT)/4.0/$(COMMON_DIR)
-endif
 
 ############ IPC ############
 
@@ -132,11 +110,7 @@ CDEFINES +=	-DANI_LITTLE_BYTE_ENDIAN \
 KBUILD_CPPFLAGS += $(CDEFINES)
 
 ifeq ($(KERNEL_BUILD), 0)
-	ifeq ($(CONFIG_ARCH_ATOLL), y)
-		KBUILD_EXTRA_SYMBOLS +=$(OUT)/obj/vendor/qcom/opensource/audio-kernel/4.0/dsp/Module.symvers
-	else
 		KBUILD_EXTRA_SYMBOLS +=$(OUT)/obj/vendor/qcom/opensource/audio-kernel/dsp/Module.symvers
-	endif
 
 endif
 

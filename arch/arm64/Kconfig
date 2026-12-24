@@ -344,109 +344,6 @@ menu "Kernel Features"
 
 menu "ARM errata workarounds via the alternatives framework"
 
-config ARM64_ERRATUM_826319
-	bool "Cortex-A53: 826319: System might deadlock if a write cannot complete until read data is accepted"
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 826319 on Cortex-A53 parts up to r0p2 with an AMBA 4 ACE or
-	  AXI master interface and an L2 cache.
-
-	  If a Cortex-A53 uses an AMBA AXI4 ACE interface to other processors
-	  and is unable to accept a certain write via this interface, it will
-	  not progress on read data presented on the read data channel and the
-	  system can deadlock.
-
-	  The workaround promotes data cache clean instructions to
-	  data cache clean-and-invalidate.
-	  Please note that this does not necessarily enable the workaround,
-	  as it depends on the alternative framework, which will only patch
-	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_827319
-	bool "Cortex-A53: 827319: Data cache clean instructions might cause overlapping transactions to the interconnect"
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 827319 on Cortex-A53 parts up to r0p2 with an AMBA 5 CHI
-	  master interface and an L2 cache.
-
-	  Under certain conditions this erratum can cause a clean line eviction
-	  to occur at the same time as another transaction to the same address
-	  on the AMBA 5 CHI interface, which can cause data corruption if the
-	  interconnect reorders the two transactions.
-
-	  The workaround promotes data cache clean instructions to
-	  data cache clean-and-invalidate.
-	  Please note that this does not necessarily enable the workaround,
-	  as it depends on the alternative framework, which will only patch
-	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_824069
-	bool "Cortex-A53: 824069: Cache line might not be marked as clean after a CleanShared snoop"
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 824069 on Cortex-A53 parts up to r0p2 when it is connected
-	  to a coherent interconnect.
-
-	  If a Cortex-A53 processor is executing a store or prefetch for
-	  write instruction at the same time as a processor in another
-	  cluster is executing a cache maintenance operation to the same
-	  address, then this erratum might cause a clean cache line to be
-	  incorrectly marked as dirty.
-
-	  The workaround promotes data cache clean instructions to
-	  data cache clean-and-invalidate.
-	  Please note that this option does not necessarily enable the
-	  workaround, as it depends on the alternative framework, which will
-	  only patch the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_819472
-	bool "Cortex-A53: 819472: Store exclusive instructions might cause data corruption"
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 819472 on Cortex-A53 parts up to r0p1 with an L2 cache
-	  present when it is connected to a coherent interconnect.
-
-	  If the processor is executing a load and store exclusive sequence at
-	  the same time as a processor in another cluster is executing a cache
-	  maintenance operation to the same address, then this erratum might
-	  cause data corruption.
-
-	  The workaround promotes data cache clean instructions to
-	  data cache clean-and-invalidate.
-	  Please note that this does not necessarily enable the workaround,
-	  as it depends on the alternative framework, which will only patch
-	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_832075
-	bool "Cortex-A57: 832075: possible deadlock on mixing exclusive memory accesses with device loads"
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 832075 on Cortex-A57 parts up to r1p2.
-
-	  Affected Cortex-A57 parts might deadlock when exclusive load/store
-	  instructions to Write-Back memory are mixed with Device loads.
-
-	  The workaround is to promote device loads to use Load-Acquire
-	  semantics.
-	  Please note that this does not necessarily enable the workaround,
-	  as it depends on the alternative framework, which will only patch
-	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
 config ARM64_ERRATUM_834220
 	bool "Cortex-A57: 834220: Stage 2 translation fault might be incorrectly reported in presence of a Stage 1 fault"
 	depends on KVM
@@ -465,38 +362,6 @@ config ARM64_ERRATUM_834220
 	  Please note that this does not necessarily enable the workaround,
 	  as it depends on the alternative framework, which will only patch
 	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_845719
-	bool "Cortex-A53: 845719: a load might read incorrect data"
-	depends on COMPAT
-	default y
-	help
-	  This option adds an alternative code sequence to work around ARM
-	  erratum 845719 on Cortex-A53 parts up to r0p4.
-
-	  When running a compat (AArch32) userspace on an affected Cortex-A53
-	  part, a load at EL0 from a virtual address that matches the bottom 32
-	  bits of the virtual address used by a recent load at (AArch64) EL1
-	  might return incorrect data.
-
-	  The workaround is to write the contextidr_el1 register on exception
-	  return to a 32-bit task.
-	  Please note that this does not necessarily enable the workaround,
-	  as it depends on the alternative framework, which will only patch
-	  the kernel if an affected CPU is detected.
-
-	  If unsure, say Y.
-
-config ARM64_ERRATUM_843419
-	bool "Cortex-A53: 843419: A load or store might access an incorrect address"
-	select ARM64_MODULE_CMODEL_LARGE if MODULES
-	help
-	  This option links the kernel with '--fix-cortex-a53-843419' and
-	  builds modules using the large memory model in order to avoid the use
-	  of the ADRP instruction, which can cause a subsequent memory access
-	  to use an incorrect address on Cortex-A53 parts up to r0p4.
 
 	  If unsure, say Y.
 
@@ -570,65 +435,11 @@ config CAVIUM_ERRATUM_23144
 
 	  If unsure, say Y.
 
-config CAVIUM_ERRATUM_23154
-	bool "Cavium erratum 23154: Access to ICC_IAR1_EL1 is not sync'ed"
-	default y
-	help
-	  The gicv3 of ThunderX requires a modified version for
-	  reading the IAR status to ensure data synchronization
-	  (access to icc_iar1_el1 is not sync'ed before and after).
-
-	  If unsure, say Y.
-
-config CAVIUM_ERRATUM_27456
-	bool "Cavium erratum 27456: Broadcast TLBI instructions may cause icache corruption"
-	default y
-	help
-	  On ThunderX T88 pass 1.x through 2.1 parts, broadcast TLBI
-	  instructions may cause the icache to become corrupted if it
-	  contains data for a non-current ASID.  The fix is to
-	  invalidate the icache when changing the mm context.
-
-	  If unsure, say Y.
-
-config CAVIUM_ERRATUM_30115
-	bool "Cavium erratum 30115: Guest may disable interrupts in host"
-	default y
-	help
-	  On ThunderX T88 pass 1.x through 2.2, T81 pass 1.0 through
-	  1.2, and T83 Pass 1.0, KVM guest execution may disable
-	  interrupts in host. Trapping both GICv3 group-0 and group-1
-	  accesses sidesteps the issue.
-
-	  If unsure, say Y.
-
-config QCOM_FALKOR_ERRATUM_1003
-	bool "Falkor E1003: Incorrect translation due to ASID change"
-	default y
-	help
-	  On Falkor v1, an incorrect ASID may be cached in the TLB when ASID
-	  and BADDR are changed together in TTBRx_EL1. Since we keep the ASID
-	  in TTBR1_EL1, this situation only occurs in the entry trampoline and
-	  then only for entries in the walk cache, since the leaf translation
-	  is unchanged. Work around the erratum by invalidating the walk cache
-	  entries for the trampoline before entering the kernel proper.
-
 config ARM64_WORKAROUND_REPEAT_TLBI
 	bool
 	help
 	  Enable the repeat TLBI workaround for Falkor erratum 1009 and
 	  Cortex-A76 erratum 1286807.
-
-config QCOM_FALKOR_ERRATUM_1009
-	bool "Falkor E1009: Prematurely complete a DSB after a TLBI"
-	default y
-	select ARM64_WORKAROUND_REPEAT_TLBI
-	help
-	  On Falkor v1, the CPU may prematurely complete a DSB following a
-	  TLBI xxIS invalidate maintenance operation. Repeat the TLBI operation
-	  one more time to fix the issue.
-
-	  If unsure, say Y.
 
 config QCOM_QDF2400_ERRATUM_0065
 	bool "QDF2400 E0065: Incorrect GITS_TYPER.ITT_Entry_size"
@@ -640,18 +451,7 @@ config QCOM_QDF2400_ERRATUM_0065
 
 	  If unsure, say Y.
 
-config QCOM_FALKOR_ERRATUM_E1041
-	bool "Falkor E1041: Speculative instruction fetches might cause errant memory access"
-	default y
-	help
-	  Falkor CPU may speculatively fetch instructions from an improper
-	  memory location when MMU translation is changed from SCTLR_ELn[M]=1
-	  to SCTLR_ELn[M]=0. Prefix an ISB instruction to fix the problem.
-
-	  If unsure, say Y.
-
 endmenu
-
 
 choice
 	prompt "Page size"
@@ -846,7 +646,6 @@ source "mm/Kconfig"
 
 config ARM64_DMA_USE_IOMMU
 	bool "ARM64 DMA iommu integration"
-	select ARM_HAS_SG_CHAIN
 	select NEED_SG_DMA_LENGTH
 	help
 	  Enable using iommu through the standard dma apis.

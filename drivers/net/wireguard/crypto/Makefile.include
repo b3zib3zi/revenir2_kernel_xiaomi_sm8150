@@ -7,12 +7,6 @@ endif
 ifeq ($(CONFIG_ARM64),y)
 CONFIG_ZINC_ARCH_ARM64 := y
 endif
-ifeq ($(CONFIG_MIPS)$(CONFIG_CPU_MIPS32_R2),yy)
-CONFIG_ZINC_ARCH_MIPS := y
-endif
-ifeq ($(CONFIG_MIPS)$(CONFIG_64BIT),yy)
-CONFIG_ZINC_ARCH_MIPS64 := y
-endif
 
 zinc-y += chacha20/chacha20.o
 zinc-$(CONFIG_ZINC_ARCH_X86_64) += chacha20/chacha20-x86_64.o

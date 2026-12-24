@@ -57,8 +57,6 @@ source "net/packet/Kconfig"
 source "net/unix/Kconfig"
 source "net/tls/Kconfig"
 source "net/xfrm/Kconfig"
-source "net/iucv/Kconfig"
-source "net/smc/Kconfig"
 
 config INET
 	bool "TCP/IP networking"
@@ -389,7 +387,6 @@ config FIB_RULES
 
 menuconfig WIRELESS
 	bool "Wireless"
-	depends on !S390
 	default y
 
 if WIRELESS

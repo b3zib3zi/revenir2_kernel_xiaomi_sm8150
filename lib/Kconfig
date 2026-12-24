@@ -196,7 +196,7 @@ config XXHASH
 
 config AUDIT_GENERIC
 	bool
-	depends on AUDIT && !AUDIT_ARCH
+	depends on AUDIT
 	default y
 
 config AUDIT_ARCH_COMPAT_GENERIC
@@ -398,7 +398,6 @@ config ASSOCIATIVE_ARRAY
 
 config HAS_IOMEM
 	bool
-	depends on !NO_IOMEM
 	select GENERIC_IO
 	default y
 
@@ -409,7 +408,6 @@ config HAS_IOPORT_MAP
 
 config HAS_DMA
 	bool
-	depends on !NO_DMA
 	default y
 
 config SGL_ALLOC
