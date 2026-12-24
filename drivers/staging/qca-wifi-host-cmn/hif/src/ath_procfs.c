@@ -24,12 +24,6 @@
 #include <linux/uaccess.h>        /* for copy_from_user */
 #include "hif.h"
 #include "hif_main.h"
-#if defined(HIF_USB)
-#include "if_usb.h"
-#endif
-#if defined(HIF_SDIO)
-#include "if_sdio.h"
-#endif
 #include "hif_debug.h"
 #include "pld_common.h"
 #include "target_type.h"
@@ -63,7 +57,6 @@ static ssize_t ath_procfs_diag_read(struct file *file, char __user *buf,
 	uint8_t *read_buffer = NULL;
 	struct hif_softc *scn;
 	uint32_t offset = 0, memtype = 0;
-	struct hif_target_info *tgt_info;
 
 	hif_hdl = get_hif_hdl_from_file(file);
 	scn = HIF_GET_SOFTC(hif_hdl);
@@ -78,38 +71,14 @@ static ssize_t ath_procfs_diag_read(struct file *file, char __user *buf,
 	HIF_DBG("rd buff 0x%pK cnt %zu offset 0x%x buf 0x%pK",
 		 read_buffer, count, (int)*pos, buf);
 
-	tgt_info = hif_get_target_info_handle(GET_HIF_OPAQUE_HDL(hif_hdl));
-	if ((scn->bus_type == QDF_BUS_TYPE_SNOC) ||
-	    (scn->bus_type ==  QDF_BUS_TYPE_PCI &&
-	    ((tgt_info->target_type == TARGET_TYPE_QCA6290) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCA6390) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCA6490) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCA8074) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCA8074V2) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCN9000) ||
-	     (tgt_info->target_type == TARGET_TYPE_QCA6018))) ||
-	    (scn->bus_type ==  QDF_BUS_TYPE_IPCI &&
-	     (tgt_info->target_type == TARGET_TYPE_QCA6750))) {
-		memtype = ((uint32_t)(*pos) & 0xff000000) >> 24;
-		offset = (uint32_t)(*pos) & 0xffffff;
-		HIF_DBG("%s: offset 0x%x memtype 0x%x, datalen %zu\n",
-			__func__, offset, memtype, count);
-		rv = pld_athdiag_read(scn->qdf_dev->dev,
-				      offset, memtype, count,
-				      (uint8_t *)read_buffer);
-		goto out;
-	}
+	memtype = ((uint32_t)(*pos) & 0xff000000) >> 24;
+	offset = (uint32_t)(*pos) & 0xffffff;
+	HIF_DBG("%s: offset 0x%x memtype 0x%x, datalen %zu\n",
+		__func__, offset, memtype, count);
+	rv = pld_athdiag_read(scn->qdf_dev->dev,
+			      offset, memtype, count,
+			      (uint8_t *)read_buffer);
 
-	if ((count == 4) && ((((uint32_t) (*pos)) & 3) == 0)) {
-		/* reading a word? */
-		rv = hif_diag_read_access(hif_hdl, (uint32_t)(*pos),
-					  (uint32_t *)read_buffer);
-	} else {
-		rv = hif_diag_read_mem(hif_hdl, (uint32_t)(*pos),
-				       (uint8_t *)read_buffer, count);
-	}
-
-out:
 	if (rv) {
 		qdf_mem_free(read_buffer);
 		return -EIO;
@@ -134,7 +103,6 @@ static ssize_t ath_procfs_diag_write(struct file *file,
 	uint8_t *write_buffer = NULL;
 	struct hif_softc *scn;
 	uint32_t offset = 0, memtype = 0;
-	struct hif_target_info *tgt_info;
 
 	hif_hdl = get_hif_hdl_from_file(file);
 	scn = HIF_GET_SOFTC(hif_hdl);
@@ -157,39 +125,13 @@ static ssize_t ath_procfs_diag_write(struct file *file,
 		 write_buffer, buf, count,
 		 (int)*pos, *((uint32_t *) write_buffer));
 
-	tgt_info = hif_get_target_info_handle(GET_HIF_OPAQUE_HDL(hif_hdl));
-	if ((scn->bus_type == QDF_BUS_TYPE_SNOC) ||
-	    ((scn->bus_type ==  QDF_BUS_TYPE_PCI) &&
-	     ((tgt_info->target_type == TARGET_TYPE_QCA6290) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCA6390) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCA6490) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCA8074) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCA8074V2) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCN9000) ||
-	      (tgt_info->target_type == TARGET_TYPE_QCA6018))) ||
-	    (scn->bus_type ==  QDF_BUS_TYPE_IPCI &&
-	     (tgt_info->target_type == TARGET_TYPE_QCA6750))) {
-		memtype = ((uint32_t)(*pos) & 0xff000000) >> 24;
-		offset = (uint32_t)(*pos) & 0xffffff;
-		HIF_DBG("%s: offset 0x%x memtype 0x%x, datalen %zu\n",
-			__func__, offset, memtype, count);
-		rv = pld_athdiag_write(scn->qdf_dev->dev,
-				      offset, memtype, count,
-				      (uint8_t *)write_buffer);
-		goto out;
-	}
-
-	if ((count == 4) && ((((uint32_t) (*pos)) & 3) == 0)) {
-		/* reading a word? */
-		uint32_t value = *((uint32_t *)write_buffer);
-
-		rv = hif_diag_write_access(hif_hdl, (uint32_t)(*pos), value);
-	} else {
-		rv = hif_diag_write_mem(hif_hdl, (uint32_t)(*pos),
-					(uint8_t *)write_buffer, count);
-	}
-
-out:
+	memtype = ((uint32_t)(*pos) & 0xff000000) >> 24;
+	offset = (uint32_t)(*pos) & 0xffffff;
+	HIF_DBG("%s: offset 0x%x memtype 0x%x, datalen %zu\n",
+		__func__, offset, memtype, count);
+	rv = pld_athdiag_write(scn->qdf_dev->dev,
+			      offset, memtype, count,
+			      (uint8_t *)write_buffer);
 
 	qdf_mem_free(write_buffer);
 	if (rv == 0)

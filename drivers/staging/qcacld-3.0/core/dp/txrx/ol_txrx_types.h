@@ -118,43 +118,6 @@ enum ol_tx_frm_type {
 	ol_tx_frm_freed = 0xff, /* the tx desc is in free list */
 };
 
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL)
-
-#define MAX_NO_PEERS_IN_LIMIT (2*10 + 2)
-
-enum ol_tx_peer_bal_state {
-	ol_tx_peer_bal_enable = 0,
-	ol_tx_peer_bal_disable,
-};
-
-enum ol_tx_peer_bal_timer_state {
-	ol_tx_peer_bal_timer_disable = 0,
-	ol_tx_peer_bal_timer_active,
-	ol_tx_peer_bal_timer_inactive,
-};
-
-struct ol_tx_limit_peer_t {
-	u_int16_t limit_flag;
-	u_int16_t peer_id;
-	u_int16_t limit;
-};
-
-enum tx_peer_level {
-	TXRX_IEEE11_B = 0,
-	TXRX_IEEE11_A_G,
-	TXRX_IEEE11_N,
-	TXRX_IEEE11_AC,
-	TXRX_IEEE11_AX,
-	TXRX_IEEE11_MAX,
-};
-
-struct tx_peer_threshold {
-	u_int32_t tput_thresh;
-	u_int32_t tx_limit;
-};
-#endif
-
-
 struct ol_tx_desc_t {
 	qdf_nbuf_t netbuf;
 	void *htt_tx_desc;
@@ -354,9 +317,6 @@ struct ol_tx_frms_queue_t {
 	ol_tx_desc_list head;
 	enum ol_tx_queue_status flag;
 	struct ol_tx_queue_group_t *group_ptrs[OL_TX_MAX_GROUPS_PER_QUEUE];
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL)
-	struct ol_txrx_peer_t *peer;
-#endif
 };
 
 enum {
@@ -957,20 +917,6 @@ struct ol_txrx_pdev_t {
 		uint16_t rsrc_threshold_hi;
 	} tx_queue;
 
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-#define OL_TXQ_LOG_SIZE 512
-	qdf_spinlock_t txq_log_spinlock;
-	struct {
-		int size;
-		int oldest_record_offset;
-		int offset;
-		int allow_wrap;
-		u_int32_t wrapped;
-		/* aligned to u_int32_t boundary */
-		u_int8_t data[OL_TXQ_LOG_SIZE];
-	} txq_log;
-#endif
-
 #ifdef QCA_ENABLE_OL_TXRX_PEER_STATS
 	qdf_spinlock_t peer_stat_mutex;
 #endif
@@ -1054,39 +1000,7 @@ struct ol_txrx_pdev_t {
 	} tso_num_seg_pool;
 #endif
 
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL)
-	struct {
-		enum ol_tx_peer_bal_state enabled;
-		qdf_spinlock_t mutex;
-		/* timer used to trigger more frames for bad peers */
-		qdf_timer_t peer_bal_timer;
-		/*This is the time in ms of the peer balance timer period */
-		u_int32_t peer_bal_period_ms;
-		/*This is the txq limit */
-		u_int32_t peer_bal_txq_limit;
-		/*This is the state of the peer balance timer */
-		enum ol_tx_peer_bal_timer_state peer_bal_timer_state;
-		/*This is the counter about active peers which are under
-		 *tx flow control
-		 */
-		u_int32_t peer_num;
-		/*This is peer list which are under tx flow control */
-		struct ol_tx_limit_peer_t limit_list[MAX_NO_PEERS_IN_LIMIT];
-		/*This is threshold configurationl */
-		struct tx_peer_threshold ctl_thresh[TXRX_IEEE11_MAX];
-	} tx_peer_bal;
-#endif /* CONFIG_Hl_SUPPORT && QCA_BAD_PEER_TX_FLOW_CL */
-
 	struct ol_tx_queue_group_t txq_grps[OL_TX_MAX_TXQ_GROUPS];
-#if defined(FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL) && \
-	defined(FEATURE_HL_DBS_GROUP_CREDIT_SHARING)
-	bool limit_lend;
-	u16 min_reserve;
-#endif
-#ifdef DEBUG_HL_LOGGING
-		qdf_spinlock_t grp_stat_spinlock;
-		struct ol_tx_group_credit_stats_t grp_stats;
-#endif
 	int tid_to_ac[OL_TX_NUM_TIDS + OL_TX_VDEV_NUM_QUEUES];
 	uint8_t ocb_peer_valid;
 	struct ol_txrx_peer_t *ocb_peer;
@@ -1253,10 +1167,6 @@ struct ol_txrx_vdev_t {
 	int16_t ibss_peer_heart_beat_timer; /* for detecting peer departure */
 #endif
 
-#if defined(CONFIG_HL_SUPPORT)
-	struct ol_tx_frms_queue_t txqs[OL_TX_VDEV_NUM_QUEUES];
-#endif
-
 	struct {
 		struct {
 			qdf_nbuf_t head;
@@ -1308,19 +1218,6 @@ struct ol_txrx_vdev_t {
 		qdf_spinlock_t tcp_free_list_lock;
 	} tcp_ack_hash;
 #endif
-
-#if defined(CONFIG_HL_SUPPORT) && defined(FEATURE_WLAN_TDLS)
-	union ol_txrx_align_mac_addr_t hl_tdls_ap_mac_addr;
-	bool hlTdlsFlag;
-#endif
-
-#if defined(QCA_HL_NETDEV_FLOW_CONTROL)
-	qdf_atomic_t tx_desc_count;
-	int tx_desc_limit;
-	int queue_restart_th;
-	int queue_stop_th;
-	int prio_q_paused;
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 	uint16_t wait_on_peer_id;
 	union ol_txrx_align_mac_addr_t last_peer_mac_addr;
@@ -1497,10 +1394,6 @@ struct ol_txrx_peer_t {
 			    struct ol_txrx_peer_t *peer,
 			    unsigned int tid, qdf_nbuf_t msdu_list);
 
-#if defined(CONFIG_HL_SUPPORT)
-	struct ol_tx_frms_queue_t txqs[OL_TX_NUM_TIDS];
-#endif
-
 #ifdef QCA_ENABLE_OL_TXRX_PEER_STATS
 	ol_txrx_peer_stats_t stats;
 #endif
@@ -1536,11 +1429,6 @@ struct ol_txrx_peer_t {
 	uint32_t last_pkt_tsf;
 	uint8_t last_pkt_tid;
 	uint16_t last_pkt_center_freq;
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL)
-	u_int16_t tx_limit;
-	u_int16_t tx_limit_flag;
-	u_int16_t tx_pause_flag;
-#endif
 	qdf_time_t last_assoc_rcvd;
 	qdf_time_t last_disassoc_rcvd;
 	qdf_time_t last_deauth_rcvd;

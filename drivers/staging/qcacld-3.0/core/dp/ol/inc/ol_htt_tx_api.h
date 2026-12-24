@@ -384,26 +384,7 @@ static inline int htt_tx_frag_alloc(htt_pdev_handle pdev,
 }
 #endif /* defined(HELIUMPLUS) */
 
-#if defined(CONFIG_HL_SUPPORT)
-
-/**
- * @brief Discard all tx frames in the process of being downloaded.
- * @details
- * This function dicards any tx frames queued in HTT or the layers
- * under HTT.
- * The download completion callback is invoked on these frames.
- *
- * @param htt_pdev - handle to the HTT instance
- * @param[OUT] frag_paddr_lo - physical address of the fragment descriptor
- *                             (MSDU Link Extension Descriptor)
- */
-static inline void htt_tx_pending_discard(htt_pdev_handle pdev)
-{
-}
-#else
-
 void htt_tx_pending_discard(htt_pdev_handle pdev);
-#endif
 
 /**
  * @brief Download a MSDU descriptor and (a portion of) the MSDU payload.

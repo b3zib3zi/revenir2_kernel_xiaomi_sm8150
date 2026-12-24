@@ -41,11 +41,7 @@
 #define CFG_NAN_ALL
 #endif
 
-#ifdef WLAN_CFR_ENABLE
-#include "cfr_cfg.h"
-#else
 #define CFG_CFR_ALL
-#endif
 
 #include "wlan_pmo_cfg.h"
 #include "hdd_config.h"

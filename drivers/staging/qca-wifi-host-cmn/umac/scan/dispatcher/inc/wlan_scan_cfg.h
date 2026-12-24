@@ -1035,11 +1035,7 @@ enum scan_mode_6ghz {
  *
  * </ini>
  */
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define CFG_SCAN_AGING_TIME_DEFAULT (90)
-#else
 #define CFG_SCAN_AGING_TIME_DEFAULT (30)
-#endif
 
 #define CFG_SCAN_AGING_TIME CFG_INI_UINT( \
 			"gScanAgingTime", \

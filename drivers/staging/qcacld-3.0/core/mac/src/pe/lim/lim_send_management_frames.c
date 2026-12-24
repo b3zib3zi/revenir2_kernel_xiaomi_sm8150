@@ -5041,16 +5041,7 @@ returnAfterError:
 } /* End lim_send_sa_query_response_frame */
 #endif
 
-#if defined(QCA_WIFI_QCA6290) || defined(QCA_WIFI_QCA6390) || \
-    defined(QCA_WIFI_QCA6490) || defined(QCA_WIFI_QCA6750)
-#ifdef WLAN_FEATURE_11AX
-#define IS_PE_SESSION_HE_MODE(_session) ((_session)->he_capable)
-#else
 #define IS_PE_SESSION_HE_MODE(_session) false
-#endif /* WLAN_FEATURE_11AX */
-#else
-#define IS_PE_SESSION_HE_MODE(_session) false
-#endif
 
 QDF_STATUS lim_send_addba_response_frame(struct mac_context *mac_ctx,
 		tSirMacAddr peer_mac, uint16_t tid,

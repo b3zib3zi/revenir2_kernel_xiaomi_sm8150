@@ -80,7 +80,6 @@ htt_h2t_send_complete_free_netbuf(void *pdev, QDF_STATUS status,
 	qdf_nbuf_free(netbuf);
 }
 
-#ifndef QCN7605_SUPPORT
 static void htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev)
 {
 	int32_t credit_delta;
@@ -96,13 +95,6 @@ static void htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev)
 							credit_delta);
 	}
 }
-#else
-static void htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev)
-{
-	/* UNPAUSE OS Q */
-	ol_tx_flow_ct_unpause_os_q(pdev->txrx_pdev);
-}
-#endif
 
 void htt_h2t_send_complete(void *context, HTC_PACKET *htc_pkt)
 {

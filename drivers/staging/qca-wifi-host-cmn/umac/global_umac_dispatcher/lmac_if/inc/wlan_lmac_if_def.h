@@ -46,10 +46,6 @@
 #include "wlan_crypto_global_def.h"
 #endif
 
-#ifdef WLAN_CFR_ENABLE
-#include "wlan_cfr_utils_api.h"
-#endif
-
 #include <wlan_dfs_tgt_api.h>
 #include <wlan_dfs_ioctl.h>
 
@@ -61,15 +57,6 @@
 struct oem_data_req;
 struct oem_data_rsp;
 #endif /* WIFI_POS_CONVERGED */
-
-#ifdef DIRECT_BUF_RX_ENABLE
-/* forward declarations for direct buf rx */
-struct direct_buf_rx_data;
-/* Forward declaration for module_ring_params */
-struct module_ring_params;
-/*Forward declaration for dbr_module_config */
-struct dbr_module_config;
-#endif
 
 #ifdef FEATURE_WLAN_TDLS
 #include "wlan_tdls_public_structs.h"
@@ -483,51 +470,6 @@ struct wlan_lmac_if_sa_api_tx_ops {
 
 #endif
 
-#ifdef WLAN_CFR_ENABLE
-/**
- * struct wlan_lmac_if_cfr_tx_ops - CFR specific tx function pointers
- * @cfr_init_pdev: Initialize CFR
- * @cfr_deinit_pdev: De-initialize CFR
- * @cfr_enable_cfr_timer: Function to enable CFR timer
- * @cfr_start_capture: Function to start CFR capture
- * @cfr_stop_capture: Function to stop CFR capture
- * @cfr_config_rcc: Function to set the Repetitive channel capture params
- * @cfr_start_lut_timer: Function to start timer to flush aged-out LUT entries
- * @cfr_stop_lut_timer: Function to stop timer to flush aged-out LUT entries
- * @cfr_default_ta_ra_cfg: Function to configure default values for TA_RA mode
- * @cfr_dump_lut_enh: Function to dump LUT entries
- * @cfr_rx_tlv_process: Function to process PPDU status TLVs
- * @cfr_update_global_cfg: Function to update the global config for
- * a successful commit session.
- */
-struct wlan_lmac_if_cfr_tx_ops {
-	int (*cfr_init_pdev)(struct wlan_objmgr_psoc *psoc,
-			     struct wlan_objmgr_pdev *pdev);
-	int (*cfr_deinit_pdev)(struct wlan_objmgr_psoc *psoc,
-			       struct wlan_objmgr_pdev *pdev);
-	int (*cfr_enable_cfr_timer)(struct wlan_objmgr_pdev *pdev,
-				    uint32_t cfr_timer);
-	int (*cfr_start_capture)(struct wlan_objmgr_pdev *pdev,
-				 struct wlan_objmgr_peer *peer,
-				 struct cfr_capture_params *params);
-	int (*cfr_stop_capture)(struct wlan_objmgr_pdev *pdev,
-				struct wlan_objmgr_peer *peer);
-#ifdef WLAN_ENH_CFR_ENABLE
-	QDF_STATUS (*cfr_config_rcc)(struct wlan_objmgr_pdev *pdev,
-				     struct cfr_rcc_param *params);
-	void (*cfr_start_lut_timer)(struct wlan_objmgr_pdev *pdev);
-	void (*cfr_stop_lut_timer)(struct wlan_objmgr_pdev *pdev);
-	void (*cfr_default_ta_ra_cfg)(struct cfr_rcc_param *params,
-				      bool allvalid, uint16_t reset_cfg);
-	void (*cfr_dump_lut_enh)(struct wlan_objmgr_pdev *pdev);
-	void (*cfr_rx_tlv_process)(struct wlan_objmgr_pdev *pdev, void *nbuf);
-	void (*cfr_update_global_cfg)(struct wlan_objmgr_pdev *pdev);
-	QDF_STATUS (*cfr_subscribe_ppdu_desc)(struct wlan_objmgr_pdev *pdev,
-					      bool is_subscribe);
-#endif
-};
-#endif /* WLAN_CFR_ENABLE */
-
 #ifdef WLAN_CONV_SPECTRAL_ENABLE
 struct wmi_spectral_cmd_ops;
 /**
@@ -637,56 +579,6 @@ struct wlan_lmac_if_wifi_pos_tx_ops {
 						enum phy_ch_width *ch_width);
 };
 #endif
-
-#ifdef DIRECT_BUF_RX_ENABLE
-/**
- * struct wlan_lmac_if_direct_buf_rx_tx_ops - structire of direct buf rx txops
- * @direct_buf_rx_module_register: Registration API callback for modules
- *                                 to register with direct buf rx framework
- * @direct_buf_rx_module_unregister: Unregistration API to clean up module
- *                                   specific resources in DBR
- * @direct_buf_rx_register_events: Registration of WMI events for direct
- *                                 buffer rx framework
- * @direct_buf_rx_unregister_events: Unregistraton of WMI events for direct
- *                                   buffer rx framework
- * @direct_buf_rx_print_ring_stat: Print ring status per module per pdev
- *
- * @direct_buf_rx_get_ring_params: Get ring parameters for module_id
- * @direct_buf_rx_start_ring_debug: Start DBR ring debug
- * @direct_buf_rx_stop_ring_debug: Stop DBR ring debug
- * @direct_buf_rx_start_buffer_poisoning: Start DBR buffer poisoning
- * @direct_buf_rx_stop_buffer_poisoning: Stop DBR buffer poisoning
- */
-struct wlan_lmac_if_direct_buf_rx_tx_ops {
-	QDF_STATUS (*direct_buf_rx_module_register)(
-			struct wlan_objmgr_pdev *pdev, uint8_t mod_id,
-			struct dbr_module_config *dbr_config,
-			bool (*dbr_rsp_handler)
-			     (struct wlan_objmgr_pdev *pdev,
-			      struct direct_buf_rx_data *dbr_data));
-	QDF_STATUS (*direct_buf_rx_module_unregister)(
-			struct wlan_objmgr_pdev *pdev, uint8_t mod_id);
-	QDF_STATUS (*direct_buf_rx_register_events)(
-			struct wlan_objmgr_psoc *psoc);
-	QDF_STATUS (*direct_buf_rx_unregister_events)(
-			struct wlan_objmgr_psoc *psoc);
-	QDF_STATUS (*direct_buf_rx_print_ring_stat)(
-			struct wlan_objmgr_pdev *pdev);
-	QDF_STATUS (*direct_buf_rx_get_ring_params)
-		(struct wlan_objmgr_pdev *pdev,
-		 struct module_ring_params *param,
-		 uint8_t module_id, uint8_t srng_id);
-	QDF_STATUS (*direct_buf_rx_start_ring_debug)(
-		struct wlan_objmgr_pdev *pdev, uint8_t mod_id,
-		uint32_t num_ring_debug_entries);
-	QDF_STATUS (*direct_buf_rx_stop_ring_debug)(
-		struct wlan_objmgr_pdev *pdev, uint8_t mod_id);
-	QDF_STATUS (*direct_buf_rx_start_buffer_poisoning)(
-		struct wlan_objmgr_pdev *pdev, uint8_t mod_id, uint32_t value);
-	QDF_STATUS (*direct_buf_rx_stop_buffer_poisoning)(
-		struct wlan_objmgr_pdev *pdev, uint8_t mod_id);
-};
-#endif /* DIRECT_BUF_RX_ENABLE */
 
 #ifdef FEATURE_WLAN_TDLS
 /* fwd declarations for tdls tx ops */
@@ -872,20 +764,12 @@ struct wlan_lmac_if_dfs_tx_ops {
 /**
  * struct wlan_lmac_if_target_tx_ops - Function pointers to call target
  *                                     functions from other modules.
- * @tgt_is_tgt_type_ar900b:  To check AR900B target type.
- * @tgt_is_tgt_type_ipq4019: To check IPQ4019 target type.
- * @tgt_is_tgt_type_qca9984: To check QCA9984 target type.
- * @tgt_is_tgt_type_qca9888: To check QCA9888 target type.
  * @tgt_is_tgt_type_adrastea: To check QCS40X target type.
  * @tgt_get_tgt_type:        Get target type
  * @tgt_get_tgt_version:     Get target version
  * @tgt_get_tgt_revision:    Get target revision
  */
 struct wlan_lmac_if_target_tx_ops {
-	bool (*tgt_is_tgt_type_ar900b)(uint32_t);
-	bool (*tgt_is_tgt_type_ipq4019)(uint32_t);
-	bool (*tgt_is_tgt_type_qca9984)(uint32_t);
-	bool (*tgt_is_tgt_type_qca9888)(uint32_t);
 	bool (*tgt_is_tgt_type_adrastea)(uint32_t);
 	uint32_t (*tgt_get_tgt_type)(struct wlan_objmgr_psoc *psoc);
 	uint32_t (*tgt_get_tgt_version)(struct wlan_objmgr_psoc *psoc);
@@ -993,10 +877,6 @@ struct wlan_lmac_if_tx_ops {
 	struct wlan_lmac_if_sa_api_tx_ops sa_api_tx_ops;
 #endif
 
-#ifdef WLAN_CFR_ENABLE
-	struct wlan_lmac_if_cfr_tx_ops cfr_tx_ops;
-#endif
-
 #ifdef WLAN_CONV_SPECTRAL_ENABLE
 	struct wlan_lmac_if_sptrl_tx_ops sptrl_tx_ops;
 #endif
@@ -1023,10 +903,6 @@ struct wlan_lmac_if_tx_ops {
 
 #ifdef WLAN_OFFCHAN_TXRX_ENABLE
 	struct wlan_lmac_if_offchan_txrx_ops offchan_txrx_ops;
-#endif
-
-#ifdef DIRECT_BUF_RX_ENABLE
-	struct wlan_lmac_if_direct_buf_rx_tx_ops dbr_tx_ops;
 #endif
 
 #ifdef WLAN_SUPPORT_GREEN_AP
@@ -1306,21 +1182,6 @@ struct wlan_lmac_if_sa_api_rx_ops {
 	uint32_t (*sa_api_get_sa_mode)(struct wlan_objmgr_pdev *pdev);
 	uint32_t (*sa_api_get_beacon_txantenna)(struct wlan_objmgr_pdev *pdev);
 	uint32_t (*sa_api_cwm_action)(struct wlan_objmgr_pdev *pdev);
-};
-#endif
-
-#ifdef WLAN_CFR_ENABLE
-
-/**
- * struct wlan_lmac_if_cfr_rx_ops - CFR south bound rx function pointers
- * @cfr_support_set: Set the CFR support based on FW advert
- * @cfr_info_send: Send cfr info to upper layers
- */
-struct wlan_lmac_if_cfr_rx_ops {
-	void (*cfr_support_set)(struct wlan_objmgr_psoc *psoc, uint32_t value);
-	uint32_t (*cfr_info_send)(struct wlan_objmgr_pdev *pdev, void *head,
-				  size_t hlen, void *data, size_t dlen,
-				  void *tail, size_t tlen);
 };
 #endif
 
@@ -1684,10 +1545,6 @@ struct wlan_lmac_if_rx_ops {
 #endif
 #ifdef WLAN_SA_API_ENABLE
 	struct wlan_lmac_if_sa_api_rx_ops sa_api_rx_ops;
-#endif
-
-#ifdef WLAN_CFR_ENABLE
-	struct wlan_lmac_if_cfr_rx_ops cfr_rx_ops;
 #endif
 
 #ifdef WLAN_CONV_SPECTRAL_ENABLE

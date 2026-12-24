@@ -123,51 +123,6 @@ static struct dfs_bin5pulse dfs_jpn_bin5pulses[] = {
 };
 
 /**
- * dfs_bin5pulse dfs_fcc_bin5pulses_ar900b - FCC BIN5 pulses for AR9300
- *                                           chipsets.
- *
- * WAR : IR 42631
- * Beeliner 2 is tested at -65dbm as opposed to -62 dbm.
- * For FCC/JPN chirping pulses, HW reports RSSI value that is lower by 2dbm
- * when we enable noise floor claibration. This is specially true for
- * frequencies that are greater than center frequency and in VHT80 mode.
- */
-
-static struct dfs_bin5pulse dfs_fcc_bin5pulses_ar900b[] = {
-	{5, 28, 105, 12, 20, 5},
-};
-
-/**
- * dfs_bin5pulse dfs_jpn_bin5pulses_ar900b - JAPAN BIN5 pulses for AR9300
- *                                           chipsets.
- */
-static struct dfs_bin5pulse dfs_jpn_bin5pulses_ar900b[] = {
-	{5, 28, 105, 12, 20, 5},
-};
-
-/**
- * dfs_bin5pulse dfs_fcc_bin5pulses_qca9984 - FCC BIN5 pulses for QCA9984
- *                                            chipsets.
- * WAR : IR-83400
- * Cascade is tested at -65dbm as opposed to -62 dbm.
- * For FCC/JPN chirping pulses, HW reports RSSI value that is significantly
- * lower at left edge especially in HT80_80 mode. Also, duration may be
- * significantly low. This can result in false detection and we may have to
- * raise the threshold.
- */
-static struct dfs_bin5pulse dfs_fcc_bin5pulses_qca9984[] = {
-	{5, 20, 105, 12, 20, 0},
-};
-
-/**
- * dfs_bin5pulse dfs_jpn_bin5pulses_qca9984 - JAPAN BIN5 pulses for QCA9984
- *                                            chipsets.
- */
-static struct dfs_bin5pulse dfs_jpn_bin5pulses_qca9984[] = {
-	{5, 20, 105, 12, 20, 0},
-};
-
-/**
  * dfs_pulse dfs_etsi_radars - ETSI radar table.
  */
 static struct dfs_pulse dfs_etsi_radars[] = {
@@ -271,36 +226,20 @@ static struct dfs_pulse dfs_korea_radars[] = {
 	{3,   1, 3003, 3003, 1, 7,  2,  0,  1, 18,  0, 0, 1,  1000, 0, 43},
 };
 
-#define RSSI_THERSH_AR900B    15
 #define RSSI_THERSH_ADRASTEA  18
 
 /**
  * dfs_assign_fcc_pulse_table() - Assign FCC pulse table
  * @rinfo: Pointer to wlan_dfs_radar_tab_info structure.
- * @target_type: Target type.
- * @tx_ops: target tx ops.
  */
 static inline void dfs_assign_fcc_pulse_table(
-		struct wlan_dfs_radar_tab_info *rinfo,
-		uint32_t target_type,
-		struct wlan_lmac_if_target_tx_ops *tx_ops)
+		struct wlan_dfs_radar_tab_info *rinfo)
 {
 	rinfo->dfs_radars = dfs_fcc_radars;
 	rinfo->numradars = QDF_ARRAY_SIZE(dfs_fcc_radars);
 
-	if (tx_ops->tgt_is_tgt_type_ar900b(target_type) ||
-			tx_ops->tgt_is_tgt_type_ipq4019(target_type)) {
-		rinfo->b5pulses = dfs_fcc_bin5pulses_ar900b;
-		rinfo->numb5radars = QDF_ARRAY_SIZE(dfs_fcc_bin5pulses_ar900b);
-	} else if (tx_ops->tgt_is_tgt_type_qca9984(target_type) ||
-			tx_ops->tgt_is_tgt_type_qca9888(target_type)) {
-		rinfo->b5pulses = dfs_fcc_bin5pulses_qca9984;
-		rinfo->numb5radars =
-			QDF_ARRAY_SIZE(dfs_fcc_bin5pulses_qca9984);
-	} else {
-		rinfo->b5pulses = dfs_fcc_bin5pulses;
-		rinfo->numb5radars = QDF_ARRAY_SIZE(dfs_fcc_bin5pulses);
-	}
+	rinfo->b5pulses = dfs_fcc_bin5pulses;
+	rinfo->numb5radars = QDF_ARRAY_SIZE(dfs_fcc_bin5pulses);
 }
 
 #ifdef DFS_OVERRIDE_RF_THRESHOLD
@@ -338,8 +277,6 @@ void dfs_get_po_radars(struct wlan_dfs *dfs)
 {
 	struct wlan_dfs_radar_tab_info rinfo;
 	struct wlan_objmgr_psoc *psoc;
-	struct wlan_lmac_if_target_tx_ops *tx_ops;
-	int i;
 	uint32_t target_type;
 	int dfsdomain = DFS_FCC_DOMAIN;
 
@@ -359,12 +296,11 @@ void dfs_get_po_radars(struct wlan_dfs *dfs)
 		return;
 	}
 
-	tx_ops = &(psoc->soc_cb.tx_ops.target_tx_ops);
 	switch (dfsdomain) {
 	case DFS_FCC_DOMAIN:
 		dfs_debug(dfs, WLAN_DEBUG_DFS_ALWAYS, "FCC domain");
 		rinfo.dfsdomain = DFS_FCC_DOMAIN;
-		dfs_assign_fcc_pulse_table(&rinfo, target_type, tx_ops);
+		dfs_assign_fcc_pulse_table(&rinfo);
 		break;
 	case DFS_CN_DOMAIN:
 		dfs_info(dfs, WLAN_DEBUG_DFS_ALWAYS,
@@ -430,21 +366,9 @@ void dfs_get_po_radars(struct wlan_dfs *dfs)
 		rinfo.dfs_radars = dfs_mkk4_radars;
 		rinfo.numradars = QDF_ARRAY_SIZE(dfs_mkk4_radars);
 
-		if (tx_ops->tgt_is_tgt_type_ar900b(target_type) ||
-				tx_ops->tgt_is_tgt_type_ipq4019(target_type)) {
-			rinfo.b5pulses = dfs_jpn_bin5pulses_ar900b;
-			rinfo.numb5radars = QDF_ARRAY_SIZE(
-					dfs_jpn_bin5pulses_ar900b);
-		} else if (tx_ops->tgt_is_tgt_type_qca9984(target_type) ||
-				tx_ops->tgt_is_tgt_type_qca9888(target_type)) {
-			rinfo.b5pulses = dfs_jpn_bin5pulses_qca9984;
-			rinfo.numb5radars = QDF_ARRAY_SIZE
-				(dfs_jpn_bin5pulses_qca9984);
-		} else {
-			rinfo.b5pulses = dfs_jpn_bin5pulses;
-			rinfo.numb5radars = QDF_ARRAY_SIZE(
-					dfs_jpn_bin5pulses);
-		}
+		rinfo.b5pulses = dfs_jpn_bin5pulses;
+		rinfo.numb5radars = QDF_ARRAY_SIZE(
+				dfs_jpn_bin5pulses);
 		break;
 	default:
 		dfs_info(dfs, WLAN_DEBUG_DFS_ALWAYS, "UNINIT domain");
@@ -454,26 +378,6 @@ void dfs_get_po_radars(struct wlan_dfs *dfs)
 		rinfo.b5pulses = NULL;
 		rinfo.numb5radars = 0;
 		break;
-	}
-
-	if (tx_ops->tgt_is_tgt_type_ar900b(target_type) ||
-			tx_ops->tgt_is_tgt_type_ipq4019(target_type) ||
-			tx_ops->tgt_is_tgt_type_qca9984(target_type) ||
-			tx_ops->tgt_is_tgt_type_qca9888(target_type)) {
-		/* Beeliner WAR: lower RSSI threshold to improve detection of
-		 * certian radar types
-		 */
-		/* Cascade WAR:
-		 * Cascade can report lower RSSI near the channel boundary then
-		 * expected. It can also report significantly low RSSI at center
-		 * (as low as 16) at center. So we are lowering threshold for
-		 * all types of radar for * Cascade.
-		 * This may increase the possibility of false radar detection.
-		 * IR -- 083703, 083398, 083387
-		 */
-
-		for (i = 0; i < rinfo.numradars; i++)
-			rinfo.dfs_radars[i].rp_rssithresh = RSSI_THERSH_AR900B;
 	}
 
 	dfs_set_adrastea_rf_thrshold(psoc, dfsdomain, target_type, &rinfo);

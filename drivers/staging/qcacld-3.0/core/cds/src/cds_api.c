@@ -69,9 +69,6 @@
 #include <linux/iommu.h>
 #endif
 
-#ifdef QCA_WIFI_QCA8074
-#include <target_if_dp.h>
-#endif
 #include "wlan_mlme_ucfg_api.h"
 #include "cfg_ucfg_api.h"
 #include "wlan_cp_stats_mc_ucfg_api.h"
@@ -101,39 +98,7 @@ struct cds_hang_event_fixed_param {
 	char hang_event_version[HANG_EVENT_VER_LEN];
 } qdf_packed;
 
-#ifdef QCA_WIFI_QCA8074
-static inline int
-cds_send_delba(struct cdp_ctrl_objmgr_psoc *psoc,
-	       uint8_t vdev_id, uint8_t *peer_macaddr,
-	       uint8_t tid, uint8_t reason_code)
-{
-	return wma_dp_send_delba_ind(vdev_id, peer_macaddr, tid, reason_code);
-}
-
-static struct ol_if_ops  dp_ol_if_ops = {
-	.peer_set_default_routing = target_if_peer_set_default_routing,
-	.peer_rx_reorder_queue_setup = target_if_peer_rx_reorder_queue_setup,
-	.peer_rx_reorder_queue_remove = target_if_peer_rx_reorder_queue_remove,
-	.is_hw_dbs_2x2_capable = policy_mgr_is_dp_hw_dbs_2x2_capable,
-	.lro_hash_config = target_if_lro_hash_config,
-	.rx_invalid_peer = wma_rx_invalid_peer_ind,
-	.is_roam_inprogress = wma_is_roam_in_progress,
-	.get_con_mode = cds_get_conparam,
-	.send_delba = cds_send_delba,
-#ifdef DP_MEM_PRE_ALLOC
-	.dp_prealloc_get_context = dp_prealloc_get_context_memory,
-	.dp_prealloc_put_context = dp_prealloc_put_context_memory,
-	.dp_prealloc_get_consistent = dp_prealloc_get_coherent,
-	.dp_prealloc_put_consistent = dp_prealloc_put_coherent,
-	.dp_get_multi_pages = dp_prealloc_get_multi_pages,
-	.dp_put_multi_pages = dp_prealloc_put_multi_pages,
-#endif
-	.dp_rx_get_pending = dp_rx_tm_get_pending,
-    /* TODO: Add any other control path calls required to OL_IF/WMA layer */
-};
-#else
 static struct ol_if_ops  dp_ol_if_ops;
-#endif
 
 static void cds_trigger_recovery_work(void *param);
 
@@ -408,23 +373,11 @@ cds_cdp_update_del_ack_params(struct wlan_objmgr_psoc *psoc,
 {}
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-static inline void
-cds_cdp_update_bundle_params(struct wlan_objmgr_psoc *psoc,
-			     struct txrx_pdev_cfg_param_t *cdp_cfg)
-{
-	cdp_cfg->bundle_timer_value =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_TIMER_VALUE);
-	cdp_cfg->bundle_size =
-		cfg_get(psoc, CFG_DP_HL_BUNDLE_SIZE);
-}
-#else
 static inline void
 cds_cdp_update_bundle_params(struct wlan_objmgr_psoc *psoc,
 			     struct txrx_pdev_cfg_param_t *cdp_cfg)
 {
 }
-#endif
 
 /**
  * cds_cdp_cfg_attach() - attach data path config module
@@ -797,27 +750,12 @@ QDF_STATUS cds_open(struct wlan_objmgr_psoc *psoc)
 		goto err_wma_close;
 	}
 
-	cds_debug("target_type %d 8074:%d 6290:%d 6390: %d 6490: %d 6750: %d",
-		  hdd_ctx->target_type,
-		  TARGET_TYPE_QCA8074,
-		  TARGET_TYPE_QCA6290,
-		  TARGET_TYPE_QCA6390,
-		  TARGET_TYPE_QCA6490,
-		  TARGET_TYPE_QCA6750);
+	cds_debug("target_type %d", hdd_ctx->target_type);
 
-	if (TARGET_TYPE_QCA6290 == hdd_ctx->target_type ||
-	    TARGET_TYPE_QCA6390 == hdd_ctx->target_type ||
-	    TARGET_TYPE_QCA6490 == hdd_ctx->target_type ||
-	    TARGET_TYPE_QCA6750 == hdd_ctx->target_type)
-		gp_cds_context->dp_soc = cdp_soc_attach(LITHIUM_DP,
-			gp_cds_context->hif_context, htcInfo.target_psoc,
-			gp_cds_context->htc_ctx, gp_cds_context->qdf_ctx,
-			&dp_ol_if_ops);
-	else
-		gp_cds_context->dp_soc = cdp_soc_attach(MOB_DRV_LEGACY_DP,
-			gp_cds_context->hif_context, htcInfo.target_psoc,
-			gp_cds_context->htc_ctx, gp_cds_context->qdf_ctx,
-			&dp_ol_if_ops);
+	gp_cds_context->dp_soc = cdp_soc_attach(MOB_DRV_LEGACY_DP,
+		gp_cds_context->hif_context, htcInfo.target_psoc,
+		gp_cds_context->htc_ctx, gp_cds_context->qdf_ctx,
+		&dp_ol_if_ops);
 
 	if (!gp_cds_context->dp_soc) {
 		status = QDF_STATUS_E_FAILURE;
@@ -975,16 +913,6 @@ close:
 	return QDF_STATUS_E_FAILURE;
 }
 
-#ifdef HIF_USB
-static inline void cds_suspend_target(tp_wma_handle wma_handle)
-{
-	QDF_STATUS status;
-	/* Suspend the target and disable interrupt */
-	status = ucfg_pmo_psoc_suspend_target(wma_handle->psoc, 0);
-	if (status)
-		cds_err("Failed to suspend target, status = %d", status);
-}
-#else
 static inline void cds_suspend_target(tp_wma_handle wma_handle)
 {
 	QDF_STATUS status;
@@ -993,7 +921,6 @@ static inline void cds_suspend_target(tp_wma_handle wma_handle)
 	if (status)
 		cds_err("Failed to suspend target, status = %d", status);
 }
-#endif /* HIF_USB */
 
 /**
  * cds_pre_enable() - pre enable cds

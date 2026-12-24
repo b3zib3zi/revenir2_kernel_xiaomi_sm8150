@@ -24,38 +24,6 @@
 #if !defined(_WLAN_HDD_CFR_H)
 #define _WLAN_HDD_CFR_H
 
-#ifdef WLAN_CFR_ENABLE
-
-#define HDD_INVALID_GROUP_ID 16
-#define ENHANCED_CFR_VERSION 2
-
-/**
- * wlan_hdd_cfg80211_peer_cfr_capture_cfg() - configure peer cfr capture
- * @wiphy:    WIPHY structure pointer
- * @wdev:     Wireless device structure pointer
- * @data:     Pointer to the data received
- * @data_len: Length of the data received
- *
- * This function starts CFR capture
- *
- * Return: 0 on success and errno on failure
- */
-int
-wlan_hdd_cfg80211_peer_cfr_capture_cfg(struct wiphy *wiphy,
-				       struct wireless_dev *wdev,
-				       const void *data,
-				       int data_len);
-
-#define FEATURE_CFR_VENDOR_COMMANDS \
-{ \
-	.info.vendor_id = QCA_NL80211_VENDOR_ID, \
-	.info.subcmd = QCA_NL80211_VENDOR_SUBCMD_PEER_CFR_CAPTURE_CFG, \
-	.flags = WIPHY_VENDOR_CMD_NEED_WDEV | \
-			WIPHY_VENDOR_CMD_NEED_NETDEV, \
-	.doit = wlan_hdd_cfg80211_peer_cfr_capture_cfg \
-},
-#else
 #define FEATURE_CFR_VENDOR_COMMANDS
-#endif /* WLAN_CFR_ENABLE */
 #endif /* _WLAN_HDD_CFR_H */
 

@@ -66,26 +66,6 @@ QDF_STATUS target_if_dfs_get_caps(struct wlan_objmgr_pdev *pdev,
 		return QDF_STATUS_E_FAILURE;
 	}
 
-	switch (target_psoc_get_target_type(tgt_psoc_info)) {
-	case TARGET_TYPE_AR900B:
-		break;
-
-	case TARGET_TYPE_IPQ4019:
-		dfs_caps->wlan_chip_is_false_detect = 0;
-		break;
-
-	case TARGET_TYPE_AR9888:
-		dfs_caps->wlan_chip_is_over_sampled = 1;
-		break;
-
-	case TARGET_TYPE_QCA9984:
-	case TARGET_TYPE_QCA9888:
-		dfs_caps->wlan_chip_is_ht160 = 1;
-		break;
-	default:
-		break;
-	}
-
 	return QDF_STATUS_SUCCESS;
 }
 

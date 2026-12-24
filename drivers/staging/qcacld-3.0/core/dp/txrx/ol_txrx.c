@@ -1846,31 +1846,10 @@ static QDF_STATUS ol_txrx_pdev_detach(struct cdp_soc_t *soc_hdl, uint8_t pdev_id
 	return QDF_STATUS_SUCCESS;
 }
 
-#if defined(QCA_HL_NETDEV_FLOW_CONTROL)
-
-/**
- * ol_txrx_vdev_per_vdev_tx_desc_init() - initialise per vdev tx desc count
- * related variables.
- * @vdev: the virtual device object
- *
- * Return: None
- */
-static inline void
-ol_txrx_vdev_per_vdev_tx_desc_init(struct ol_txrx_vdev_t *vdev)
-{
-	qdf_atomic_init(&vdev->tx_desc_count);
-	vdev->tx_desc_limit = 0;
-	vdev->queue_restart_th = 0;
-	vdev->prio_q_paused = 0;
-	vdev->queue_stop_th = 0;
-}
-#else
-
 static inline void
 ol_txrx_vdev_per_vdev_tx_desc_init(struct ol_txrx_vdev_t *vdev)
 {
 }
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 /**
  * ol_txrx_vdev_attach - Allocate and initialize the data object
@@ -2068,7 +2047,7 @@ ol_txrx_set_privacy_filters(ol_txrx_vdev_handle vdev,
 	vdev->num_filters = num;
 }
 
-#if defined(CONFIG_HL_SUPPORT) || defined(QCA_LL_LEGACY_TX_FLOW_CONTROL)
+#ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 
 static void
 ol_txrx_tx_desc_reset_vdev(ol_txrx_vdev_handle vdev)
@@ -2117,7 +2096,7 @@ ol_txrx_tx_desc_reset_vdev(ol_txrx_vdev_handle vdev)
 {
 }
 #endif /* QCA_LL_TX_FLOW_CONTROL_V2 */
-#endif /* CONFIG_HL_SUPPORT */
+#endif
 
 /**
  * ol_txrx_vdev_detach - Deallocate the specified data virtual
@@ -3728,11 +3707,7 @@ static QDF_STATUS ol_txrx_wait_for_pending_tx(int timeout)
 	return QDF_STATUS_SUCCESS;
 }
 
-#ifndef QCA_WIFI_3_0_EMU
 #define SUSPEND_DRAIN_WAIT 500
-#else
-#define SUSPEND_DRAIN_WAIT 3000
-#endif
 
 #ifdef FEATURE_RUNTIME_PM
 /**
@@ -4806,26 +4781,6 @@ ol_txrx_display_stats(struct cdp_soc_t *soc_hdl, uint16_t value,
 	case CDP_WLAN_RX_BUF_DEBUG_STATS:
 		htt_display_rx_buf_debug(pdev->htt_pdev);
 		break;
-#ifdef CONFIG_HL_SUPPORT
-	case CDP_SCHEDULER_STATS:
-		ol_tx_sched_cur_state_display(pdev);
-		ol_tx_sched_stats_display(pdev);
-		break;
-	case CDP_TX_QUEUE_STATS:
-		ol_tx_queue_log_display(pdev);
-		break;
-#ifdef FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL
-	case CDP_CREDIT_STATS:
-		ol_tx_dump_group_credit_stats(pdev);
-		break;
-#endif
-
-#ifdef DEBUG_HL_LOGGING
-	case CDP_BUNDLE_STATS:
-		htt_dump_bundle_stats(pdev->htt_pdev);
-		break;
-#endif
-#endif
 	default:
 		status = QDF_STATUS_E_INVAL;
 		break;
@@ -4867,22 +4822,6 @@ static QDF_STATUS ol_txrx_clear_stats(struct cdp_soc_t *soc_hdl,
 	case CDP_TXRX_DESC_STATS:
 		qdf_nbuf_tx_desc_count_clear();
 		break;
-#ifdef CONFIG_HL_SUPPORT
-	case CDP_SCHEDULER_STATS:
-		ol_tx_sched_stats_clear(pdev);
-		break;
-	case CDP_TX_QUEUE_STATS:
-		ol_tx_queue_log_clear(pdev);
-		break;
-#ifdef FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL
-	case CDP_CREDIT_STATS:
-		ol_tx_clear_group_credit_stats(pdev);
-		break;
-#endif
-	case CDP_BUNDLE_STATS:
-		htt_clear_bundle_stats(pdev->htt_pdev);
-		break;
-#endif
 	default:
 		status = QDF_STATUS_E_INVAL;
 		break;
@@ -6226,9 +6165,6 @@ static struct cdp_cmn_ops ol_ops_cmn = {
 static struct cdp_misc_ops ol_ops_misc = {
 	.set_ibss_vdev_heart_beat_timer =
 		ol_txrx_set_ibss_vdev_heart_beat_timer,
-#ifdef CONFIG_HL_SUPPORT
-	.set_wmm_param = ol_txrx_set_wmm_param,
-#endif /* CONFIG_HL_SUPPORT */
 	.bad_peer_txctl_set_setting = ol_txrx_bad_peer_txctl_set_setting,
 	.bad_peer_txctl_update_threshold =
 		ol_txrx_bad_peer_txctl_update_threshold,
@@ -6257,10 +6193,6 @@ static struct cdp_misc_ops ol_ops_misc = {
 	.pdev_reset_driver_del_ack = ol_tx_pdev_reset_driver_del_ack,
 	.vdev_set_driver_del_ack_enable = ol_tx_vdev_set_driver_del_ack_enable,
 #endif
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-	.vdev_set_bundle_require_flag = ol_tx_vdev_set_bundle_require,
-	.pdev_reset_bundle_require_flag = ol_tx_pdev_reset_bundle_require,
-#endif
 };
 
 static struct cdp_flowctl_ops ol_ops_flowctl = {
@@ -6283,16 +6215,7 @@ static struct cdp_lflowctl_ops ol_ops_l_flowctl = {
 	.vdev_pause = ol_txrx_vdev_pause,
 	.vdev_unpause = ol_txrx_vdev_unpause
 }; /* QCA_LL_LEGACY_TX_FLOW_CONTROL */
-#elif defined(QCA_HL_NETDEV_FLOW_CONTROL)
-static struct cdp_lflowctl_ops ol_ops_l_flowctl = {
-	.register_tx_flow_control = ol_txrx_register_hl_flow_control,
-	.vdev_flush = ol_txrx_vdev_flush,
-	.vdev_pause = ol_txrx_vdev_pause,
-	.vdev_unpause = ol_txrx_vdev_unpause,
-	.set_vdev_os_queue_status = ol_txrx_set_vdev_os_queue_status,
-	.set_vdev_tx_desc_limit = ol_txrx_set_vdev_tx_desc_limit
-};
-#else /* QCA_HL_NETDEV_FLOW_CONTROL */
+#else
 static struct cdp_lflowctl_ops ol_ops_l_flowctl = { };
 #endif
 
@@ -6387,14 +6310,6 @@ static struct cdp_peer_ops ol_ops_peer = {
 	.get_peer_state = ol_txrx_get_peer_state,
 	.update_ibss_add_peer_num_of_vdev =
 		ol_txrx_update_ibss_add_peer_num_of_vdev,
-#if defined(CONFIG_HL_SUPPORT) && defined(FEATURE_WLAN_TDLS)
-	.copy_mac_addr_raw = ol_txrx_copy_mac_addr_raw,
-	.add_last_real_peer = ol_txrx_add_last_real_peer,
-	.is_vdev_restore_last_peer = is_vdev_restore_last_peer,
-	.update_last_real_peer = ol_txrx_update_last_real_peer,
-	.set_tdls_offchan_enabled = ol_txrx_set_tdls_offchan_enabled,
-	.set_peer_as_tdls_peer = ol_txrx_set_peer_as_tdls_peer,
-#endif /* CONFIG_HL_SUPPORT */
 	.peer_detach_force_delete = ol_txrx_peer_detach_force_delete,
 	.peer_flush_frags = ol_txrx_peer_flush_frags,
 };

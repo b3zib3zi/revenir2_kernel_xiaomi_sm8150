@@ -190,17 +190,10 @@
  *
  * </ini>
  */
-#if defined(QCA_WIFI_NAPIER_EMULATION) || defined(QCA_WIFI_QCA6290)
-#define CFG_PREVENT_LINK_DOWN CFG_INI_BOOL( \
-	"gPreventLinkDown", \
-	1, \
-	"Prevent Bus Link Down")
-#else
 #define CFG_PREVENT_LINK_DOWN CFG_INI_BOOL( \
 	"gPreventLinkDown", \
 	0, \
 	"Prevent Bus Link Down")
-#endif /* QCA_WIFI_NAPIER_EMULATION */
 
 /*
  * <ini>

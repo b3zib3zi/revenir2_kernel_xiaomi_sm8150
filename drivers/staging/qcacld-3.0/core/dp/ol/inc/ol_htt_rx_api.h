@@ -890,15 +890,7 @@ void htt_rx_msdu_buff_replenish(htt_pdev_handle pdev);
  *
  * Return: number of buffers actually replenished
  */
-#ifndef CONFIG_HL_SUPPORT
 int htt_rx_msdu_buff_in_order_replenish(htt_pdev_handle pdev, uint32_t num);
-#else
-static inline
-int htt_rx_msdu_buff_in_order_replenish(htt_pdev_handle pdev, uint32_t num)
-{
-	return 0;
-}
-#endif
 
 /**
  * @brief Links list of MSDUs into an single MPDU. Updates RX stats
@@ -919,23 +911,11 @@ int htt_rx_msdu_buff_in_order_replenish(htt_pdev_handle pdev, uint32_t num)
  * @return network buffer handle to the MPDU
  */
 #if defined(FEATURE_MONITOR_MODE_SUPPORT)
-#if !defined(QCA6290_HEADERS_DEF) && !defined(QCA6390_HEADERS_DEF) && \
-    !defined(QCA6490_HEADERS_DEF) && !defined(QCA6750_HEADERS_DEF)
 qdf_nbuf_t
 htt_rx_restitch_mpdu_from_msdus(htt_pdev_handle pdev,
 				qdf_nbuf_t head_msdu,
 				struct ieee80211_rx_status *rx_status,
 				unsigned clone_not_reqd);
-#else
-static inline qdf_nbuf_t
-htt_rx_restitch_mpdu_from_msdus(htt_pdev_handle pdev,
-				qdf_nbuf_t head_msdu,
-				struct ieee80211_rx_status *rx_status,
-				unsigned clone_not_reqd)
-{
-	return NULL;
-}
-#endif
 #endif
 /**
  * @brief Return the sequence number of MPDUs to flush.
@@ -952,22 +932,11 @@ htt_rx_frag_ind_flush_seq_num_range(htt_pdev_handle pdev,
 				    qdf_nbuf_t rx_frag_ind_msg,
 				    uint16_t *seq_num_start, uint16_t *seq_num_end);
 
-#ifdef CONFIG_HL_SUPPORT
-/**
- * htt_rx_msdu_rx_desc_size_hl() - Return the HL rx desc size
- * @pdev: the HTT instance the rx data was received on.
- * @msdu_desc: the hl rx desc pointer
- *
- * Return: HL rx desc size
- */
-uint16_t htt_rx_msdu_rx_desc_size_hl(htt_pdev_handle pdev, void *msdu_desc);
-#else
 static inline
 uint16_t htt_rx_msdu_rx_desc_size_hl(htt_pdev_handle pdev, void *msdu_desc)
 {
 	return 0;
 }
-#endif
 
 /**
  * @brief populates vowext stats by processing RX desc.

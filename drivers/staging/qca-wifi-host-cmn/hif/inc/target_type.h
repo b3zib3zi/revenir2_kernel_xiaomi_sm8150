@@ -32,45 +32,6 @@ extern "C" {
  */
 /* For Adrastea target */
 #define TARGET_TYPE_ADRASTEA  19
-#ifndef TARGET_TYPE_QCA8074
-#define TARGET_TYPE_QCA8074   20
-#endif
-#ifndef TARGET_TYPE_QCA6290
-#define TARGET_TYPE_QCA6290   21
-#endif
-#ifndef TARGET_TYPE_QCN7605
-#define TARGET_TYPE_QCN7605   22
-#endif
-#ifndef TARGET_TYPE_QCA6390
-#define TARGET_TYPE_QCA6390   23
-#endif
-#ifndef TARGET_TYPE_QCA8074V2
-#define TARGET_TYPE_QCA8074V2 24
-#endif
-/* For Cypress */
-#ifndef TARGET_TYPE_QCA6018
-#define TARGET_TYPE_QCA6018      25
-#endif
-#ifndef TARGET_TYPE_QCN9000
-#define TARGET_TYPE_QCN9000      26
-#endif
-/* HastingsPrime */
-#ifndef TARGET_TYPE_QCA6490
-#define TARGET_TYPE_QCA6490   27
-#endif
-
-/* Moselle */
-#ifndef TARGET_TYPE_QCA6750
-#define TARGET_TYPE_QCA6750 28
-#endif
-
-#ifndef TARGET_TYPE_QCA5018
-#define TARGET_TYPE_QCA5018   29
-#endif
-
-#ifndef TARGET_TYPE_QCN6122
-#define TARGET_TYPE_QCN6122   30
-#endif
 
 #ifdef __cplusplus
 }

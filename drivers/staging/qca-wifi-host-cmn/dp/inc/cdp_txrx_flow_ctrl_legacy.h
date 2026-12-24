@@ -26,59 +26,6 @@
 #include <cdp_txrx_mob_def.h>
 #include "cdp_txrx_handle.h"
 
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-
-/**
- * cdp_hl_fc_register() - Register HL flow control callback.
- * @soc: data path soc handle
- * @pdev_id: datapath pdev identifier
- * @flowcontrol: callback function pointer to stop/start OS netdev queues
- *
- * Register flow control callback.
- *
- * Returns: 0 for success
- */
-static inline int
-cdp_hl_fc_register(ol_txrx_soc_handle soc, uint8_t pdev_id,
-		   tx_pause_callback flowcontrol)
-{
-	if (!soc || !soc->ops) {
-		QDF_TRACE(QDF_MODULE_ID_DP, QDF_TRACE_LEVEL_DEBUG,
-			  "%s invalid instance", __func__);
-		QDF_BUG(0);
-		return -EINVAL;
-	}
-
-	if (!soc->ops->l_flowctl_ops ||
-	    !soc->ops->l_flowctl_ops->register_tx_flow_control)
-		return -EINVAL;
-
-	return soc->ops->l_flowctl_ops->register_tx_flow_control(soc, pdev_id,
-								 flowcontrol);
-}
-
-static inline int cdp_hl_fc_set_td_limit(ol_txrx_soc_handle soc,
-					 uint8_t vdev_id, uint32_t chan_freq)
-{
-	if (!soc->ops->l_flowctl_ops->set_vdev_tx_desc_limit)
-		return 0;
-
-	return soc->ops->l_flowctl_ops->set_vdev_tx_desc_limit(soc, vdev_id,
-							       chan_freq);
-}
-
-static inline int cdp_hl_fc_set_os_queue_status(ol_txrx_soc_handle soc,
-						uint8_t vdev_id,
-					    enum netif_action_type action)
-{
-	if (!soc->ops->l_flowctl_ops->set_vdev_os_queue_status)
-		return -EINVAL;
-
-	return soc->ops->l_flowctl_ops->set_vdev_os_queue_status(soc,
-								 vdev_id,
-								 action);
-}
-#else
 static inline int
 cdp_hl_fc_register(ol_txrx_soc_handle soc, uint8_t pdev_id,
 		   tx_pause_callback flowcontrol)
@@ -98,8 +45,6 @@ static inline int cdp_hl_fc_set_os_queue_status(ol_txrx_soc_handle soc,
 {
 	return 0;
 }
-
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 
 #ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 /**

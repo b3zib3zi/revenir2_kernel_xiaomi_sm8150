@@ -68,10 +68,6 @@
 #include <wlan_cp_stats_utils_api.h>
 #endif
 
-#ifdef WLAN_CFR_ENABLE
-#include <wlan_cfr_utils_api.h>
-#endif
-
 #ifdef FEATURE_COEX
 #include <wlan_coex_utils_api.h>
 #endif
@@ -90,27 +86,6 @@
 
 spectral_pdev_open_handler dispatcher_spectral_pdev_open_handler_cb;
 
-#ifdef WLAN_CFR_ENABLE
-static QDF_STATUS dispatcher_init_cfr(void)
-{
-	return wlan_cfr_init();
-}
-
-static QDF_STATUS dispatcher_deinit_cfr(void)
-{
-	return wlan_cfr_deinit();
-}
-
-static QDF_STATUS dispatcher_cfr_pdev_open(struct wlan_objmgr_pdev *pdev)
-{
-	return wlan_cfr_pdev_open(pdev);
-}
-
-static QDF_STATUS dispatcher_cfr_pdev_close(struct wlan_objmgr_pdev *pdev)
-{
-	return wlan_cfr_pdev_close(pdev);
-}
-#else
 static QDF_STATUS dispatcher_init_cfr(void)
 {
 	return QDF_STATUS_SUCCESS;
@@ -130,8 +105,6 @@ static QDF_STATUS dispatcher_cfr_pdev_close(struct wlan_objmgr_pdev *pdev)
 {
 	return QDF_STATUS_SUCCESS;
 }
-
-#endif
 
 #ifdef QCA_SUPPORT_CP_STATS
 static QDF_STATUS dispatcher_init_cp_stats(void)
@@ -612,29 +585,6 @@ static QDF_STATUS dispatcher_spectral_deinit(void)
 }
 #endif
 
-#ifdef DIRECT_BUF_RX_ENABLE
-static QDF_STATUS dispatcher_dbr_psoc_enable(struct wlan_objmgr_psoc *psoc)
-{
-	struct wlan_lmac_if_tx_ops *tx_ops;
-
-	tx_ops = wlan_psoc_get_lmac_if_txops(psoc);
-	if (tx_ops->dbr_tx_ops.direct_buf_rx_register_events)
-		return tx_ops->dbr_tx_ops.direct_buf_rx_register_events(psoc);
-
-	return QDF_STATUS_SUCCESS;
-}
-
-static QDF_STATUS dispatcher_dbr_psoc_disable(struct wlan_objmgr_psoc *psoc)
-{
-	struct wlan_lmac_if_tx_ops *tx_ops;
-
-	tx_ops = wlan_psoc_get_lmac_if_txops(psoc);
-	if (tx_ops->dbr_tx_ops.direct_buf_rx_unregister_events)
-		return tx_ops->dbr_tx_ops.direct_buf_rx_unregister_events(psoc);
-
-	return QDF_STATUS_SUCCESS;
-}
-#else
 static QDF_STATUS dispatcher_dbr_psoc_enable(struct wlan_objmgr_psoc *psoc)
 {
 	return QDF_STATUS_SUCCESS;
@@ -644,7 +594,6 @@ static QDF_STATUS dispatcher_dbr_psoc_disable(struct wlan_objmgr_psoc *psoc)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif /* DIRECT_BUF_RX_ENABLE */
 
 #ifdef WLAN_SUPPORT_GREEN_AP
 static QDF_STATUS dispatcher_green_ap_init(void)

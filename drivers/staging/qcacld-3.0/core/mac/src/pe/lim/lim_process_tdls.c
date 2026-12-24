@@ -1017,44 +1017,6 @@ static void populate_dotf_tdls_vht_aid(struct mac_context *mac, uint32_t selfDot
 	}
 }
 
-#ifdef CONFIG_HL_SUPPORT
-
-/**
- * wma_tx_frame_with_tx_complete_send() - Send tx frames on Direct link or AP link
- *				       depend on reason code
- * @mac: pointer to MAC Sirius parameter structure
- * @pPacket: pointer to mgmt packet
- * @nBytes: number of bytes to send
- * @tid:tid value for AC
- * @pFrame: pointer to tdls frame
- * @smeSessionId:session id
- * @flag: tdls flag
- *
- * Send TDLS Teardown frame on Direct link or AP link, depends on reason code.
- *
- * Return: None
- */
-static inline QDF_STATUS
-wma_tx_frame_with_tx_complete_send(struct mac_context *mac, void *pPacket,
-				uint16_t nBytes,
-				uint8_t tid,
-				uint8_t *pFrame,
-				uint8_t smeSessionId, bool flag)
-{
-	return wma_tx_frameWithTxComplete(mac, pPacket,
-					  (uint16_t) nBytes,
-					  TXRX_FRM_802_11_DATA,
-					  ANI_TXDIR_TODS,
-					  tid,
-					  lim_tx_complete, pFrame,
-					  lim_mgmt_tdls_tx_complete,
-					  HAL_USE_BD_RATE2_FOR_MANAGEMENT_FRAME
-					  | HAL_USE_PEER_STA_REQUESTED_MASK,
-					  smeSessionId, flag, 0,
-					  RATEID_DEFAULT);
-}
-#else
-
 static inline QDF_STATUS
 wma_tx_frame_with_tx_complete_send(struct mac_context *mac, void *pPacket,
 				uint16_t nBytes,
@@ -1074,7 +1036,6 @@ wma_tx_frame_with_tx_complete_send(struct mac_context *mac, void *pPacket,
 					  smeSessionId, false, 0,
 					  RATEID_DEFAULT);
 }
-#endif
 
 void lim_set_tdls_flags(struct roam_offload_synch_ind *roam_sync_ind_ptr,
 		   struct pe_session *ft_session_ptr)

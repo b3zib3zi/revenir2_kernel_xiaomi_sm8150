@@ -89,9 +89,6 @@ static bool target_if_is_dfs_3(uint32_t target_type)
 	bool is_dfs_3;
 
 	switch (target_type) {
-	case TARGET_TYPE_AR6320:
-		is_dfs_3 = false;
-		break;
 	case TARGET_TYPE_ADRASTEA:
 		is_dfs_3 = true;
 		break;

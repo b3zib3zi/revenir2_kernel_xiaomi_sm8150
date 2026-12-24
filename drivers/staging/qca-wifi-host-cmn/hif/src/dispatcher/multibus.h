@@ -106,134 +106,15 @@ static inline int hif_snoc_get_context_size(void)
 }
 #endif /* HIF_SNOC */
 
-#ifdef HIF_PCI
-QDF_STATUS hif_initialize_pci_ops(struct hif_softc *hif_sc);
-int hif_pci_get_context_size(void);
-#else
-static inline QDF_STATUS hif_initialize_pci_ops(struct hif_softc *hif_sc)
-{
-	HIF_ERROR("%s: not supported", __func__);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-/**
- * hif_pci_get_context_size() - dummy when pci isn't supported
- *
- * Return: 0 as an invalid size to indicate no support
- */
-static inline int hif_pci_get_context_size(void)
-{
-	return 0;
-}
-#endif /* HIF_PCI */
-
-#ifdef HIF_IPCI
-/**
- * hif_initialize_ipci_ops() - initialize the pci ops
- * @hif_sc: pointer to hif context
- *
- * Return: QDF_STATUS_SUCCESS
- */
-QDF_STATUS hif_initialize_ipci_ops(struct hif_softc *hif_sc);
-
-/**
- * hif_ipci_get_context_size() - return the size of the ipci context
- *
- * Return the size of the context.  (0 for invalid bus)
- */
-int hif_ipci_get_context_size(void);
-#else
-static inline QDF_STATUS hif_initialize_ipci_ops(struct hif_softc *hif_sc)
-{
-	HIF_ERROR("%s: not supported", __func__);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-
-/**
- * hif_ipci_get_context_size() - dummy when ipci isn't supported
- *
- * Return: 0 as an invalid size to indicate no support
- */
-static inline int hif_ipci_get_context_size(void)
-{
-	return 0;
-}
-#endif /* HIF_IPCI */
-
-#ifdef HIF_AHB
-QDF_STATUS hif_initialize_ahb_ops(struct hif_bus_ops *bus_ops);
-int hif_ahb_get_context_size(void);
-#else
-/**
- * hif_initialize_ahb_ops() - dummy for when ahb not supported
- *
- * Return: QDF_STATUS_E_NOSUPPORT
- */
-static inline QDF_STATUS hif_initialize_ahb_ops(struct hif_bus_ops *bus_ops)
-{
-	HIF_ERROR("%s: not supported", __func__);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-
-/**
- * hif_ahb_get_context_size() - dummy for when ahb not supported
- *
- * Return: 0 as an invalid size to indicate no support
- */
-static inline int hif_ahb_get_context_size(void)
-{
-	return 0;
-}
-#endif
-
-#ifdef HIF_SDIO
-QDF_STATUS hif_initialize_sdio_ops(struct hif_softc *hif_sc);
-int hif_sdio_get_context_size(void);
-#else
 /**
  * hif_initialize_sdio_ops() - dummy for when sdio not supported
  *
  * Return: QDF_STATUS_E_NOSUPPORT
  */
 
-static inline QDF_STATUS hif_initialize_sdio_ops(struct hif_softc *hif_sc)
-{
-	HIF_ERROR("%s: not supported", __func__);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-
-/**
- * hif_sdio_get_context_size() - dummy when sdio isn't supported
- *
- * Return: 0 as an invalid size to indicate no support
- */
-static inline int hif_sdio_get_context_size(void)
-{
-	return 0;
-}
-#endif /* HIF_SDIO */
-
 int hif_grp_irq_configure(struct hif_softc *hif_sc,
 			  struct hif_exec_context *hif_exec);
 void hif_grp_irq_deconfigure(struct hif_softc *hif_sc);
-#ifdef HIF_USB
-QDF_STATUS hif_initialize_usb_ops(struct hif_bus_ops *bus_ops);
-int hif_usb_get_context_size(void);
-#else
-static inline QDF_STATUS hif_initialize_usb_ops(struct hif_bus_ops *bus_ops)
-{
-	HIF_ERROR("%s: not supported", __func__);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-/**
- * hif_usb_get_context_size() - dummy when usb isn't supported
- *
- * Return: 0 as an invalid size to indicate no support
- */
-static inline int hif_usb_get_context_size(void)
-{
-	return 0;
-}
-#endif /* HIF_USB */
 
 /**
  * hif_config_irq_affinity() - Set IRQ affinity for WLAN IRQs

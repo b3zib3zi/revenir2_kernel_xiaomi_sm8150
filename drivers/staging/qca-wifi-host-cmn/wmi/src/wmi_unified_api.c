@@ -859,18 +859,6 @@ QDF_STATUS wmi_unified_csa_offload_enable(wmi_unified_t wmi_handle,
 	return QDF_STATUS_E_FAILURE;
 }
 
-#ifdef WLAN_FEATURE_CIF_CFR
-QDF_STATUS
-wmi_unified_oem_dma_ring_cfg(wmi_unified_t wmi_handle,
-			     wmi_oem_dma_ring_cfg_req_fixed_param *cfg)
-{
-	if (wmi_handle->ops->send_oem_dma_cfg_cmd)
-		return wmi_handle->ops->send_oem_dma_cfg_cmd(wmi_handle, cfg);
-
-	return QDF_STATUS_E_FAILURE;
-}
-#endif
-
 QDF_STATUS wmi_unified_start_oem_data_cmd(wmi_unified_t wmi_handle,
 					  uint32_t data_len,
 					  uint8_t *data)

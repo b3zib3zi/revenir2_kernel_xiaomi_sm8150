@@ -371,18 +371,13 @@ struct htt_pdev_t {
 		bool smmu_map;
 	} rx_ring;
 
-#ifndef CONFIG_HL_SUPPORT
 	struct {
 		qdf_atomic_t fill_cnt;          /* # of buffers in pool */
 		qdf_atomic_t refill_low_mem;    /* if set refill the ring */
 		qdf_nbuf_t *netbufs_ring;
 		qdf_spinlock_t rx_buff_pool_lock;
 	} rx_buff_pool;
-#endif
 
-#ifdef CONFIG_HL_SUPPORT
-	int rx_desc_size_hl;
-#endif
 	long rx_fw_desc_offset;
 	int rx_mpdu_range_offset_words;
 	int rx_ind_msdu_byte_idx;
@@ -414,9 +409,6 @@ struct htt_pdev_t {
 	struct {
 		int htc_err_cnt;
 	} stats;
-#ifdef CONFIG_HL_SUPPORT
-	int cur_seq_num_hl;
-#endif
 	struct htt_tx_mgmt_desc_ctxt tx_mgmt_desc_ctxt;
 	struct targetdef_s *targetdef;
 	struct ce_reg_def *target_ce_def;

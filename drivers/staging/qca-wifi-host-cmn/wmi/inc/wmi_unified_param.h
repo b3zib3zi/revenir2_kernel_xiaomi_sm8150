@@ -36,11 +36,7 @@
 #define QOS_CONTROL_LEN 2
 
 #define WMI_MAC_MAX_SSID_LENGTH              32
-#ifndef CONFIG_HL_SUPPORT
 #define mgmt_tx_dl_frm_len 64
-#else
-#define mgmt_tx_dl_frm_len 1532
-#endif
 #define WMI_SMPS_MASK_LOWER_16BITS 0xFF
 #define WMI_SMPS_MASK_UPPER_3BITS 0x7
 #define WMI_SMPS_PARAM_VALUE_S 29
@@ -6609,29 +6605,10 @@ typedef struct {
 	WMI_HOST_RTT_ERROR_INDICATOR reject_reason;
 } wmi_host_rtt_error_report_event;
 
-#if defined(AR9888)
-typedef enum {
-	WMI_HOST_PROF_CPU_IDLE,
-	WMI_HOST_PROF_PPDU_PROC,
-	WMI_HOST_PROF_PPDU_POST,
-	WMI_HOST_PROF_HTT_TX_INPUT,
-	WMI_HOST_PROF_MSDU_ENQ,
-	WMI_HOST_PROF_PPDU_POST_HAL,
-	WMI_HOST_PROF_COMPUTE_TX_TIME,
-
-	/* Add new ID's above this. */
-	WMI_HOST_PROF_MAX_ID,
-} wmi_host_profile_id_t;
-#endif
-
 #define WMI_HOST_WLAN_PROFILE_MAX_HIST	3
 #define WMI_HOST_WLAN_PROFILE_MAX_BIN_CNT 32
 
-#if defined(AR9888)
-#define WMI_HOST_MAX_PROFILE	WMI_HOST_PROF_MAX_ID
-#else
 #define WMI_HOST_MAX_PROFILE	WMI_HOST_WLAN_PROFILE_MAX_BIN_CNT
-#endif
 
 /**
  * struct wmi_host_wlan_profile - Host profile param

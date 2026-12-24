@@ -149,36 +149,6 @@ uint32_t lmac_get_tgt_revision(struct wlan_objmgr_psoc *psoc)
 }
 qdf_export_symbol(lmac_get_tgt_revision);
 
-bool lmac_is_target_ar900b(struct wlan_objmgr_psoc *psoc)
-{
-	struct target_psoc_info *tgt_hdl;
-	uint32_t target_type;
-
-	if (!psoc) {
-		target_if_err("psoc is null\n");
-		return false;
-	}
-
-	tgt_hdl = wlan_psoc_get_tgt_if_handle(psoc);
-	if (!tgt_hdl) {
-		target_if_err("target_psoc_info is null");
-		return false;
-	}
-	target_type = tgt_hdl->info.target_type;
-
-	switch (target_type) {
-	case TARGET_TYPE_AR900B:
-	case TARGET_TYPE_QCA9984:
-	case TARGET_TYPE_IPQ4019:
-	case TARGET_TYPE_QCA9888:
-		return true;
-	default:
-		return false;
-	}
-	return false;
-}
-qdf_export_symbol(lmac_is_target_ar900b);
-
 struct wmi_unified *lmac_get_wmi_hdl(struct wlan_objmgr_psoc *psoc)
 {
 	struct target_psoc_info *tgt_hdl;

@@ -30,8 +30,7 @@
 #include <a_debug.h>
 #include "hif_main.h"
 #include "hif_hw_version.h"
-#if (defined(HIF_PCI) || defined(HIF_SNOC) || defined(HIF_AHB) || \
-     defined(HIF_IPCI))
+#ifdef HIF_SNOC
 #include "ce_tasklet.h"
 #include "ce_api.h"
 #endif
@@ -39,9 +38,6 @@
 #include "qdf_status.h"
 #include "hif_debug.h"
 #include "mp_dev.h"
-#if defined(QCA_WIFI_QCA8074) || defined(QCA_WIFI_QCA6018)
-#include "hal_api.h"
-#endif
 #include "hif_napi.h"
 #include "hif_unit_test_suspend_i.h"
 #include "qdf_module.h"
@@ -170,32 +166,10 @@ bool hif_can_suspend_link(struct hif_opaque_softc *hif_ctx)
 uint32_t hif_hia_item_address(uint32_t target_type, uint32_t item_offset)
 {
 	switch (target_type) {
-	case TARGET_TYPE_AR6002:
-		return AR6002_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_AR6003:
-		return AR6003_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_AR6004:
-		return AR6004_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_AR6006:
-		return AR6006_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_AR9888:
-		return AR9888_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_AR6320:
-	case TARGET_TYPE_AR6320V2:
-		return AR6320_HOST_INTEREST_ADDRESS + item_offset;
 	case TARGET_TYPE_ADRASTEA:
 		/* ADRASTEA doesn't have a host interest address */
 		ASSERT(0);
 		return 0;
-	case TARGET_TYPE_AR900B:
-		return AR900B_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_QCA9984:
-		return QCA9984_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_QCA9888:
-		return QCA9888_HOST_INTEREST_ADDRESS + item_offset;
-	case TARGET_TYPE_IPQ4019:
-		return IPQ4019_HOST_INTEREST_ADDRESS + item_offset;
-
 	default:
 		ASSERT(0);
 		return 0;
@@ -257,61 +231,6 @@ qdf_export_symbol(hif_save_htc_htt_config_endpoint);
 
 static const struct qwlan_hw qwlan_hw_list[] = {
 	{
-		.id = AR6320_REV1_VERSION,
-		.subid = 0,
-		.name = "QCA6174_REV1",
-	},
-	{
-		.id = AR6320_REV1_1_VERSION,
-		.subid = 0x1,
-		.name = "QCA6174_REV1_1",
-	},
-	{
-		.id = AR6320_REV1_3_VERSION,
-		.subid = 0x2,
-		.name = "QCA6174_REV1_3",
-	},
-	{
-		.id = AR6320_REV2_1_VERSION,
-		.subid = 0x4,
-		.name = "QCA6174_REV2_1",
-	},
-	{
-		.id = AR6320_REV2_1_VERSION,
-		.subid = 0x5,
-		.name = "QCA6174_REV2_2",
-	},
-	{
-		.id = AR6320_REV3_VERSION,
-		.subid = 0x6,
-		.name = "QCA6174_REV2.3",
-	},
-	{
-		.id = AR6320_REV3_VERSION,
-		.subid = 0x8,
-		.name = "QCA6174_REV3",
-	},
-	{
-		.id = AR6320_REV3_VERSION,
-		.subid = 0x9,
-		.name = "QCA6174_REV3_1",
-	},
-	{
-		.id = AR6320_REV3_2_VERSION,
-		.subid = 0xA,
-		.name = "AR6320_REV3_2_VERSION",
-	},
-	{
-		.id = QCA6390_V1,
-		.subid = 0x0,
-		.name = "QCA6390_V1",
-	},
-	{
-		.id = QCA6490_V1,
-		.subid = 0x0,
-		.name = "QCA6490_V1",
-	},
-	{
 		.id = WCN3990_v1,
 		.subid = 0x0,
 		.name = "WCN3990_V1",
@@ -330,16 +249,6 @@ static const struct qwlan_hw qwlan_hw_list[] = {
 		.id = WCN3998,
 		.subid = 0x0,
 		.name = "WCN3998",
-	},
-	{
-		.id = QCA9379_REV1_VERSION,
-		.subid = 0xC,
-		.name = "QCA9379_REV1",
-	},
-	{
-		.id = QCA9379_REV1_VERSION,
-		.subid = 0xD,
-		.name = "QCA9379_REV1_1",
 	}
 };
 
@@ -387,10 +296,6 @@ void hif_get_hw_info(struct hif_opaque_softc *scn, u32 *version, u32 *revision,
 			const char **target_name)
 {
 	struct hif_target_info *info = hif_get_target_info_handle(scn);
-	struct hif_softc *sc = HIF_GET_SOFTC(scn);
-
-	if (sc->bus_type == QDF_BUS_TYPE_USB)
-		hif_usb_get_hw_info(sc);
 
 	*version = info->target_version;
 	*revision = info->target_revision;
@@ -742,28 +647,10 @@ static inline int hif_get_num_active_grp_tasklets(struct hif_softc *scn)
 	return qdf_atomic_read(&scn->active_grp_tasklet_cnt);
 }
 
-#if (defined(QCA_WIFI_QCA8074) || defined(QCA_WIFI_QCA6018) || \
-	defined(QCA_WIFI_QCA6290) || defined(QCA_WIFI_QCA6390) || \
-	defined(QCA_WIFI_QCN9000) || defined(QCA_WIFI_QCA6490) || \
-	defined(QCA_WIFI_QCA6750) || defined(QCA_WIFI_QCA5018))
-/**
- * hif_get_num_pending_work() - get the number of entries in
- *		the workqueue pending to be completed.
- * @scn: HIF context
- *
- * Returns: the number of tasklets which are active
- */
-static inline int hif_get_num_pending_work(struct hif_softc *scn)
-{
-	return hal_get_reg_write_pending_work(scn->hal_soc);
-}
-#else
-
 static inline int hif_get_num_pending_work(struct hif_softc *scn)
 {
 	return 0;
 }
-#endif
 
 QDF_STATUS hif_try_complete_tasks(struct hif_softc *scn)
 {
@@ -786,33 +673,6 @@ QDF_STATUS hif_try_complete_tasks(struct hif_softc *scn)
 	return QDF_STATUS_SUCCESS;
 }
 
-#if (defined(QCA_WIFI_QCA8074) || defined(QCA_WIFI_QCA6018) || \
-     defined(QCA_WIFI_QCA6290) || defined(QCA_WIFI_QCA6390) || \
-     defined(QCA_WIFI_QCN9000) || defined(QCA_WIFI_QCA6490) || \
-     defined(QCA_WIFI_QCA6750))
-static QDF_STATUS hif_hal_attach(struct hif_softc *scn)
-{
-	if (ce_srng_based(scn)) {
-		scn->hal_soc = hal_attach(
-					hif_softc_to_hif_opaque_softc(scn),
-					scn->qdf_dev);
-		if (!scn->hal_soc)
-			return QDF_STATUS_E_FAILURE;
-	}
-
-	return QDF_STATUS_SUCCESS;
-}
-
-static QDF_STATUS hif_hal_detach(struct hif_softc *scn)
-{
-	if (ce_srng_based(scn)) {
-		hal_detach(scn->hal_soc);
-		scn->hal_soc = NULL;
-	}
-
-	return QDF_STATUS_SUCCESS;
-}
-#else
 static QDF_STATUS hif_hal_attach(struct hif_softc *scn)
 {
 	return QDF_STATUS_SUCCESS;
@@ -822,7 +682,6 @@ static QDF_STATUS hif_hal_detach(struct hif_softc *scn)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif
 
 /**
  * hif_enable(): hif_enable
@@ -1041,169 +900,6 @@ void hif_read_phy_mem_base(struct hif_softc *scn, qdf_dma_addr_t *phy_mem_base)
 	*phy_mem_base = scn->mem_pa;
 }
 qdf_export_symbol(hif_read_phy_mem_base);
-
-/**
- * hif_get_device_type(): hif_get_device_type
- * @device_id: device_id
- * @revision_id: revision_id
- * @hif_type: returned hif_type
- * @target_type: returned target_type
- *
- * Return: int
- */
-int hif_get_device_type(uint32_t device_id,
-			uint32_t revision_id,
-			uint32_t *hif_type, uint32_t *target_type)
-{
-	int ret = 0;
-
-	switch (device_id) {
-	case ADRASTEA_DEVICE_ID_P2_E12:
-
-		*hif_type = HIF_TYPE_ADRASTEA;
-		*target_type = TARGET_TYPE_ADRASTEA;
-		break;
-
-	case AR9888_DEVICE_ID:
-		*hif_type = HIF_TYPE_AR9888;
-		*target_type = TARGET_TYPE_AR9888;
-		break;
-
-	case AR6320_DEVICE_ID:
-		switch (revision_id) {
-		case AR6320_FW_1_1:
-		case AR6320_FW_1_3:
-			*hif_type = HIF_TYPE_AR6320;
-			*target_type = TARGET_TYPE_AR6320;
-			break;
-
-		case AR6320_FW_2_0:
-		case AR6320_FW_3_0:
-		case AR6320_FW_3_2:
-			*hif_type = HIF_TYPE_AR6320V2;
-			*target_type = TARGET_TYPE_AR6320V2;
-			break;
-
-		default:
-			HIF_ERROR("%s: error - dev_id = 0x%x, rev_id = 0x%x",
-				   __func__, device_id, revision_id);
-			ret = -ENODEV;
-			goto end;
-		}
-		break;
-
-	case AR9887_DEVICE_ID:
-		*hif_type = HIF_TYPE_AR9888;
-		*target_type = TARGET_TYPE_AR9888;
-		HIF_INFO(" *********** AR9887 **************");
-		break;
-
-	case QCA9984_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA9984;
-		*target_type = TARGET_TYPE_QCA9984;
-		HIF_INFO(" *********** QCA9984 *************");
-		break;
-
-	case QCA9888_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA9888;
-		*target_type = TARGET_TYPE_QCA9888;
-		HIF_INFO(" *********** QCA9888 *************");
-		break;
-
-	case AR900B_DEVICE_ID:
-		*hif_type = HIF_TYPE_AR900B;
-		*target_type = TARGET_TYPE_AR900B;
-		HIF_INFO(" *********** AR900B *************");
-		break;
-
-	case IPQ4019_DEVICE_ID:
-		*hif_type = HIF_TYPE_IPQ4019;
-		*target_type = TARGET_TYPE_IPQ4019;
-		HIF_INFO(" *********** IPQ4019  *************");
-		break;
-
-	case QCA8074_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA8074;
-		*target_type = TARGET_TYPE_QCA8074;
-		HIF_INFO(" *********** QCA8074  *************\n");
-		break;
-
-	case QCA6290_EMULATION_DEVICE_ID:
-	case QCA6290_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA6290;
-		*target_type = TARGET_TYPE_QCA6290;
-		HIF_INFO(" *********** QCA6290EMU *************\n");
-		break;
-
-	case QCN9000_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCN9000;
-		*target_type = TARGET_TYPE_QCN9000;
-		HIF_INFO(" *********** QCN9000 *************\n");
-		break;
-
-	case QCN7605_DEVICE_ID:
-	case QCN7605_COMPOSITE:
-	case QCN7605_STANDALONE:
-	case QCN7605_STANDALONE_V2:
-	case QCN7605_COMPOSITE_V2:
-		*hif_type = HIF_TYPE_QCN7605;
-		*target_type = TARGET_TYPE_QCN7605;
-		HIF_INFO(" *********** QCN7605 *************\n");
-		break;
-
-	case QCA6390_DEVICE_ID:
-	case QCA6390_EMULATION_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA6390;
-		*target_type = TARGET_TYPE_QCA6390;
-		HIF_INFO(" *********** QCA6390 *************\n");
-		break;
-
-	case QCA6490_DEVICE_ID:
-	case QCA6490_EMULATION_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA6490;
-		*target_type = TARGET_TYPE_QCA6490;
-		HIF_INFO(" *********** QCA6490 *************\n");
-		break;
-
-	case QCA6750_DEVICE_ID:
-	case QCA6750_EMULATION_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA6750;
-		*target_type = TARGET_TYPE_QCA6750;
-		HIF_INFO(" *********** QCA6750 *************\n");
-		break;
-
-	case QCA8074V2_DEVICE_ID:
-		*hif_type = HIF_TYPE_QCA8074V2;
-		*target_type = TARGET_TYPE_QCA8074V2;
-		HIF_INFO(" *********** QCA8074V2 *************\n");
-		break;
-
-	case QCA6018_DEVICE_ID:
-	case RUMIM2M_DEVICE_ID_NODE0:
-	case RUMIM2M_DEVICE_ID_NODE1:
-	case RUMIM2M_DEVICE_ID_NODE2:
-	case RUMIM2M_DEVICE_ID_NODE3:
-	case RUMIM2M_DEVICE_ID_NODE4:
-	case RUMIM2M_DEVICE_ID_NODE5:
-		*hif_type = HIF_TYPE_QCA6018;
-		*target_type = TARGET_TYPE_QCA6018;
-		HIF_INFO(" *********** QCA6018 *************\n");
-		break;
-
-	default:
-		HIF_ERROR("%s: Unsupported device ID = 0x%x!",
-			  __func__, device_id);
-		ret = -ENODEV;
-		break;
-	}
-
-	if (*target_type == TARGET_TYPE_UNKNOWN) {
-		HIF_ERROR("%s: Unsupported target_type!", __func__);
-		ret = -ENODEV;
-	}
-end:
-	return ret;
-}
 
 /**
  * hif_get_bus_type() - return the bus type
@@ -1431,8 +1127,7 @@ bool hif_is_recovery_in_progress(struct hif_softc *scn)
 	return false;
 }
 
-#if defined(HIF_PCI) || defined(HIF_SNOC) || defined(HIF_AHB) || \
-    defined(HIF_IPCI)
+#ifdef HIF_SNOC
 
 /**
  * hif_update_pipe_callback() - API to register pipe specific callbacks
@@ -1659,8 +1354,6 @@ qdf_export_symbol(hif_reg_read);
  */
 void hif_ramdump_handler(struct hif_opaque_softc *scn)
 {
-	if (hif_get_bus_type(scn) == QDF_BUS_TYPE_USB)
-		hif_usb_ramdump_handler(scn);
 }
 
 irqreturn_t hif_wake_interrupt_handler(int irq, void *context)

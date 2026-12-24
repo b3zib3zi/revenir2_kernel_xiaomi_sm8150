@@ -108,11 +108,6 @@ ol_tx_desc_pool_size_hl(struct cdp_cfg *ctrl_pdev);
 #define FW_STATS_DESC_POOL_SIZE 10
 #endif
 
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-#define TXRX_HL_TX_FLOW_CTRL_VDEV_LOW_WATER_MARK 400
-#define TXRX_HL_TX_FLOW_CTRL_MGMT_RESERVED 100
-#endif
-
 #define TXRX_HL_TX_DESC_HI_PRIO_RESERVED 20
 #define TXRX_HL_TX_DESC_QUEUE_RESTART_TH \
 		(TXRX_HL_TX_DESC_HI_PRIO_RESERVED + 100)
@@ -123,19 +118,11 @@ struct peer_hang_data {
 	uint16_t peer_timeout_bitmask;
 } qdf_packed;
 
-#if defined(CONFIG_HL_SUPPORT) && defined(FEATURE_WLAN_TDLS)
-
-void
-ol_txrx_hl_tdls_flag_reset(struct cdp_soc_t *soc_hdl,
-			   uint8_t vdev_id, bool flag);
-#else
-
 static inline void
 ol_txrx_hl_tdls_flag_reset(struct cdp_soc_t *soc_hdl,
 			   uint8_t vdev_id, bool flag)
 {
 }
-#endif
 
 #ifdef WDI_EVENT_ENABLE
 void *ol_get_pldev(struct cdp_soc_t *soc, uint8_t pdev_id);
@@ -299,14 +286,6 @@ int ol_txrx_ll_set_tx_pause_q_depth(struct cdp_soc_t *soc_hdl,
 
 void ol_tx_init_pdev(ol_txrx_pdev_handle pdev);
 
-#ifdef CONFIG_HL_SUPPORT
-void ol_txrx_vdev_txqs_init(struct ol_txrx_vdev_t *vdev);
-void ol_txrx_vdev_tx_queue_free(struct ol_txrx_vdev_t *vdev);
-void ol_txrx_peer_txqs_init(struct ol_txrx_pdev_t *pdev,
-			    struct ol_txrx_peer_t *peer);
-void ol_txrx_peer_tx_queue_free(struct ol_txrx_pdev_t *pdev,
-				struct ol_txrx_peer_t *peer);
-#else
 static inline void
 ol_txrx_vdev_txqs_init(struct ol_txrx_vdev_t *vdev) {}
 
@@ -320,14 +299,7 @@ ol_txrx_peer_txqs_init(struct ol_txrx_pdev_t *pdev,
 static inline void
 ol_txrx_peer_tx_queue_free(struct ol_txrx_pdev_t *pdev,
 			   struct ol_txrx_peer_t *peer) {}
-#endif
 
-#if defined(CONFIG_HL_SUPPORT) && defined(DEBUG_HL_LOGGING)
-void ol_txrx_pdev_txq_log_init(struct ol_txrx_pdev_t *pdev);
-void ol_txrx_pdev_txq_log_destroy(struct ol_txrx_pdev_t *pdev);
-void ol_txrx_pdev_grp_stats_init(struct ol_txrx_pdev_t *pdev);
-void ol_txrx_pdev_grp_stat_destroy(struct ol_txrx_pdev_t *pdev);
-#else
 static inline void
 ol_txrx_pdev_txq_log_init(struct ol_txrx_pdev_t *pdev) {}
 
@@ -339,79 +311,6 @@ ol_txrx_pdev_grp_stats_init(struct ol_txrx_pdev_t *pdev) {}
 
 static inline void
 ol_txrx_pdev_grp_stat_destroy(struct ol_txrx_pdev_t *pdev) {}
-#endif
-
-#if defined(CONFIG_HL_SUPPORT) && defined(FEATURE_WLAN_TDLS)
-/**
- * ol_txrx_copy_mac_addr_raw() - copy raw mac addr
- * @soc_hdl: datapath soc handle
- * @vdev_id: the data virtual device id
- * @bss_addr: bss address
- *
- * Return: None
- */
-void ol_txrx_copy_mac_addr_raw(struct cdp_soc_t *soc, uint8_t vdev_id,
-			       uint8_t *bss_addr);
-
-/**
- * ol_txrx_add_last_real_peer() - add last peer
- * @soc_hdl: datapath soc handle
- * @pdev_id: the data physical device id
- * @vdev_id: virtual device id
- *
- * Return: None
- */
-void ol_txrx_add_last_real_peer(struct cdp_soc_t *soc, uint8_t pdev_id,
-				uint8_t vdev_id);
-
-/**
- * is_vdev_restore_last_peer() - check for vdev last peer
- * @soc: datapath soc handle
- * vdev_id: vdev id
- * @peer_mac: peer mac address
- *
- * Return: true if last peer is not null
- */
-bool is_vdev_restore_last_peer(struct cdp_soc_t *soc, uint8_t vdev_id,
-			       uint8_t *peer_mac);
-
-/**
- * ol_txrx_update_last_real_peer() - check for vdev last peer
- * @soc: datapath soc handle
- * @pdev_id: the data physical device id
- * @vdev_id: vdev_id
- * @restore_last_peer: restore last peer flag
- *
- * Return: None
- */
-void ol_txrx_update_last_real_peer(struct cdp_soc_t *soc, uint8_t pdev_id,
-				   uint8_t vdev_id,
-				   bool restore_last_peer);
-
-/**
- * ol_txrx_set_peer_as_tdls_peer() - mark peer as tdls peer
- * @soc: pointer to SOC handle
- * @vdev_id: virtual interface id
- * @peer_mac: peer mac address
- * @value: false/true
- *
- * Return: None
- */
-void ol_txrx_set_peer_as_tdls_peer(struct cdp_soc_t *soc, uint8_t vdev_id,
-				   uint8_t *peer_mac, bool val);
-
-/**
- * ol_txrx_set_tdls_offchan_enabled() - set tdls offchan enabled
- * @soc: pointer to SOC handle
- * @vdev_id: virtual interface id
- * @peer_mac: peer mac address
- * @value: false/true
- *
- * Return: None
- */
-void ol_txrx_set_tdls_offchan_enabled(struct cdp_soc_t *soc, uint8_t vdev_id,
-				      uint8_t *peer_mac, bool val);
-#endif
 
 #if defined(FEATURE_TSO) && defined(FEATURE_TSO_DEBUG)
 void ol_txrx_stats_display_tso(ol_txrx_pdev_handle pdev);
@@ -447,13 +346,6 @@ int ol_txrx_mgmt_send_frame(struct ol_txrx_vdev_t *vdev,
 			    struct ol_txrx_msdu_info_t *tx_msdu_info,
 			    uint16_t chanfreq);
 
-#ifdef CONFIG_HL_SUPPORT
-static inline
-uint32_t ol_tx_get_desc_global_pool_size(struct ol_txrx_pdev_t *pdev)
-{
-	return ol_tx_desc_pool_size_hl(pdev->ctrl_pdev);
-}
-#else
 #ifdef QCA_LL_TX_FLOW_CONTROL_V2
 static inline
 uint32_t ol_tx_get_desc_global_pool_size(struct ol_txrx_pdev_t *pdev)
@@ -466,7 +358,6 @@ uint32_t ol_tx_get_desc_global_pool_size(struct ol_txrx_pdev_t *pdev)
 {
 	return ol_cfg_target_tx_credit(pdev->ctrl_pdev);
 }
-#endif
 #endif
 
 /**
@@ -607,21 +498,9 @@ bool ol_txrx_fwd_desc_thresh_check(struct ol_txrx_vdev_t *txrx_vdev)
 
 #endif
 
-#if defined(FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL) && \
-	defined(FEATURE_HL_DBS_GROUP_CREDIT_SHARING)
-static inline void
-ol_txrx_init_txq_group_limit_lend(struct ol_txrx_pdev_t *pdev)
-{
-	BUILD_BUG_ON(OL_TX_MAX_GROUPS_PER_QUEUE > 1);
-	BUILD_BUG_ON(OL_TX_MAX_TXQ_GROUPS > 2);
-	pdev->limit_lend = 0;
-	pdev->min_reserve = 0;
-}
-#else
 static inline void
 ol_txrx_init_txq_group_limit_lend(struct ol_txrx_pdev_t *pdev)
 {}
-#endif
 
 int ol_txrx_fw_stats_desc_pool_init(struct ol_txrx_pdev_t *pdev,
 				    uint8_t pool_size);
@@ -631,42 +510,6 @@ struct ol_txrx_fw_stats_desc_t
 struct ol_txrx_stats_req_internal
 	*ol_txrx_fw_stats_desc_get_req(struct ol_txrx_pdev_t *pdev,
 				       uint8_t desc_id);
-
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-/**
- * ol_txrx_register_hl_flow_control() -register hl netdev flow control callback
- * @soc_hdl: soc handle
- * @pdev_id: datapath pdev identifier
- * @flowControl: flow control callback
- *
- * Return: 0 for success or error code
- */
-int ol_txrx_register_hl_flow_control(struct cdp_soc_t *soc_hdl,
-				     uint8_t pdev_id,
-				     tx_pause_callback flowcontrol);
-
-/**
- * ol_txrx_set_vdev_os_queue_status() - Set OS queue status for a vdev
- * @soc_hdl: soc handle
- * @vdev_id: vdev id for the vdev under consideration.
- * @action: action to be done on queue for vdev
- *
- * Return: 0 on success, -EINVAL on failure
- */
-int ol_txrx_set_vdev_os_queue_status(struct cdp_soc_t *soc_hdl, u8 vdev_id,
-				     enum netif_action_type action);
-
-/**
- * ol_txrx_set_vdev_tx_desc_limit() - Set TX descriptor limits for a vdev
- * @soc_hdl: soc handle
- * @vdev_id: vdev id for the vdev under consideration.
- * @chan_freq: channel frequency on which the vdev has been started.
- *
- * Return: 0 on success, -EINVAL on failure
- */
-int ol_txrx_set_vdev_tx_desc_limit(struct cdp_soc_t *soc_hdl, u8 vdev_id,
-				   u32 chan_freq);
-#endif
 
 /**
  * ol_txrx_get_new_htt_msg_format() - check htt h2t msg feature
@@ -894,15 +737,6 @@ void ol_tx_vdev_set_driver_del_ack_enable(struct cdp_soc_t *soc_hdl,
 
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-void ol_tx_vdev_set_bundle_require(uint8_t vdev_id, unsigned long tx_bytes,
-				   uint32_t time_in_ms, uint32_t high_th,
-				   uint32_t low_th);
-
-void ol_tx_pdev_reset_bundle_require(struct cdp_soc_t *soc_hdl, uint8_t pdev_id);
-
-#else
-
 static inline
 void ol_tx_vdev_set_bundle_require(uint8_t vdev_id, unsigned long tx_bytes,
 				   uint32_t time_in_ms, uint32_t high_th,
@@ -914,6 +748,5 @@ static inline
 void ol_tx_pdev_reset_bundle_require(struct cdp_soc_t *soc_hdl, uint8_t pdev_id)
 {
 }
-#endif
 
 #endif /* _OL_TXRX__H_ */

@@ -463,38 +463,6 @@ QDF_STATUS target_if_alloc_psoc_tgt_info(struct wlan_objmgr_psoc *psoc);
 QDF_STATUS target_if_free_psoc_tgt_info(struct wlan_objmgr_psoc *psoc);
 
 /**
- * target_is_tgt_type_ar900b() - Check if the target type is AR900B
- * @target_type: target type to be checked.
- *
- * Return: true if the target_type is AR900B, else false.
- */
-bool target_is_tgt_type_ar900b(uint32_t target_type);
-
-/**
- * target_is_tgt_type_ipq4019() - Check if the target type is IPQ4019
- * @target_type: target type to be checked.
- *
- * Return: true if the target_type is IPQ4019, else false.
- */
-bool target_is_tgt_type_ipq4019(uint32_t target_type);
-
-/**
- * target_is_tgt_type_qca9984() - Check if the target type is QCA9984
- * @target_type: target type to be checked.
- *
- * Return: true if the target_type is QCA9984, else false.
- */
-bool target_is_tgt_type_qca9984(uint32_t target_type);
-
-/**
- * target_is_tgt_type_qca9888() - Check if the target type is QCA9888
- * @target_type: target type to be checked.
- *
- * Return: true if the target_type is QCA9888, else false.
- */
-bool target_is_tgt_type_qca9888(uint32_t target_type);
-
-/**
  * target_is_tgt_type_adrastea() - Check if the target type is QCS40X
  * @target_type: target type to be checked.
  *

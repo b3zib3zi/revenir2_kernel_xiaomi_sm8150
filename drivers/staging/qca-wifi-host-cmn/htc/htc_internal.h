@@ -40,25 +40,11 @@ extern "C" {
 #define HTC_TARGET_CREDIT_INTR_MASK         0xF0
 #define HTC_MIN_MSG_PER_BUNDLE              2
 
-#if defined(HIF_USB)
-
-#define HTC_MAX_MSG_PER_BUNDLE_RX           11
-#if defined(CFG_HTC_MAX_MSG_PER_BUNDLE_TX)
-#define HTC_MAX_MSG_PER_BUNDLE_TX	 CFG_HTC_MAX_MSG_PER_BUNDLE_TX
-#else
-#define HTC_MAX_MSG_PER_BUNDLE_TX	8
-#endif /* CFG_HTC_MAX_MSG_PER_BUNDLE_TX */
-#else
 #define HTC_MAX_MSG_PER_BUNDLE_RX           64
 #define HTC_MAX_MSG_PER_BUNDLE              16
 #define HTC_MAX_MSG_PER_BUNDLE_TX           32
-#endif
 
-#ifdef HIF_SDIO
-#define UPDATE_ALT_CREDIT(tar, val) (tar->AltDataCreditSize = (uint16_t) val)
-#else
 #define UPDATE_ALT_CREDIT(tar, val) /* no-op */
-#endif
 
 /*
  * HTC_MAX_TX_BUNDLE_SEND_LIMIT -
@@ -223,14 +209,7 @@ typedef struct _HTC_TARGET {
 	uint8_t MaxMsgsPerHTCBundle;
 	qdf_work_t queue_kicker;
 
-#ifdef HIF_SDIO
-	uint16_t AltDataCreditSize;
-#endif
 	uint32_t avail_tx_credits;
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-	uint32_t rx_bundle_stats[HTC_MAX_MSG_PER_BUNDLE_RX];
-	uint32_t tx_bundle_stats[HTC_MAX_MSG_PER_BUNDLE_TX];
-#endif
 
 	uint32_t con_mode;
 
@@ -388,16 +367,6 @@ htc_send_complete_check(HTC_ENDPOINT *pEndpoint, int force) {
 #ifndef DEBUG_BUNDLE
 #define DEBUG_BUNDLE 0
 #endif
-
-#if defined(HIF_SDIO) || defined(HIF_USB)
-#ifndef ENABLE_BUNDLE_TX
-#define ENABLE_BUNDLE_TX 1
-#endif
-
-#ifndef ENABLE_BUNDLE_RX
-#define ENABLE_BUNDLE_RX 1
-#endif
-#endif /*defined(HIF_SDIO) || defined(HIF_USB)*/
 
 #if defined ENABLE_BUNDLE_TX
 #define HTC_TX_BUNDLE_ENABLED(target) (target->MaxMsgsPerHTCBundle > 1)

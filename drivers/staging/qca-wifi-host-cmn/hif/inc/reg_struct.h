@@ -358,10 +358,6 @@ struct hostdef_s {
 	uint32_t d_FW_IND_INITIALIZED;
 	uint32_t d_FW_IND_HELPER;
 	uint32_t d_RTC_STATE_V_ON;
-#if defined(SDIO_3_0)
-	uint32_t d_HOST_INT_STATUS_MBOX_DATA_MASK;
-	uint32_t d_HOST_INT_STATUS_MBOX_DATA_LSB;
-#endif
 	uint32_t d_PCIE_SOC_RDY_STATUS_ADDRESS;
 	uint32_t d_PCIE_SOC_RDY_STATUS_BAR_MASK;
 	uint32_t d_SOC_PCIE_BASE_ADDRESS;

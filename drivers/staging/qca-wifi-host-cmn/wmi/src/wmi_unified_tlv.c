@@ -50,10 +50,6 @@
 #include "wmi_unified_smart_ant_api.h"
 #endif
 
-#ifdef WMI_DBR_SUPPORT
-#include "wmi_unified_dbr_api.h"
-#endif
-
 #ifdef WMI_ATF_SUPPORT
 #include "wmi_unified_atf_api.h"
 #endif
@@ -3389,86 +3385,6 @@ static inline QDF_STATUS populate_tx_send_params(uint8_t *bufp,
 	return status;
 }
 
-#ifdef CONFIG_HL_SUPPORT
-/**
- *  send_mgmt_cmd_tlv() - WMI scan start function
- *  @wmi_handle      : handle to WMI.
- *  @param    : pointer to hold mgmt cmd parameter
- *
- *  Return: 0  on success and -ve on failure.
- */
-static QDF_STATUS send_mgmt_cmd_tlv(wmi_unified_t wmi_handle,
-				struct wmi_mgmt_params *param)
-{
-	wmi_buf_t buf;
-	uint8_t *bufp;
-	int32_t cmd_len;
-	wmi_mgmt_tx_send_cmd_fixed_param *cmd;
-	int32_t bufp_len = (param->frm_len < mgmt_tx_dl_frm_len) ? param->frm_len :
-		mgmt_tx_dl_frm_len;
-
-	if (param->frm_len > mgmt_tx_dl_frm_len) {
-		WMI_LOGE("%s:mgmt frame len %u exceeds %u",
-			 __func__, param->frm_len, mgmt_tx_dl_frm_len);
-		return QDF_STATUS_E_INVAL;
-	}
-
-	cmd_len = sizeof(wmi_mgmt_tx_send_cmd_fixed_param) +
-		  WMI_TLV_HDR_SIZE +
-		  roundup(bufp_len, sizeof(uint32_t));
-
-	buf = wmi_buf_alloc(wmi_handle, sizeof(wmi_tx_send_params) + cmd_len);
-	if (!buf)
-		return QDF_STATUS_E_NOMEM;
-
-	cmd = (wmi_mgmt_tx_send_cmd_fixed_param *)wmi_buf_data(buf);
-	bufp = (uint8_t *) cmd;
-	WMITLV_SET_HDR(&cmd->tlv_header,
-		WMITLV_TAG_STRUC_wmi_mgmt_tx_send_cmd_fixed_param,
-		WMITLV_GET_STRUCT_TLVLEN
-		(wmi_mgmt_tx_send_cmd_fixed_param));
-
-	cmd->vdev_id = param->vdev_id;
-
-	cmd->desc_id = param->desc_id;
-	cmd->chanfreq = param->chanfreq;
-	bufp += sizeof(wmi_mgmt_tx_send_cmd_fixed_param);
-	WMITLV_SET_HDR(bufp, WMITLV_TAG_ARRAY_BYTE, roundup(bufp_len,
-							    sizeof(uint32_t)));
-	bufp += WMI_TLV_HDR_SIZE;
-	qdf_mem_copy(bufp, param->pdata, bufp_len);
-
-	cmd->frame_len = param->frm_len;
-	cmd->buf_len = bufp_len;
-	cmd->tx_params_valid = param->tx_params_valid;
-
-	wmi_mgmt_cmd_record(wmi_handle, WMI_MGMT_TX_SEND_CMDID,
-			bufp, cmd->vdev_id, cmd->chanfreq);
-
-	bufp += roundup(bufp_len, sizeof(uint32_t));
-	if (param->tx_params_valid) {
-		if (populate_tx_send_params(bufp, param->tx_param) !=
-		    QDF_STATUS_SUCCESS) {
-			WMI_LOGE("%s: Populate TX send params failed",
-				 __func__);
-			goto free_buf;
-		}
-		cmd_len += sizeof(wmi_tx_send_params);
-	}
-
-	wmi_mtrace(WMI_MGMT_TX_SEND_CMDID, cmd->vdev_id, 0);
-	if (wmi_unified_cmd_send(wmi_handle, buf, cmd_len,
-				      WMI_MGMT_TX_SEND_CMDID)) {
-		WMI_LOGE("%s: Failed to send mgmt Tx", __func__);
-		goto free_buf;
-	}
-	return QDF_STATUS_SUCCESS;
-
-free_buf:
-	wmi_buf_free(buf);
-	return QDF_STATUS_E_FAILURE;
-}
-#else
 /**
  *  send_mgmt_cmd_tlv() - WMI scan start function
  *  @wmi_handle      : handle to WMI.
@@ -3559,7 +3475,6 @@ free_buf:
 	wmi_buf_free(buf);
 	return QDF_STATUS_E_FAILURE;
 }
-#endif /* CONFIG_HL_SUPPORT */
 
 /**
  *  send_offchan_data_tx_send_cmd_tlv() - Send off-chan tx data
@@ -5388,46 +5303,6 @@ static QDF_STATUS send_csa_offload_enable_cmd_tlv(wmi_unified_t wmi_handle,
 
 	return 0;
 }
-
-#ifdef WLAN_FEATURE_CIF_CFR
-/**
- * send_oem_dma_cfg_cmd_tlv() - configure OEM DMA rings
- * @wmi_handle: wmi handle
- * @data_len: len of dma cfg req
- * @data: dma cfg req
- *
- * Return: QDF_STATUS_SUCCESS on success and QDF_STATUS_E_FAILURE for failure
- */
-static QDF_STATUS send_oem_dma_cfg_cmd_tlv(wmi_unified_t wmi_handle,
-				wmi_oem_dma_ring_cfg_req_fixed_param *cfg)
-{
-	wmi_buf_t buf;
-	uint8_t *cmd;
-	QDF_STATUS ret;
-
-	WMITLV_SET_HDR(cfg,
-		WMITLV_TAG_STRUC_wmi_oem_dma_ring_cfg_req_fixed_param,
-		(sizeof(*cfg) - WMI_TLV_HDR_SIZE));
-
-	buf = wmi_buf_alloc(wmi_handle, sizeof(*cfg));
-	if (!buf)
-		return QDF_STATUS_E_FAILURE;
-
-	cmd = (uint8_t *) wmi_buf_data(buf);
-	qdf_mem_copy(cmd, cfg, sizeof(*cfg));
-	wmi_debug("Sending OEM Data Request to target, data len %lu"),
-		 sizeof(*cfg);
-	wmi_mtrace(WMI_OEM_DMA_RING_CFG_REQ_CMDID, NO_SESSION, 0);
-	ret = wmi_unified_cmd_send(wmi_handle, buf, sizeof(*cfg),
-				WMI_OEM_DMA_RING_CFG_REQ_CMDID);
-	if (QDF_IS_STATUS_ERROR(ret)) {
-		WMI_LOGE(FL(":wmi cmd send failed"));
-		wmi_buf_free(buf);
-	}
-
-	return ret;
-}
-#endif
 
 /**
  * send_start_11d_scan_cmd_tlv() - start 11d scan request
@@ -13433,9 +13308,6 @@ struct wmi_ops tlv_ops =  {
 	.send_start_oem_data_cmd = send_start_oem_data_cmd_tlv,
 #ifdef FEATURE_OEM_DATA
 	.send_start_oemv2_data_cmd = send_start_oemv2_data_cmd_tlv,
-#endif
-#ifdef WLAN_FEATURE_CIF_CFR
-	.send_oem_dma_cfg_cmd = send_oem_dma_cfg_cmd_tlv,
 #endif
 	.send_dfs_phyerr_filter_offload_en_cmd =
 		 send_dfs_phyerr_filter_offload_en_cmd_tlv,

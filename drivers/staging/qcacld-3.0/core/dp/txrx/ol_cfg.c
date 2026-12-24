@@ -44,41 +44,6 @@ void ol_tx_set_flow_control_parameters(struct cdp_cfg *cfg_pdev,
 }
 #endif
 
-#ifdef CONFIG_HL_SUPPORT
-
-#ifdef CONFIG_CREDIT_REP_THROUGH_CREDIT_UPDATE
-static inline
-void ol_pdev_cfg_credit_update(struct txrx_pdev_cfg_t *cfg_ctx)
-{
-	cfg_ctx->tx_free_at_download = 1;
-	cfg_ctx->credit_update_enabled = 1;
-}
-#else
-static inline
-void ol_pdev_cfg_credit_update(struct txrx_pdev_cfg_t *cfg_ctx)
-{
-	cfg_ctx->tx_free_at_download = 0;
-	cfg_ctx->credit_update_enabled = 0;
-}
-#endif /* CONFIG_CREDIT_REP_THROUGH_CREDIT_UPDATE */
-
-/**
- * ol_pdev_cfg_param_update() - assign download size of tx frame for txrx
- *				    pdev that will be used across datapath
- * @cfg_ctx: ptr to config parameter for txrx pdev
- *
- * Return: None
- */
-static inline
-void ol_pdev_cfg_param_update(struct txrx_pdev_cfg_t *cfg_ctx)
-{
-	cfg_ctx->is_high_latency = 1;
-	/* 802.1Q and SNAP / LLC headers are accounted for elsewhere */
-	cfg_ctx->tx_download_size = 1500;
-	ol_pdev_cfg_credit_update(cfg_ctx);
-}
-
-#else /* CONFIG_HL_SUPPORT */
 static inline
 void ol_pdev_cfg_param_update(struct txrx_pdev_cfg_t *cfg_ctx)
 {
@@ -88,7 +53,6 @@ void ol_pdev_cfg_param_update(struct txrx_pdev_cfg_t *cfg_ctx)
 	 */
 	cfg_ctx->tx_download_size = 16;
 }
-#endif
 
 #ifdef CONFIG_RX_PN_CHECK_OFFLOAD
 static inline
@@ -137,21 +101,11 @@ void ol_cfg_update_del_ack_params(struct txrx_pdev_cfg_t *cfg_ctx,
 }
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-static inline
-void ol_cfg_update_bundle_params(struct txrx_pdev_cfg_t *cfg_ctx,
-				 struct txrx_pdev_cfg_param_t *cfg_param)
-{
-	cfg_ctx->bundle_timer_value = cfg_param->bundle_timer_value;
-	cfg_ctx->bundle_size = cfg_param->bundle_size;
-}
-#else
 static inline
 void ol_cfg_update_bundle_params(struct txrx_pdev_cfg_t *cfg_ctx,
 				 struct txrx_pdev_cfg_param_t *cfg_param)
 {
 }
-#endif
 
 /* FIX THIS -
  * For now, all these configuration parameters are hardcoded.
@@ -239,23 +193,6 @@ struct cdp_cfg *ol_pdev_cfg_attach(qdf_device_t osdev, void *pcfg_param)
 
 	return (struct cdp_cfg *)cfg_ctx;
 }
-
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-
-int ol_cfg_get_bundle_timer_value(struct cdp_cfg *cfg_pdev)
-{
-	struct txrx_pdev_cfg_t *cfg = (struct txrx_pdev_cfg_t *)cfg_pdev;
-
-	return cfg->bundle_timer_value;
-}
-
-int ol_cfg_get_bundle_size(struct cdp_cfg *cfg_pdev)
-{
-	struct txrx_pdev_cfg_t *cfg = (struct txrx_pdev_cfg_t *)cfg_pdev;
-
-	return cfg->bundle_size;
-}
-#endif
 
 #ifdef QCA_SUPPORT_TXRX_DRIVER_TCP_DEL_ACK
 /**
@@ -419,16 +356,6 @@ void ol_cfg_set_tx_free_at_download(struct cdp_cfg *cfg_pdev)
 	cfg->tx_free_at_download = 1;
 }
 
-
-#ifdef CONFIG_HL_SUPPORT
-uint16_t ol_cfg_target_tx_credit(struct cdp_cfg *cfg_pdev)
-{
-	struct txrx_pdev_cfg_t *cfg = (struct txrx_pdev_cfg_t *)cfg_pdev;
-
-	return cfg->target_tx_credit;
-}
-#else
-
 uint16_t ol_cfg_target_tx_credit(struct cdp_cfg *cfg_pdev)
 {
 	struct txrx_pdev_cfg_t *cfg = (struct txrx_pdev_cfg_t *)cfg_pdev;
@@ -440,7 +367,6 @@ uint16_t ol_cfg_target_tx_credit(struct cdp_cfg *cfg_pdev)
 
 	return rc;
 }
-#endif
 
 int ol_cfg_tx_download_size(struct cdp_cfg *cfg_pdev)
 {
@@ -470,19 +396,12 @@ int ol_cfg_throttle_duty_cycle_level(struct cdp_cfg *cfg_pdev, int level)
 	return cfg->dutycycle_level[level];
 }
 
-#ifdef CONFIG_HL_SUPPORT
-int ol_cfg_is_full_reorder_offload(struct cdp_cfg *cfg_pdev)
-{
-	return 0;
-}
-#else
 int ol_cfg_is_full_reorder_offload(struct cdp_cfg *cfg_pdev)
 {
 	struct txrx_pdev_cfg_t *cfg = (struct txrx_pdev_cfg_t *)cfg_pdev;
 
 	return cfg->is_full_reorder_offload;
 }
-#endif
 
 #ifdef WLAN_FEATURE_TSF_PLUS
 void ol_set_cfg_ptp_rx_opt_enabled(struct cdp_cfg *cfg_pdev, u_int8_t val)

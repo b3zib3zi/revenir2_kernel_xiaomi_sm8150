@@ -37,9 +37,6 @@
 #include <sir_api.h>
 #endif
 #include "osif_sync.h"
-#if defined(WLAN_SUPPORT_RX_FISA)
-#include "dp_fisa_rx.h"
-#endif
 
 #define MAX_PSOC_ID_SIZE 10
 
@@ -54,18 +51,10 @@ static struct kobject *driver_kobject;
 static struct kobject *fw_kobject;
 static struct kobject *psoc_kobject;
 
-#if defined(WLAN_SUPPORT_RX_FISA)
-static inline
-void hdd_rx_skip_fisa(ol_txrx_soc_handle dp_soc, uint32_t value)
-{
-	dp_rx_skip_fisa(dp_soc, value);
-}
-#else
 static inline
 void hdd_rx_skip_fisa(ol_txrx_soc_handle dp_soc, uint32_t value)
 {
 }
-#endif
 
 static ssize_t __show_driver_version(char *buf)
 {

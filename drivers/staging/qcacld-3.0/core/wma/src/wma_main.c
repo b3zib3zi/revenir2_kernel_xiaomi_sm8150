@@ -34,11 +34,7 @@
 #include "ani_global.h"
 #include "wmi_unified.h"
 #include "wni_cfg.h"
-#if defined(CONFIG_HL_SUPPORT)
-#include "wlan_tgt_def_config_hl.h"
-#else
 #include "wlan_tgt_def_config.h"
-#endif
 #include "qdf_nbuf.h"
 #include "qdf_types.h"
 #include "qdf_mem.h"
@@ -101,10 +97,6 @@
 #include "wlan_tdls_cfg_api.h"
 #include "wlan_policy_mgr_i.h"
 #include "target_if_psoc_timer_tx_ops.h"
-
-#ifdef DIRECT_BUF_RX_ENABLE
-#include <target_if_direct_buf_rx_api.h>
-#endif
 
 #define WMA_LOG_COMPLETION_TIMER 3000 /* 3 seconds */
 #define WMI_TLV_HEADROOM 128
@@ -179,7 +171,6 @@ struct wma_ini_config *wma_get_ini_handle(tp_wma_handle wma)
 	return &wma->ini_config;
 }
 
-#define MAX_SUPPORTED_PEERS_REV1_1 14
 #define MAX_SUPPORTED_PEERS_REV1_3 32
 #define MIN_NO_OF_PEERS 1
 
@@ -204,19 +195,11 @@ static uint8_t wma_get_number_of_peers_supported(tp_wma_handle wma)
  *
  * Return: Max number of tids supported
  */
-#if defined(CONFIG_HL_SUPPORT)
-static uint32_t wma_get_number_of_tids_supported(uint8_t no_of_peers_supported,
-						 uint8_t num_vdevs)
-{
-	return 4 * no_of_peers_supported;
-}
-#else
 static uint32_t wma_get_number_of_tids_supported(uint8_t no_of_peers_supported,
 						 uint8_t num_vdevs)
 {
 	return 2 * (no_of_peers_supported + num_vdevs + 2);
 }
-#endif
 
 #if (defined(IPA_DISABLE_OVERRIDE)) && (!defined(IPA_OFFLOAD))
 static void wma_set_ipa_disable_config(
@@ -1668,11 +1651,8 @@ static uint8_t wma_init_max_no_of_peers(tp_wma_handle wma_handle,
 				     uint16_t max_peers)
 {
 	struct wma_ini_config *cfg = wma_get_ini_handle(wma_handle);
-	struct hif_opaque_softc *scn = cds_get_context(QDF_MODULE_ID_HIF);
-	uint32_t tgt_version = hif_get_target_info_handle(scn)->target_version;
 	uint8_t max_no_of_peers;
-	uint8_t max_supported_peers = (tgt_version == AR6320_REV1_1_VERSION) ?
-			MAX_SUPPORTED_PEERS_REV1_1 : MAX_SUPPORTED_PEERS_REV1_3;
+	uint8_t max_supported_peers = MAX_SUPPORTED_PEERS_REV1_3;
 
 	if (!cfg) {
 		WMA_LOGE("%s: NULL WMA ini handle", __func__);
@@ -4042,14 +4022,13 @@ QDF_STATUS wma_start(void)
 		qdf_status = QDF_STATUS_E_FAILURE;
 		goto end;
 	}
-#if defined(QCA_LL_LEGACY_TX_FLOW_CONTROL) || \
-	defined(QCA_LL_TX_FLOW_CONTROL_V2) || defined(CONFIG_HL_SUPPORT)
+#if defined(QCA_LL_LEGACY_TX_FLOW_CONTROL) || defined(QCA_LL_TX_FLOW_CONTROL_V2)
 	WMA_LOGD("MCC TX Pause Event Handler register");
 	status = wmi_unified_register_event_handler(wmi_handle,
 					wmi_tx_pause_event_id,
 					wma_mcc_vdev_tx_pause_evt_handler,
 					WMA_RX_TASKLET_CTX);
-#endif /* QCA_LL_LEGACY_TX_FLOW_CONTROL */
+#endif
 
 	WMA_LOGD("Registering SAR2 response handler");
 	status = wmi_unified_register_event_handler(wma_handle->wmi_handle,
@@ -6602,26 +6581,9 @@ static void wma_populate_soc_caps(t_wma_handle *wma_handle,
  *
  * Return: none
  */
-#ifdef DIRECT_BUF_RX_ENABLE
-static void wma_init_dbr_params(t_wma_handle *wma_handle)
-{
-	struct hif_opaque_softc *hif_ctx = cds_get_context(QDF_MODULE_ID_HIF);
-	void *hal_soc;
-
-	if (!hif_ctx) {
-		WMA_LOGE("invalid hif context");
-		return;
-	}
-
-	hal_soc = hif_get_hal_handle(hif_ctx);
-	direct_buf_rx_target_attach(wma_handle->psoc, hal_soc,
-				    wma_handle->qdf_dev);
-}
-#else
 static inline void wma_init_dbr_params(t_wma_handle *wma_handle)
 {
 }
-#endif
 
 /**
  * wma_set_coex_res_cfg() - Set target COEX resource configuration.
@@ -7215,13 +7177,6 @@ static void wma_set_wifi_start_packet_stats(void *wma_handle,
 	log_state = ATH_PKTLOG_ANI | ATH_PKTLOG_RCUPDATE | ATH_PKTLOG_RCFIND |
 		ATH_PKTLOG_RX | ATH_PKTLOG_TX |
 		ATH_PKTLOG_TEXT | ATH_PKTLOG_SW_EVENT;
-#elif defined(QCA_WIFI_QCA6390) || defined(QCA_WIFI_QCA6490) || \
-      defined(QCA_WIFI_QCA6750)
-	log_state = ATH_PKTLOG_RCFIND | ATH_PKTLOG_RCUPDATE |
-		    ATH_PKTLOG_TX | ATH_PKTLOG_LITE_T2H |
-		    ATH_PKTLOG_SW_EVENT | ATH_PKTLOG_RX;
-#elif defined(QCA_WIFI_QCA6290)
-	log_state = ATH_PKTLOG_LITE_RX | ATH_PKTLOG_LITE_T2H;
 #else
 	WMA_LOGD("%s: Packet log Not supported", __func__);
 	log_state = 0;
@@ -8606,14 +8561,6 @@ static QDF_STATUS wma_mc_process_msg(struct scheduler_msg *msg)
 	case WMA_SET_THERMAL_LEVEL:
 		wma_process_set_thermal_level(wma_handle, msg->bodyval);
 		break;
-#ifdef CONFIG_HL_SUPPORT
-	case WMA_INIT_BAD_PEER_TX_CTL_INFO_CMD:
-		wma_process_init_bad_peer_tx_ctl_info(
-			wma_handle,
-			(struct t_bad_peer_txtcl_config *)msg->bodyptr);
-		qdf_mem_free(msg->bodyptr);
-			break;
-#endif
 	case WMA_SET_MIMOPS_REQ:
 		wma_process_set_mimops_req(wma_handle,
 					   (tSetMIMOPS *) msg->bodyptr);

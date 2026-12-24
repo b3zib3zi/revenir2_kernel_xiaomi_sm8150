@@ -415,12 +415,7 @@ int epping_connect_service(epping_context_t *pEpping_ctx)
 	connect.EpCallbacks.EpTxComplete  = epping_tx_complete;
 	connect.MaxSendQueueDepth = 64;
 
-#ifdef HIF_SDIO
-	connect.EpCallbacks.EpRecvRefill = epping_refill;
-	connect.EpCallbacks.EpSendFull =
-		epping_tx_queue_full /* ar6000_tx_queue_full */;
-#elif defined(HIF_USB) || defined(HIF_PCI) || defined(HIF_SNOC) || \
-      defined(HIF_IPCI)
+#ifdef HIF_SNOC
 	connect.EpCallbacks.EpRecvRefill = NULL /* provided by HIF */;
 	connect.EpCallbacks.EpSendFull = NULL /* provided by HIF */;
 	/* disable flow control for hw flow control */
@@ -441,8 +436,7 @@ int epping_connect_service(epping_context_t *pEpping_ctx)
 	}
 	pEpping_ctx->EppingEndpoint[0] = response.Endpoint;
 
-#if defined(HIF_PCI) || defined(HIF_USB) || defined(HIF_SNOC) || \
-    defined(HIF_IPCI)
+#ifdef HIF_SNOC
 	connect.service_id = WMI_DATA_BK_SVC;
 	status = htc_connect_service(pEpping_ctx->HTCHandle, &connect, &response);
 	if (QDF_IS_STATUS_ERROR(status)) {

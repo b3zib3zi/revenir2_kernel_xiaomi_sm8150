@@ -26,19 +26,11 @@
 #include <qdf_nbuf.h>           /* qdf_nbuf_t */
 #include <cdp_txrx_cmn.h>       /* ol_txrx_vdev_t, etc. */
 
-#if defined(CONFIG_HL_SUPPORT)
-
-static inline void ol_tx_discard_target_frms(ol_txrx_pdev_handle pdev)
-{
-}
-#else
-
 /**
  * @flush the ol tx when surprise remove.
  *
  */
 void ol_tx_discard_target_frms(ol_txrx_pdev_handle pdev);
-#endif
 
 /**
  * @brief Send a tx frame to the target.
@@ -156,8 +148,7 @@ ol_tx_delay_hist(struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
 void ol_txrx_flow_control_cb(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
 			     bool tx_resume);
 
-#if defined(QCA_LL_LEGACY_TX_FLOW_CONTROL) || (defined(CONFIG_HL_SUPPORT) && \
-	 defined(QCA_HL_NETDEV_FLOW_CONTROL))
+#ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 void ol_tx_flow_ct_unpause_os_q(ol_txrx_pdev_handle pdev);
 #else
 static inline void ol_tx_flow_ct_unpause_os_q(ol_txrx_pdev_handle pdev)

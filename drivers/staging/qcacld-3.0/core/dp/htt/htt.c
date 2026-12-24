@@ -200,65 +200,12 @@ void htt_htc_misc_pkt_pool_free(struct htt_pdev_t *pdev)
 #define NO_HTT_NEEDED false
 #endif
 
-#if defined(QCA_TX_HTT2_SUPPORT) && defined(CONFIG_HL_SUPPORT)
-
-/**
- * htt_htc_tx_htt2_service_start() - Start TX HTT2 service
- *
- * @pdev: pointer to htt device.
- * @connect_req: pointer to service connection request information
- * @connect_resp: pointer to service connection response information
- *
- *
- * Return: None
- */
-static void
-htt_htc_tx_htt2_service_start(struct htt_pdev_t *pdev,
-			      struct htc_service_connect_req *connect_req,
-			      struct htc_service_connect_resp *connect_resp)
-{
-	QDF_STATUS status;
-
-	qdf_mem_zero(connect_req, sizeof(struct htc_service_connect_req));
-	qdf_mem_zero(connect_resp, sizeof(struct htc_service_connect_resp));
-
-	/* The same as HTT service but no RX. */
-	connect_req->EpCallbacks.pContext = pdev;
-	connect_req->EpCallbacks.EpTxComplete = htt_h2t_send_complete;
-	connect_req->EpCallbacks.EpSendFull = htt_h2t_full;
-	connect_req->MaxSendQueueDepth = HTT_MAX_SEND_QUEUE_DEPTH;
-	/* Should NOT support credit flow control. */
-	connect_req->ConnectionFlags |=
-				HTC_CONNECT_FLAGS_DISABLE_CREDIT_FLOW_CTRL;
-	/* Enable HTC schedule mechanism for TX HTT2 service. */
-	connect_req->ConnectionFlags |= HTC_CONNECT_FLAGS_ENABLE_HTC_SCHEDULE;
-
-	connect_req->service_id = HTT_DATA2_MSG_SVC;
-
-	status = htc_connect_service(pdev->htc_pdev, connect_req, connect_resp);
-
-	if (status != QDF_STATUS_SUCCESS) {
-		pdev->htc_tx_htt2_endpoint = ENDPOINT_UNUSED;
-		pdev->htc_tx_htt2_max_size = 0;
-	} else {
-		pdev->htc_tx_htt2_endpoint = connect_resp->Endpoint;
-		pdev->htc_tx_htt2_max_size = HTC_TX_HTT2_MAX_SIZE;
-	}
-
-	qdf_print("TX HTT %s, ep %d size %d\n",
-		  (status == QDF_STATUS_SUCCESS ? "ON" : "OFF"),
-		  pdev->htc_tx_htt2_endpoint,
-		  pdev->htc_tx_htt2_max_size);
-}
-#else
-
 static inline void
 htt_htc_tx_htt2_service_start(struct htt_pdev_t *pdev,
 			      struct htc_service_connect_req *connect_req,
 			      struct htc_service_connect_resp *connect_resp)
 {
 }
-#endif
 
 /**
  * htt_htc_credit_flow_disable() - disable flow control for
@@ -279,44 +226,9 @@ static
 void htt_htc_credit_flow_disable(struct htt_pdev_t *pdev,
 				 struct htc_service_connect_req *connect_req)
 {
-	if (pdev->osdev->bus_type == QDF_BUS_TYPE_SDIO) {
-		/*
-		 * TODO:Conditional disabling will be removed once firmware
-		 * with reduced tx completion is pushed into release builds.
-		 */
-		if (!pdev->cfg.default_tx_comp_req)
-			connect_req->ConnectionFlags |=
-			HTC_CONNECT_FLAGS_DISABLE_CREDIT_FLOW_CTRL;
-	} else {
-		connect_req->ConnectionFlags |=
-			HTC_CONNECT_FLAGS_DISABLE_CREDIT_FLOW_CTRL;
-	}
+	connect_req->ConnectionFlags |=
+		HTC_CONNECT_FLAGS_DISABLE_CREDIT_FLOW_CTRL;
 }
-
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-
-/**
- * htt_dump_bundle_stats() - dump wlan stats
- * @pdev: handle to the HTT instance
- *
- * Return: None
- */
-void htt_dump_bundle_stats(htt_pdev_handle pdev)
-{
-	htc_dump_bundle_stats(pdev->htc_pdev);
-}
-
-/**
- * htt_clear_bundle_stats() - clear wlan stats
- * @pdev: handle to the HTT instance
- *
- * Return: None
- */
-void htt_clear_bundle_stats(htt_pdev_handle pdev)
-{
-	htc_clear_bundle_stats(pdev->htc_pdev);
-}
-#endif
 
 #if defined(QCA_WIFI_3_0_ADRASTEA)
 /**
@@ -325,30 +237,6 @@ void htt_clear_bundle_stats(htt_pdev_handle pdev)
  *
  * Return: 0 for success or error code.
  */
-
-#if defined(QCN7605_SUPPORT) && defined(IPA_OFFLOAD)
-
-/* In case of QCN7605 with IPA offload only 2 CE
- * are used for RFS
- */
-static int
-htt_htc_attach_all(struct htt_pdev_t *pdev)
-{
-	if (htt_htc_attach(pdev, HTT_DATA_MSG_SVC))
-		goto flush_endpoint;
-
-	if (htt_htc_attach(pdev, HTT_DATA2_MSG_SVC))
-		goto flush_endpoint;
-
-	return 0;
-
-flush_endpoint:
-	htc_flush_endpoint(pdev->htc_pdev, ENDPOINT_0, HTC_TX_PACKET_TAG_ALL);
-
-	return -EIO;
-}
-
-#else
 
 static int
 htt_htc_attach_all(struct htt_pdev_t *pdev)
@@ -369,8 +257,6 @@ flush_endpoint:
 
 	return -EIO;
 }
-
-#endif
 
 #else
 /**

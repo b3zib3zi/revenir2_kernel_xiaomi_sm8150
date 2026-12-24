@@ -52,15 +52,6 @@
 #include "qdf_hang_event_notifier.h"
 #endif
 
-#if (defined(QCA_WIFI_QCA8074) || defined(QCA_WIFI_QCA6290) || \
-	defined(QCA_WIFI_QCA6018)) && !defined(QCA_WIFI_SUPPORT_SRNG)
-#define QCA_WIFI_SUPPORT_SRNG
-#endif
-
-#ifdef QCA_WIFI_SUPPORT_SRNG
-#include <hal_api.h>
-#endif
-
 /* Forward references */
 QDF_STATUS hif_post_recv_buffers_for_pipe(struct HIF_CE_pipe_info *pipe_info);
 
@@ -184,19 +175,6 @@ static struct shadow_reg_cfg target_shadow_reg_cfg_map[] = {
 	{ 11, ADRASTEA_DST_WR_INDEX_OFFSET},
 #endif
 };
-
-#ifdef QCN7605_SUPPORT
-static struct shadow_reg_cfg target_shadow_reg_cfg_map_qcn7605[] = {
-	{ 0, ADRASTEA_SRC_WR_INDEX_OFFSET},
-	{ 4, ADRASTEA_SRC_WR_INDEX_OFFSET},
-	{ 5, ADRASTEA_SRC_WR_INDEX_OFFSET},
-	{ 3, ADRASTEA_DST_WR_INDEX_OFFSET},
-	{ 1, ADRASTEA_DST_WR_INDEX_OFFSET},
-	{ 2, ADRASTEA_DST_WR_INDEX_OFFSET},
-	{ 7, ADRASTEA_DST_WR_INDEX_OFFSET},
-	{ 8, ADRASTEA_DST_WR_INDEX_OFFSET},
-};
-#endif
 
 #ifdef WLAN_FEATURE_EPPING
 static struct shadow_reg_cfg target_shadow_reg_cfg_epping[] = {
@@ -396,371 +374,6 @@ static struct service_to_pipe target_service_to_ce_map_wlan[] = {
 };
 
 /* PIPEDIR_OUT = HOST to Target */
-/* PIPEDIR_IN  = TARGET to HOST */
-#if (defined(QCA_WIFI_QCA8074))
-static struct service_to_pipe target_service_to_ce_map_qca8074[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_OUT, 7},
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_IN, 2},
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 1, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_OUT, 0},
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_IN, 1 },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca8074[] = {
-};
-#endif
-
-#if (defined(QCA_WIFI_QCA8074V2))
-static struct service_to_pipe target_service_to_ce_map_qca8074_v2[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_OUT, 7},
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_IN, 2},
-	{ WMI_CONTROL_SVC_WMAC2, PIPEDIR_OUT, 9},
-	{ WMI_CONTROL_SVC_WMAC2, PIPEDIR_IN, 2},
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 1, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_OUT, 0},
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_IN, 1 },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca8074_v2[] = {
-};
-#endif
-
-#if (defined(QCA_WIFI_QCA6018))
-static struct service_to_pipe target_service_to_ce_map_qca6018[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_OUT, 7},
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_IN, 2},
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 1, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_OUT, 0},
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_IN, 1 },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca6018[] = {
-};
-#endif
-
-#if (defined(QCA_WIFI_QCN9000))
-static struct service_to_pipe target_service_to_ce_map_qcn9000[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 1, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_OUT, 0},
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_IN, 1 },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qcn9000[] = {
-};
-#endif
-
-/* PIPEDIR_OUT = HOST to Target */
-/* PIPEDIR_IN  = TARGET to HOST */
-#ifdef QCN7605_SUPPORT
-static struct service_to_pipe target_service_to_ce_map_qcn7605[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 0, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 0, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 0, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 0, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 0, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 2, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_RAW_STREAMS_SVC, PIPEDIR_IN, 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ HTT_DATA2_MSG_SVC, PIPEDIR_IN, 3, },
-#ifdef IPA_OFFLOAD
-	{ WDI_IPA_TX_SVC, PIPEDIR_OUT, 5, },
-#else
-	{ HTT_DATA3_MSG_SVC, PIPEDIR_IN, 8, },
-#endif
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 7, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#endif
-
-#if (defined(QCA_WIFI_QCA6290))
-#ifdef QCA_6290_AP_MODE
-static struct service_to_pipe target_service_to_ce_map_qca6290[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN , 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN , 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN , 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN , 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN , 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN , 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN , 1, },
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_OUT, 7},
-	{ WMI_CONTROL_SVC_WMAC1, PIPEDIR_IN, 2},
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca6290[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#endif
-#else
-static struct service_to_pipe target_service_to_ce_map_qca6290[] = {
-};
-#endif
-
-#if (defined(QCA_WIFI_QCA6390))
-static struct service_to_pipe target_service_to_ce_map_qca6390[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca6390[] = {
-};
-#endif
-
-static struct service_to_pipe target_service_to_ce_map_qca6490[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-
-#if (defined(QCA_WIFI_QCA6750))
-static struct service_to_pipe target_service_to_ce_map_qca6750[] = {
-	{ WMI_DATA_VO_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VO_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BK_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_BE_SVC, PIPEDIR_IN, 2, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_DATA_VI_SVC, PIPEDIR_IN, 2, },
-	{ WMI_CONTROL_SVC, PIPEDIR_OUT, 3, },
-	{ WMI_CONTROL_SVC, PIPEDIR_IN, 2, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_OUT, 0, },
-	{ HTC_CTRL_RSVD_SVC, PIPEDIR_IN, 2, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_OUT, 4, },
-	{ HTT_DATA_MSG_SVC, PIPEDIR_IN, 1, },
-	{ PACKET_LOG_SVC, PIPEDIR_IN, 5, },
-	/* (Additions here) */
-	{ 0, 0, 0, },
-};
-#else
-static struct service_to_pipe target_service_to_ce_map_qca6750[] = {
-};
-#endif
-
-static struct service_to_pipe target_service_to_ce_map_ar900b[] = {
-	{
-		WMI_DATA_VO_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		3,
-	},
-	{
-		WMI_DATA_VO_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		2,
-	},
-	{
-		WMI_DATA_BK_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		3,
-	},
-	{
-		WMI_DATA_BK_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		2,
-	},
-	{
-		WMI_DATA_BE_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		3,
-	},
-	{
-		WMI_DATA_BE_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		2,
-	},
-	{
-		WMI_DATA_VI_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		3,
-	},
-	{
-		WMI_DATA_VI_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		2,
-	},
-	{
-		WMI_CONTROL_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		3,
-	},
-	{
-		WMI_CONTROL_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		2,
-	},
-	{
-		HTC_CTRL_RSVD_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		0,              /* could be moved to 3 (share with WMI) */
-	},
-	{
-		HTC_CTRL_RSVD_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		1,
-	},
-	{
-		HTC_RAW_STREAMS_SVC, /* not currently used */
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		0,
-	},
-	{
-		HTC_RAW_STREAMS_SVC, /* not currently used */
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		1,
-	},
-	{
-		HTT_DATA_MSG_SVC,
-		PIPEDIR_OUT,    /* out = UL = host -> target */
-		4,
-	},
-#ifdef WLAN_FEATURE_FASTPATH
-	{
-		HTT_DATA_MSG_SVC,
-		PIPEDIR_IN,     /* in = DL = target -> host */
-		5,
-	},
-#else /* WLAN_FEATURE_FASTPATH */
-	{
-		HTT_DATA_MSG_SVC,
-		PIPEDIR_IN,  /* in = DL = target -> host */
-		1,
-	},
-#endif /* WLAN_FEATURE_FASTPATH */
-
-	/* (Additions here) */
-
-	{                       /* Must be last */
-		0,
-		0,
-		0,
-	},
-};
 
 static struct shadow_reg_cfg *target_shadow_reg_cfg = target_shadow_reg_cfg_map;
 static int shadow_cfg_sz = sizeof(target_shadow_reg_cfg_map);
@@ -796,98 +409,19 @@ void hif_select_epping_service_to_pipe_map(struct service_to_pipe
 }
 #endif
 
-#ifdef QCN7605_SUPPORT
-static inline
-void hif_select_ce_map_qcn7605(struct service_to_pipe **tgt_svc_map_to_use,
-			       uint32_t *sz_tgt_svc_map_to_use)
-{
-	*tgt_svc_map_to_use = target_service_to_ce_map_qcn7605;
-	*sz_tgt_svc_map_to_use = sizeof(target_service_to_ce_map_qcn7605);
-}
-#else
-static inline
-void hif_select_ce_map_qcn7605(struct service_to_pipe **tgt_svc_map_to_use,
-			       uint32_t *sz_tgt_svc_map_to_use)
-{
-	HIF_ERROR("%s: QCN7605 not supported", __func__);
-}
-#endif
-
 static void hif_select_service_to_pipe_map(struct hif_softc *scn,
 				    struct service_to_pipe **tgt_svc_map_to_use,
 				    uint32_t *sz_tgt_svc_map_to_use)
 {
 	uint32_t mode = hif_get_conparam(scn);
-	struct hif_target_info *tgt_info = &scn->target_info;
 
 	if (QDF_IS_EPPING_ENABLED(mode)) {
 		hif_select_epping_service_to_pipe_map(tgt_svc_map_to_use,
 						      sz_tgt_svc_map_to_use);
 	} else {
-		switch (tgt_info->target_type) {
-		default:
-			*tgt_svc_map_to_use = target_service_to_ce_map_wlan;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_wlan);
-			break;
-		case TARGET_TYPE_QCN7605:
-			hif_select_ce_map_qcn7605(tgt_svc_map_to_use,
-						  sz_tgt_svc_map_to_use);
-			break;
-		case TARGET_TYPE_AR900B:
-		case TARGET_TYPE_QCA9984:
-		case TARGET_TYPE_IPQ4019:
-		case TARGET_TYPE_QCA9888:
-		case TARGET_TYPE_AR9888:
-		case TARGET_TYPE_AR9888V2:
-			*tgt_svc_map_to_use = target_service_to_ce_map_ar900b;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_ar900b);
-			break;
-		case TARGET_TYPE_QCA6290:
-			*tgt_svc_map_to_use = target_service_to_ce_map_qca6290;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca6290);
-			break;
-		case TARGET_TYPE_QCA6390:
-			*tgt_svc_map_to_use = target_service_to_ce_map_qca6390;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca6390);
-			break;
-		case TARGET_TYPE_QCA6490:
-			*tgt_svc_map_to_use = target_service_to_ce_map_qca6490;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca6490);
-			break;
-		case TARGET_TYPE_QCA6750:
-			*tgt_svc_map_to_use = target_service_to_ce_map_qca6750;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca6750);
-			break;
-		case TARGET_TYPE_QCA8074:
-			*tgt_svc_map_to_use = target_service_to_ce_map_qca8074;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca8074);
-			break;
-		case TARGET_TYPE_QCA8074V2:
-			*tgt_svc_map_to_use =
-				target_service_to_ce_map_qca8074_v2;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca8074_v2);
-			break;
-		case TARGET_TYPE_QCA6018:
-			*tgt_svc_map_to_use =
-				target_service_to_ce_map_qca6018;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qca6018);
-			break;
-		case TARGET_TYPE_QCN9000:
-			*tgt_svc_map_to_use =
-				target_service_to_ce_map_qcn9000;
-			*sz_tgt_svc_map_to_use =
-				sizeof(target_service_to_ce_map_qcn9000);
-			break;
-		}
+		*tgt_svc_map_to_use = target_service_to_ce_map_wlan;
+		*sz_tgt_svc_map_to_use =
+			sizeof(target_service_to_ce_map_wlan);
 	}
 }
 
@@ -1098,43 +632,10 @@ qdf_export_symbol(ce_service_register_module);
  */
 bool ce_srng_based(struct hif_softc *scn)
 {
-	struct hif_opaque_softc *hif_hdl = GET_HIF_OPAQUE_HDL(scn);
-	struct hif_target_info *tgt_info = hif_get_target_info_handle(hif_hdl);
-
-	switch (tgt_info->target_type) {
-	case TARGET_TYPE_QCA8074:
-	case TARGET_TYPE_QCA8074V2:
-	case TARGET_TYPE_QCA6290:
-	case TARGET_TYPE_QCA6390:
-	case TARGET_TYPE_QCA6490:
-	case TARGET_TYPE_QCA6750:
-	case TARGET_TYPE_QCA6018:
-	case TARGET_TYPE_QCN9000:
-		return true;
-	default:
-		return false;
-	}
 	return false;
 }
 qdf_export_symbol(ce_srng_based);
 
-#ifdef QCA_WIFI_SUPPORT_SRNG
-static struct ce_ops *ce_services_attach(struct hif_softc *scn)
-{
-	struct ce_ops *ops = NULL;
-
-	if (ce_srng_based(scn)) {
-		if (ce_attach_register[CE_SVC_SRNG])
-			ops = ce_attach_register[CE_SVC_SRNG]();
-	} else if (ce_attach_register[CE_SVC_LEGACY]) {
-		ops = ce_attach_register[CE_SVC_LEGACY]();
-	}
-
-	return ops;
-}
-
-
-#else	/* QCA_LITHIUM */
 static struct ce_ops *ce_services_attach(struct hif_softc *scn)
 {
 	if (ce_attach_register[CE_SVC_LEGACY])
@@ -1142,7 +643,6 @@ static struct ce_ops *ce_services_attach(struct hif_softc *scn)
 
 	return NULL;
 }
-#endif /* QCA_LITHIUM */
 
 static void hif_prepare_hal_shadow_register_cfg(struct hif_softc *scn,
 		struct pld_shadow_reg_v2_cfg **shadow_config,
@@ -1161,26 +661,10 @@ static inline uint32_t ce_get_desc_size(struct hif_softc *scn,
 	return hif_state->ce_services->ce_get_desc_size(ring_type);
 }
 
-#ifdef QCA_WIFI_SUPPORT_SRNG
-static inline int32_t ce_ring_type_to_hal_ring_type(uint32_t ce_ring_type)
-{
-	switch (ce_ring_type) {
-	case CE_RING_SRC:
-		return CE_SRC;
-	case CE_RING_DEST:
-		return CE_DST;
-	case CE_RING_STATUS:
-		return CE_DST_STATUS;
-	default:
-		return -EINVAL;
-	}
-}
-#else
 static int32_t ce_ring_type_to_hal_ring_type(uint32_t ce_ring_type)
 {
 	return 0;
 }
-#endif
 static struct CE_ring_state *ce_alloc_ring_state(struct CE_state *CE_state,
 		uint8_t ring_type, uint32_t nentries)
 {
@@ -2983,7 +2467,7 @@ static inline QDF_STATUS hif_alloc_rri_on_ddr(struct hif_softc *scn)
 }
 #endif
 
-#if (!defined(QCN7605_SUPPORT)) && defined(ADRASTEA_RRI_ON_DDR)
+#ifdef ADRASTEA_RRI_ON_DDR
 /**
  * hif_config_rri_on_ddr(): Configure the RRI on DDR mechanism
  *
@@ -3039,25 +2523,10 @@ static inline void hif_config_rri_on_ddr(struct hif_softc *scn)
  * In case of Genoa, rri_over_ddr memory configuration is passed
  * to firmware through QMI configure command.
  */
-#if defined(QCN7605_SUPPORT) && defined(ADRASTEA_RRI_ON_DDR)
-static void hif_update_rri_over_ddr_config(struct hif_softc *scn,
-					   struct pld_wlan_enable_cfg *cfg)
-{
-	if (hif_alloc_rri_on_ddr(scn) != QDF_STATUS_SUCCESS)
-		return;
-
-	cfg->rri_over_ddr_cfg_valid = true;
-	cfg->rri_over_ddr_cfg.base_addr_low =
-		 BITS0_TO_31(scn->paddr_rri_on_ddr);
-	cfg->rri_over_ddr_cfg.base_addr_high =
-		 BITS32_TO_35(scn->paddr_rri_on_ddr);
-}
-#else
 static void hif_update_rri_over_ddr_config(struct hif_softc *scn,
 					   struct pld_wlan_enable_cfg *cfg)
 {
 }
-#endif
 
 /**
  * hif_wlan_enable(): call the platform driver to enable wlan
@@ -3128,40 +2597,11 @@ void hif_ce_prepare_epping_config(struct HIF_CE_state *hif_state)
 }
 #endif
 
-#ifdef QCN7605_SUPPORT
-static inline
-void hif_set_ce_config_qcn7605(struct hif_softc *scn,
-			       struct HIF_CE_state *hif_state)
-{
-	hif_state->host_ce_config = host_ce_config_wlan_qcn7605;
-	hif_state->target_ce_config = target_ce_config_wlan_qcn7605;
-	hif_state->target_ce_config_sz =
-				 sizeof(target_ce_config_wlan_qcn7605);
-	target_shadow_reg_cfg = target_shadow_reg_cfg_map_qcn7605;
-	shadow_cfg_sz = sizeof(target_shadow_reg_cfg_map_qcn7605);
-	scn->ce_count = QCN7605_CE_COUNT;
-}
-#else
-static inline
-void hif_set_ce_config_qcn7605(struct hif_softc *scn,
-			       struct HIF_CE_state *hif_state)
-{
-	HIF_ERROR("QCN7605 not supported");
-}
-#endif
-
 #ifdef CE_SVC_CMN_INIT
-#ifdef QCA_WIFI_SUPPORT_SRNG
-static inline void hif_ce_service_init(void)
-{
-	ce_service_srng_init();
-}
-#else
 static inline void hif_ce_service_init(void)
 {
 	ce_service_legacy_init();
 }
-#endif
 #else
 static inline void hif_ce_service_init(void)
 {
@@ -3197,101 +2637,6 @@ void hif_ce_prepare_config(struct hif_softc *scn)
 		hif_state->host_ce_config = host_ce_config_wlan;
 		hif_state->target_ce_config = target_ce_config_wlan;
 		hif_state->target_ce_config_sz = sizeof(target_ce_config_wlan);
-		break;
-	case TARGET_TYPE_QCN7605:
-		hif_set_ce_config_qcn7605(scn, hif_state);
-		break;
-	case TARGET_TYPE_AR900B:
-	case TARGET_TYPE_QCA9984:
-	case TARGET_TYPE_IPQ4019:
-	case TARGET_TYPE_QCA9888:
-		if (hif_is_attribute_set(scn, HIF_LOWDESC_CE_NO_PKTLOG_CFG)) {
-			hif_state->host_ce_config =
-				host_lowdesc_ce_cfg_wlan_ar900b_nopktlog;
-		} else if (hif_is_attribute_set(scn, HIF_LOWDESC_CE_CFG)) {
-			hif_state->host_ce_config =
-				host_lowdesc_ce_cfg_wlan_ar900b;
-		} else {
-			hif_state->host_ce_config = host_ce_config_wlan_ar900b;
-		}
-
-		hif_state->target_ce_config = target_ce_config_wlan_ar900b;
-		hif_state->target_ce_config_sz =
-				sizeof(target_ce_config_wlan_ar900b);
-
-		break;
-
-	case TARGET_TYPE_AR9888:
-	case TARGET_TYPE_AR9888V2:
-		if (hif_is_attribute_set(scn, HIF_LOWDESC_CE_CFG)) {
-			hif_state->host_ce_config = host_lowdesc_ce_cfg_wlan_ar9888;
-		} else {
-			hif_state->host_ce_config = host_ce_config_wlan_ar9888;
-		}
-
-		hif_state->target_ce_config = target_ce_config_wlan_ar9888;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_ar9888);
-
-		break;
-
-	case TARGET_TYPE_QCA8074:
-	case TARGET_TYPE_QCA8074V2:
-	case TARGET_TYPE_QCA6018:
-		if (scn->bus_type == QDF_BUS_TYPE_PCI) {
-			hif_state->host_ce_config =
-					host_ce_config_wlan_qca8074_pci;
-			hif_state->target_ce_config =
-				target_ce_config_wlan_qca8074_pci;
-			hif_state->target_ce_config_sz =
-				sizeof(target_ce_config_wlan_qca8074_pci);
-		} else {
-			hif_state->host_ce_config = host_ce_config_wlan_qca8074;
-			hif_state->target_ce_config =
-					target_ce_config_wlan_qca8074;
-			hif_state->target_ce_config_sz =
-				sizeof(target_ce_config_wlan_qca8074);
-		}
-		break;
-	case TARGET_TYPE_QCA6290:
-		hif_state->host_ce_config = host_ce_config_wlan_qca6290;
-		hif_state->target_ce_config = target_ce_config_wlan_qca6290;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_qca6290);
-
-		scn->ce_count = QCA_6290_CE_COUNT;
-		break;
-	case TARGET_TYPE_QCN9000:
-		hif_state->host_ce_config = host_ce_config_wlan_qcn9000;
-		hif_state->target_ce_config = target_ce_config_wlan_qcn9000;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_qcn9000);
-		scn->ce_count = QCN_9000_CE_COUNT;
-		scn->disable_wake_irq = 1;
-		break;
-	case TARGET_TYPE_QCA6390:
-		hif_state->host_ce_config = host_ce_config_wlan_qca6390;
-		hif_state->target_ce_config = target_ce_config_wlan_qca6390;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_qca6390);
-
-		scn->ce_count = QCA_6390_CE_COUNT;
-		break;
-	case TARGET_TYPE_QCA6490:
-		hif_state->host_ce_config = host_ce_config_wlan_qca6490;
-		hif_state->target_ce_config = target_ce_config_wlan_qca6490;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_qca6490);
-
-		scn->ce_count = QCA_6490_CE_COUNT;
-		break;
-	case TARGET_TYPE_QCA6750:
-		hif_state->host_ce_config = host_ce_config_wlan_qca6750;
-		hif_state->target_ce_config = target_ce_config_wlan_qca6750;
-		hif_state->target_ce_config_sz =
-					sizeof(target_ce_config_wlan_qca6750);
-
-		scn->ce_count = QCA_6750_CE_COUNT;
 		break;
 	case TARGET_TYPE_ADRASTEA:
 		if (hif_is_attribute_set(scn, HIF_LOWDESC_CE_NO_PKTLOG_CFG)) {
@@ -3378,83 +2723,6 @@ void hif_unconfig_ce(struct hif_softc *hif_sc)
 }
 
 #ifdef CONFIG_BYPASS_QMI
-#ifdef QCN7605_SUPPORT
-/**
- * hif_post_static_buf_to_target() - post static buffer to WLAN FW
- * @scn: pointer to HIF structure
- *
- * WLAN FW needs 2MB memory from DDR when QMI is disabled.
- *
- * Return: void
- */
-static void hif_post_static_buf_to_target(struct hif_softc *scn)
-{
-	phys_addr_t target_pa;
-	struct ce_info *ce_info_ptr;
-	uint32_t msi_data_start;
-	uint32_t msi_data_count;
-	uint32_t msi_irq_start;
-	uint32_t i = 0;
-	int ret;
-
-	scn->vaddr_qmi_bypass =
-			(uint32_t *)qdf_mem_alloc_consistent(scn->qdf_dev,
-							     scn->qdf_dev->dev,
-							     FW_SHARED_MEM,
-							     &target_pa);
-	if (!scn->vaddr_qmi_bypass) {
-		hif_err("Memory allocation failed could not post target buf");
-		return;
-	}
-
-	scn->paddr_qmi_bypass = target_pa;
-
-	ce_info_ptr = (struct ce_info *)scn->vaddr_qmi_bypass;
-
-	if (scn->vaddr_rri_on_ddr) {
-		ce_info_ptr->rri_over_ddr_low_paddr  =
-			 BITS0_TO_31(scn->paddr_rri_on_ddr);
-		ce_info_ptr->rri_over_ddr_high_paddr =
-			 BITS32_TO_35(scn->paddr_rri_on_ddr);
-	}
-
-	ret = pld_get_user_msi_assignment(scn->qdf_dev->dev, "CE",
-					  &msi_data_count, &msi_data_start,
-					  &msi_irq_start);
-	if (ret) {
-		hif_err("Failed to get CE msi config");
-		return;
-	}
-
-	for (i = 0; i < CE_COUNT_MAX; i++) {
-		ce_info_ptr->cfg[i].ce_id = i;
-		ce_info_ptr->cfg[i].msi_vector =
-			 (i % msi_data_count) + msi_irq_start;
-	}
-
-	hif_write32_mb(scn, scn->mem + BYPASS_QMI_TEMP_REGISTER, target_pa);
-	hif_info("target va %pK target pa %pa", scn->vaddr_qmi_bypass,
-		 &target_pa);
-}
-
-/**
- * hif_cleanup_static_buf_to_target() -  clean up static buffer to WLAN FW
- * @scn: pointer to HIF structure
- *
- *
- * Return: void
- */
-void hif_cleanup_static_buf_to_target(struct hif_softc *scn)
-{
-	void *target_va = scn->vaddr_qmi_bypass;
-	phys_addr_t target_pa = scn->paddr_qmi_bypass;
-
-	qdf_mem_free_consistent(scn->qdf_dev, scn->qdf_dev->dev,
-				FW_SHARED_MEM, target_va,
-				target_pa, 0);
-	hif_write32_mb(scn, scn->mem + BYPASS_QMI_TEMP_REGISTER, 0);
-}
-#else
 /**
  * hif_post_static_buf_to_target() - post static buffer to WLAN FW
  * @scn: pointer to HIF structure
@@ -3498,7 +2766,6 @@ void hif_cleanup_static_buf_to_target(struct hif_softc *scn)
 				target_pa, 0);
 	hif_write32_mb(snc, scn->mem + BYPASS_QMI_TEMP_REGISTER, 0);
 }
-#endif
 
 #else
 static inline void hif_post_static_buf_to_target(struct hif_softc *scn)
@@ -3738,7 +3005,6 @@ void hif_ce_ipa_get_ce_resource(struct hif_softc *scn,
  *      23    No Config - Doesn't point to anything
  * -----------------------------------------------------------
 */
-#ifndef QCN7605_SUPPORT
 u32 shadow_sr_wr_ind_addr(struct hif_softc *scn, u32 ctrl_addr)
 {
 	u32 addr = 0;
@@ -3806,70 +3072,6 @@ u32 shadow_dst_wr_ind_addr(struct hif_softc *scn, u32 ctrl_addr)
 	return addr;
 
 }
-#else
-u32 shadow_sr_wr_ind_addr(struct hif_softc *scn, u32 ctrl_addr)
-{
-	u32 addr = 0;
-	u32 ce = COPY_ENGINE_ID(ctrl_addr);
-
-	switch (ce) {
-	case 0:
-		addr = SHADOW_VALUE0;
-		break;
-	case 4:
-		addr = SHADOW_VALUE4;
-		break;
-	case 5:
-		addr = SHADOW_VALUE5;
-		break;
-	default:
-		HIF_ERROR("invalid CE ctrl_addr (CE=%d)", ce);
-		QDF_ASSERT(0);
-	}
-	return addr;
-}
-
-u32 shadow_dst_wr_ind_addr(struct hif_softc *scn, u32 ctrl_addr)
-{
-	u32 addr = 0;
-	u32 ce = COPY_ENGINE_ID(ctrl_addr);
-
-	switch (ce) {
-	case 1:
-		addr = SHADOW_VALUE13;
-		break;
-	case 2:
-		addr = SHADOW_VALUE14;
-		break;
-	case 3:
-		addr = SHADOW_VALUE15;
-		break;
-	case 5:
-		addr = SHADOW_VALUE17;
-		break;
-	case 7:
-		addr = SHADOW_VALUE19;
-		break;
-	case 8:
-		addr = SHADOW_VALUE20;
-		break;
-	case 9:
-		addr = SHADOW_VALUE21;
-		break;
-	case 10:
-		addr = SHADOW_VALUE22;
-		break;
-	case 11:
-		addr = SHADOW_VALUE23;
-		break;
-	default:
-		HIF_ERROR("invalid CE ctrl_addr (CE=%d)", ce);
-		QDF_ASSERT(0);
-	}
-
-	return addr;
-}
-#endif
 #endif
 
 #if defined(FEATURE_LRO)
@@ -4039,60 +3241,6 @@ int hif_dump_ce_registers(struct hif_softc *scn)
 	return 0;
 }
 qdf_export_symbol(hif_dump_ce_registers);
-#ifdef QCA_NSS_WIFI_OFFLOAD_SUPPORT
-struct hif_pipe_addl_info *hif_get_addl_pipe_info(struct hif_opaque_softc *osc,
-		struct hif_pipe_addl_info *hif_info, uint32_t pipe)
-{
-	struct hif_softc *scn = HIF_GET_SOFTC(osc);
-	struct hif_pci_softc *sc = HIF_GET_PCI_SOFTC(scn);
-	struct HIF_CE_state *hif_state = HIF_GET_CE_STATE(osc);
-	struct HIF_CE_pipe_info *pipe_info = &(hif_state->pipe_info[pipe]);
-	struct CE_handle *ce_hdl = pipe_info->ce_hdl;
-	struct CE_state *ce_state = (struct CE_state *)ce_hdl;
-	struct CE_ring_state *src_ring = ce_state->src_ring;
-	struct CE_ring_state *dest_ring = ce_state->dest_ring;
-
-	if (src_ring) {
-		hif_info->ul_pipe.nentries = src_ring->nentries;
-		hif_info->ul_pipe.nentries_mask = src_ring->nentries_mask;
-		hif_info->ul_pipe.sw_index = src_ring->sw_index;
-		hif_info->ul_pipe.write_index = src_ring->write_index;
-		hif_info->ul_pipe.hw_index = src_ring->hw_index;
-		hif_info->ul_pipe.base_addr_CE_space =
-			src_ring->base_addr_CE_space;
-		hif_info->ul_pipe.base_addr_owner_space =
-			src_ring->base_addr_owner_space;
-	}
-
-
-	if (dest_ring) {
-		hif_info->dl_pipe.nentries = dest_ring->nentries;
-		hif_info->dl_pipe.nentries_mask = dest_ring->nentries_mask;
-		hif_info->dl_pipe.sw_index = dest_ring->sw_index;
-		hif_info->dl_pipe.write_index = dest_ring->write_index;
-		hif_info->dl_pipe.hw_index = dest_ring->hw_index;
-		hif_info->dl_pipe.base_addr_CE_space =
-			dest_ring->base_addr_CE_space;
-		hif_info->dl_pipe.base_addr_owner_space =
-			dest_ring->base_addr_owner_space;
-	}
-
-	hif_info->pci_mem = pci_resource_start(sc->pdev, 0);
-	hif_info->ctrl_addr = ce_state->ctrl_addr;
-
-	return hif_info;
-}
-qdf_export_symbol(hif_get_addl_pipe_info);
-
-uint32_t hif_set_nss_wifiol_mode(struct hif_opaque_softc *osc, uint32_t mode)
-{
-	struct hif_softc *scn = HIF_GET_SOFTC(osc);
-
-	scn->nss_wifi_ol_mode = mode;
-	return 0;
-}
-qdf_export_symbol(hif_set_nss_wifiol_mode);
-#endif
 
 void hif_set_attribute(struct hif_opaque_softc *osc, uint8_t hif_attrib)
 {

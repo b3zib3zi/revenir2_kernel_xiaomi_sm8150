@@ -147,41 +147,6 @@ static void ol_tx_pdev_throttle_tx_timer(void *context)
 }
 #endif
 
-#ifdef CONFIG_HL_SUPPORT
-
-/**
- * ol_tx_set_throttle_phase_time() - Set the thermal mitgation throttle phase
- *				     and time
- * @pdev: the peer device object
- * @level: throttle phase level
- * @ms: throttle time
- *
- * Return: None
- */
-static void
-ol_tx_set_throttle_phase_time(struct ol_txrx_pdev_t *pdev, int level, int *ms)
-{
-	qdf_timer_stop(&pdev->tx_throttle.phase_timer);
-
-	/* Set the phase */
-	if (level != THROTTLE_LEVEL_0) {
-		pdev->tx_throttle.current_throttle_phase = THROTTLE_PHASE_OFF;
-		*ms = pdev->tx_throttle.throttle_time_ms[level]
-						[THROTTLE_PHASE_OFF];
-
-		/* pause all */
-		ol_txrx_throttle_pause(pdev);
-	} else {
-		pdev->tx_throttle.current_throttle_phase = THROTTLE_PHASE_ON;
-		*ms = pdev->tx_throttle.throttle_time_ms[level]
-						[THROTTLE_PHASE_ON];
-
-		/* unpause all */
-		ol_txrx_throttle_unpause(pdev);
-	}
-}
-#else
-
 static void
 ol_tx_set_throttle_phase_time(struct ol_txrx_pdev_t *pdev, int level, int *ms)
 {
@@ -194,7 +159,6 @@ ol_tx_set_throttle_phase_time(struct ol_txrx_pdev_t *pdev, int level, int *ms)
 
 	qdf_timer_stop(&pdev->tx_throttle.phase_timer);
 }
-#endif
 
 void ol_tx_throttle_set_level(struct cdp_soc_t *soc_hdl,
 			      uint8_t pdev_id, int level)

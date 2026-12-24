@@ -49,55 +49,6 @@
 
 static bool enb_rx_dump;
 
-#ifdef HIF_SDIO
-void epping_refill(void *ctx, HTC_ENDPOINT_ID Endpoint)
-{
-	epping_context_t *pEpping_ctx = (epping_context_t *) ctx;
-	void *osBuf;
-	int RxBuffers;
-	int buffersToRefill;
-	HTC_PACKET *pPacket;
-	HTC_PACKET_QUEUE queue;
-
-	buffersToRefill = (int)AR6000_MAX_RX_BUFFERS -
-			  htc_get_num_recv_buffers(pEpping_ctx->HTCHandle, Endpoint);
-
-	if (buffersToRefill <= 0) {
-		/* fast return, nothing to fill */
-		return;
-	}
-
-	INIT_HTC_PACKET_QUEUE(&queue);
-
-	EPPING_LOG(QDF_TRACE_LEVEL_INFO,
-		   "%s: providing htc with %d buffers at eid=%d\n",
-		   __func__, buffersToRefill, Endpoint);
-
-	for (RxBuffers = 0; RxBuffers < buffersToRefill; RxBuffers++) {
-		osBuf = qdf_nbuf_alloc(NULL, AR6000_BUFFER_SIZE,
-				       AR6000_MIN_HEAD_ROOM, 4, false);
-		if (!osBuf) {
-			break;
-		}
-		/* the HTC packet wrapper is at the head of the reserved area
-		 * in the skb */
-		pPacket = (HTC_PACKET *) (A_NETBUF_HEAD(osBuf));
-		/* set re-fill info */
-		SET_HTC_PACKET_INFO_RX_REFILL(pPacket, osBuf,
-					      qdf_nbuf_data(osBuf),
-					      AR6000_BUFFER_SIZE, Endpoint);
-		SET_HTC_PACKET_NET_BUF_CONTEXT(pPacket, osBuf);
-		/* add to queue */
-		HTC_PACKET_ENQUEUE(&queue, pPacket);
-	}
-
-	if (!HTC_QUEUE_EMPTY(&queue)) {
-		/* add packets */
-		htc_add_receive_pkt_multiple(pEpping_ctx->HTCHandle, &queue);
-	}
-}
-#endif /* HIF_SDIO */
-
 void epping_rx(void *ctx, HTC_PACKET *pPacket)
 {
 	epping_context_t *pEpping_ctx = (epping_context_t *) ctx;

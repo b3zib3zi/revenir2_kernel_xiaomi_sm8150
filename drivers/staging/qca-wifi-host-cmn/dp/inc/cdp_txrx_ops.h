@@ -1444,22 +1444,11 @@ struct cdp_flowctl_ops {
  * Function pointers for operations related to flow control
  */
 struct cdp_lflowctl_ops {
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-	int (*register_tx_flow_control)(struct cdp_soc_t *soc_hdl,
-					uint8_t pdev_id,
-					tx_pause_callback flowcontrol);
-	int (*set_vdev_tx_desc_limit)(struct cdp_soc_t *soc_hdl,
-				      uint8_t vdev_id, uint32_t chan_freq);
-	int (*set_vdev_os_queue_status)(struct cdp_soc_t *soc_hdl,
-					uint8_t vdev_id,
-					enum netif_action_type action);
-#else
 	int (*register_tx_flow_control)(
 		struct cdp_soc_t *soc_hdl,
 		uint8_t vdev_id,
 		ol_txrx_tx_flow_control_fp flowControl, void *osif_fc_ctx,
 		ol_txrx_tx_flow_control_is_pause_fp flow_control_is_pause);
-#endif /* QCA_HL_NETDEV_FLOW_CONTROL */
 	int (*deregister_tx_flow_control_cb)(struct cdp_soc_t *soc_hdl,
 					     uint8_t vdev_id);
 	void (*flow_control_cb)(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
@@ -1619,37 +1608,6 @@ struct cdp_rx_offld_ops {
 };
 #endif
 
-#if defined(WLAN_CFR_ENABLE) && defined(WLAN_ENH_CFR_ENABLE)
-/**
- * struct cdp_cfr_ops - host cfr ops
- * @txrx_cfr_filter: Handler to configure host rx monitor status ring
- * @txrx_get_cfr_rcc: Handler to get CFR mode
- * @txrx_set_cfr_rcc: Handler to enable/disable CFR mode
- * @txrx_get_cfr_dbg_stats: Handler to get debug statistics for CFR mode
- * @txrx_clear_cfr_dbg_stats: Handler to clear debug statistics for CFR mode
- * @txrx_enable_mon_reap_timer: Enable/Disable reap timer of monitor status ring
- */
-struct cdp_cfr_ops {
-	void (*txrx_cfr_filter)(struct cdp_soc_t *soc_hdl,
-				uint8_t pdev_id,
-				bool enable,
-				struct cdp_monitor_filter *filter_val);
-	bool (*txrx_get_cfr_rcc)(struct cdp_soc_t *soc_hdl,
-				 uint8_t pdev_id);
-	void (*txrx_set_cfr_rcc)(struct cdp_soc_t *soc_hdl,
-				 uint8_t pdev_id,
-				 bool enable);
-	void (*txrx_get_cfr_dbg_stats)(struct cdp_soc_t *soc_hdl,
-				       uint8_t pdev_id,
-				       struct cdp_cfr_rcc_stats *buf);
-	void (*txrx_clear_cfr_dbg_stats)(struct cdp_soc_t *soc_hdl,
-					 uint8_t pdev_id);
-	void (*txrx_enable_mon_reap_timer)(struct cdp_soc_t *soc_hdl,
-					   uint8_t pdev_id,
-					   bool enable);
-};
-#endif
-
 struct cdp_ops {
 	struct cdp_cmn_ops          *cmn_drv_ops;
 	struct cdp_ctrl_ops         *ctrl_ops;
@@ -1684,9 +1642,6 @@ struct cdp_ops {
 #endif
 #ifdef WLAN_FEATURE_PKT_CAPTURE
 	struct cdp_pktcapture_ops   *pktcapture_ops;
-#endif
-#if defined(WLAN_CFR_ENABLE) && defined(WLAN_ENH_CFR_ENABLE)
-	struct cdp_cfr_ops          *cfr_ops;
 #endif
 
 };

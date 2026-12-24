@@ -1273,36 +1273,10 @@ scan_list_sort_error:
  *
  * Return: QDF_STATUS enumeration
  */
-#ifdef QCA_WIFI_NAPIER_EMULATION
-#define SCAN_CHAN_LIST_5G_LEN 6
-#define SCAN_CHAN_LIST_2G_LEN 3
-static const uint8_t
-csr_scan_chan_list_5g[SCAN_CHAN_LIST_5G_LEN] = { 5180, 5220, 5260, 5280, 5700, 5745 };
-static const uint8_t
-csr_scan_chan_list_2g[SCAN_CHAN_LIST_2G_LEN] = { 2412, 2437, 2462 };
-static QDF_STATUS csr_emu_chan_req(uint32_t channel)
-{
-	int i;
-
-	if (WLAN_REG_IS_24GHZ_CH_FREQ(channel)) {
-		for (i = 0; i < QDF_ARRAY_SIZE(csr_scan_chan_list_2g); i++) {
-			if (csr_scan_chan_list_2g[i] == channel)
-				return QDF_STATUS_SUCCESS;
-		}
-	} else if (WLAN_REG_IS_5GHZ_CH_FREQ(channel)) {
-		for (i = 0; i < QDF_ARRAY_SIZE(csr_scan_chan_list_5g); i++) {
-			if (csr_scan_chan_list_5g[i] == channel)
-				return QDF_STATUS_SUCCESS;
-		}
-	}
-	return QDF_STATUS_E_FAILURE;
-}
-#else
 static QDF_STATUS csr_emu_chan_req(uint32_t channel_num)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif
 
 #ifdef WLAN_ENABLE_SOCIAL_CHANNELS_5G_ONLY
 static void csr_add_len_of_social_channels(struct mac_context *mac,

@@ -441,49 +441,6 @@ ol_rx_reorder_first_hole(struct ol_txrx_peer_t *peer,
 	*idx_end = tmp_idx;
 }
 
-#ifdef HL_RX_AGGREGATION_HOLE_DETECTION
-
-/**
- * ol_rx_reorder_detect_hole - ol rx reorder detect hole
- * @peer: ol_txrx_peer_t
- * @tid: tid
- * @idx_start: idx_start
- *
- * Return: void
- */
-static void ol_rx_reorder_detect_hole(struct ol_txrx_peer_t *peer,
-					uint32_t tid,
-					uint32_t idx_start)
-{
-	uint32_t win_sz_mask, next_rel_idx, hole_size;
-
-	if (tid >= OL_TXRX_NUM_EXT_TIDS) {
-		ol_txrx_err("%s:  invalid tid, %u\n", __FUNCTION__, tid);
-		return;
-	}
-
-	if (peer->tids_next_rel_idx[tid] == INVALID_REORDER_INDEX)
-		return;
-
-	win_sz_mask = peer->tids_rx_reorder[tid].win_sz_mask;
-	/* Return directly if block-ack not enable */
-	if (win_sz_mask == 0)
-		return;
-
-	idx_start &= win_sz_mask;
-	next_rel_idx = peer->tids_next_rel_idx[tid] & win_sz_mask;
-
-	if (idx_start != next_rel_idx) {
-		hole_size = ((int)idx_start - (int)next_rel_idx) & win_sz_mask;
-
-		ol_rx_aggregation_hole(hole_size);
-	}
-
-	return;
-}
-
-#else
-
 /**
  * ol_rx_reorder_detect_hole - ol rx reorder detect hole
  * @peer: ol_txrx_peer_t
@@ -498,8 +455,6 @@ static void ol_rx_reorder_detect_hole(struct ol_txrx_peer_t *peer,
 {
 	/* no-op */
 }
-
-#endif
 
 void
 ol_rx_reorder_peer_cleanup(struct ol_txrx_vdev_t *vdev,

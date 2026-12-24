@@ -69,11 +69,7 @@ qdf_nbuf_t ol_tx_ll(ol_txrx_vdev_handle vdev, qdf_nbuf_t msdu_list);
 
 qdf_nbuf_t ol_tx_ll_queue(ol_txrx_vdev_handle vdev, qdf_nbuf_t msdu_list);
 
-#ifdef CONFIG_HL_SUPPORT
-#define OL_TX_SEND ol_tx_hl
-#else
 #define OL_TX_SEND OL_TX_LL
-#endif
 
 #ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 #define OL_TX_LL ol_tx_ll_queue
@@ -81,13 +77,6 @@ qdf_nbuf_t ol_tx_ll_queue(ol_txrx_vdev_handle vdev, qdf_nbuf_t msdu_list);
 #define OL_TX_LL ol_tx_ll_wrapper
 #endif
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-void ol_tx_hl_vdev_bundle_timer(void *context);
-
-void ol_tx_hl_queue_flush_all(struct ol_txrx_vdev_t *vdev);
-qdf_nbuf_t
-ol_tx_hl_pdev_queue_send_all(struct ol_txrx_pdev_t *pdev);
-#else
 static inline
 void ol_tx_hl_vdev_bundle_timer(void *context)
 {
@@ -104,7 +93,6 @@ ol_tx_hl_pdev_queue_send_all(struct ol_txrx_pdev_t *pdev)
 {
 	return NULL;
 }
-#endif
 
 #ifdef QCA_LL_LEGACY_TX_FLOW_CONTROL
 void ol_tx_vdev_ll_pause_queue_send(void *context);
@@ -172,25 +160,6 @@ ol_tx_hl(ol_txrx_vdev_handle vdev, qdf_nbuf_t msdu_list);
  *
  *  Return: null - success, skb - failure
  */
-#ifdef CONFIG_HL_SUPPORT
-qdf_nbuf_t ol_tx_non_std_hl(struct ol_txrx_vdev_t *vdev,
-			    enum ol_tx_spec tx_spec,
-			    qdf_nbuf_t msdu_list);
-
-static inline qdf_nbuf_t
-ol_tx_non_std(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
-	      enum ol_tx_spec tx_spec, qdf_nbuf_t msdu_list)
-{
-	struct ol_txrx_vdev_t *vdev;
-
-	vdev = (struct ol_txrx_vdev_t *)ol_txrx_get_vdev_from_vdev_id(vdev_id);
-
-	if (!vdev)
-		return msdu_list;
-	else
-		return ol_tx_non_std_hl(vdev, tx_spec, msdu_list);
-}
-#else
 qdf_nbuf_t ol_tx_non_std_ll(struct ol_txrx_vdev_t *vdev,
 			    enum ol_tx_spec tx_spec, qdf_nbuf_t msdu_list);
 
@@ -207,7 +176,6 @@ ol_tx_non_std(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
 	else
 		return ol_tx_non_std_ll(vdev, tx_spec, msdu_list);
 }
-#endif
 
 void ol_txrx_mgmt_tx_complete(void *ctxt, qdf_nbuf_t netbuf, int err);
 
@@ -311,10 +279,6 @@ static inline void ol_tx_tso_update_stats(struct ol_txrx_pdev_t *pdev,
 					  uint32_t tso_msdu_idx)
 {
 }
-#endif
-
-#ifdef QCA_HL_NETDEV_FLOW_CONTROL
-bool ol_tx_desc_is_high_prio(qdf_nbuf_t msdu);
 #endif
 
 #if defined(HELIUMPLUS)

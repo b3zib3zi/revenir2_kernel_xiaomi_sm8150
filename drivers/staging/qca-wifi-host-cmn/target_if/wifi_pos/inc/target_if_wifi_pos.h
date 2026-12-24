@@ -94,28 +94,6 @@ static inline void target_if_wifi_pos_register_tx_ops(
 
 #endif
 
-#if defined(WLAN_FEATURE_CIF_CFR) && defined(WIFI_POS_CONVERGED)
-/**
- * target_if_wifi_pos_init_cir_cfr_rings: set DMA ring cap in psoc private
- * object
- * @psoc: pointer to psoc object
- * @hal_soc: pointer to hal soc
- * @num_mac: number of mac
- * @buf: buffer containing DMA ring cap
- *
- * Return: status of operation
- */
-QDF_STATUS target_if_wifi_pos_init_cir_cfr_rings(struct wlan_objmgr_psoc *psoc,
-					     void *hal_soc, uint8_t num_mac,
-					     void *buf);
-/**
- * target_if_wifi_pos_deinit_dma_rings: frees up DMA rings
- * @psoc: pointer to psoc
- *
- * Return: status of operation
- */
-QDF_STATUS target_if_wifi_pos_deinit_dma_rings(struct wlan_objmgr_psoc *psoc);
-#else
 static inline QDF_STATUS target_if_wifi_pos_init_cir_cfr_rings(
 				struct wlan_objmgr_psoc *psoc, void *hal_soc,
 				uint8_t num_mac, void *buf)
@@ -128,6 +106,5 @@ static inline QDF_STATUS target_if_wifi_pos_deinit_dma_rings(
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif
 
 #endif /* _WIFI_POS_TGT_IF_H_ */

@@ -531,13 +531,6 @@
 
 #define FW_IND_HOST_READY          (scn->hostdef->d_FW_IND_HOST_READY)
 
-#if defined(SDIO_3_0)
-#define HOST_INT_STATUS_MBOX_DATA_MASK \
-	(scn->hostdef->d_HOST_INT_STATUS_MBOX_DATA_MASK)
-#define HOST_INT_STATUS_MBOX_DATA_LSB \
-	(scn->hostdef->d_HOST_INT_STATUS_MBOX_DATA_LSB)
-#endif
-
 #if !defined(SOC_PCIE_BASE_ADDRESS)
 #define SOC_PCIE_BASE_ADDRESS 0
 #endif
@@ -592,11 +585,6 @@
 	(((x) & HOST_INT_STATUS_COUNTER_MASK) >> HOST_INT_STATUS_COUNTER_LSB)
 #define RTC_STATE_V_GET(x) \
 	(((x) & RTC_STATE_V_MASK) >> RTC_STATE_V_LSB)
-#if defined(SDIO_3_0)
-#define HOST_INT_STATUS_MBOX_DATA_GET(x) \
-	(((x) & HOST_INT_STATUS_MBOX_DATA_MASK) >> \
-		HOST_INT_STATUS_MBOX_DATA_LSB)
-#endif
 
 #define INVALID_REG_LOC_DUMMY_DATA 0xAA
 

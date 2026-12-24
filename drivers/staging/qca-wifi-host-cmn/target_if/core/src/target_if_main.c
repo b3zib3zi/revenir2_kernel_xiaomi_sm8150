@@ -29,9 +29,6 @@
 #ifdef WLAN_SA_API_ENABLE
 #include "target_if_sa_api.h"
 #endif
-#ifdef WLAN_CFR_ENABLE
-#include "target_if_cfr.h"
-#endif
 #ifdef WLAN_CONV_SPECTRAL_ENABLE
 #include "target_if_spectral.h"
 #endif
@@ -64,10 +61,6 @@
 #endif
 #include <init_deinit_lmac.h>
 #include <service_ready_util.h>
-
-#ifdef DIRECT_BUF_RX_ENABLE
-#include <target_if_direct_buf_rx_api.h>
-#endif
 
 #ifdef WLAN_SUPPORT_FILS
 #include <target_if_fd.h>
@@ -121,17 +114,6 @@ struct wlan_objmgr_pdev *target_if_get_pdev_from_scn_hdl(void *scn_handle)
 	return pdev;
 }
 
-#ifdef DIRECT_BUF_RX_ENABLE
-static QDF_STATUS target_if_direct_buf_rx_init(void)
-{
-	return direct_buf_rx_init();
-}
-
-static QDF_STATUS target_if_direct_buf_rx_deinit(void)
-{
-	return direct_buf_rx_deinit();
-}
-#else
 static QDF_STATUS target_if_direct_buf_rx_init(void)
 {
 	return QDF_STATUS_SUCCESS;
@@ -141,7 +123,6 @@ static QDF_STATUS target_if_direct_buf_rx_deinit(void)
 {
 	return QDF_STATUS_SUCCESS;
 }
-#endif /* DIRECT_BUF_RX_ENABLE */
 
 QDF_STATUS target_if_init(get_psoc_handle_callback psoc_hdl_cb)
 {
@@ -224,11 +205,9 @@ static void target_if_sa_api_tx_ops_register(struct wlan_lmac_if_tx_ops *tx_ops)
 }
 #endif /* WLAN_SA_API_ENABLE */
 
-#ifndef WLAN_CFR_ENABLE
 static void target_if_cfr_tx_ops_register(struct wlan_lmac_if_tx_ops *tx_ops)
 {
 }
-#endif
 
 #ifdef WLAN_SUPPORT_FILS
 static void target_if_fd_tx_ops_register(struct wlan_lmac_if_tx_ops *tx_ops)
@@ -305,18 +284,10 @@ static void target_if_sptrl_tx_ops_register(
 }
 #endif /* WLAN_CONV_SPECTRAL_ENABLE */
 
-#ifdef DIRECT_BUF_RX_ENABLE
-static void target_if_direct_buf_rx_tx_ops_register(
-				struct wlan_lmac_if_tx_ops *tx_ops)
-{
-	target_if_direct_buf_rx_register_tx_ops(tx_ops);
-}
-#else
 static void target_if_direct_buf_rx_tx_ops_register(
 				struct wlan_lmac_if_tx_ops *tx_ops)
 {
 }
-#endif /* DIRECT_BUF_RX_ENABLE */
 
 #ifdef WLAN_SUPPORT_GREEN_AP
 static QDF_STATUS target_if_green_ap_tx_ops_register(
@@ -369,18 +340,6 @@ static void target_if_target_tx_ops_register(
 	}
 
 	target_tx_ops = &tx_ops->target_tx_ops;
-
-	target_tx_ops->tgt_is_tgt_type_ar900b =
-		target_is_tgt_type_ar900b;
-
-	target_tx_ops->tgt_is_tgt_type_ipq4019 =
-		target_is_tgt_type_ipq4019;
-
-	target_tx_ops->tgt_is_tgt_type_qca9984 =
-		target_is_tgt_type_qca9984;
-
-	target_tx_ops->tgt_is_tgt_type_qca9888 =
-		target_is_tgt_type_qca9888;
 
 	target_tx_ops->tgt_is_tgt_type_adrastea =
 		target_is_tgt_type_adrastea;
@@ -617,26 +576,6 @@ QDF_STATUS target_if_free_psoc_tgt_info(struct wlan_objmgr_psoc *psoc)
 	qdf_mem_free(tgt_psoc_info);
 
 	return QDF_STATUS_SUCCESS;
-}
-
-bool target_is_tgt_type_ar900b(uint32_t target_type)
-{
-	return target_type == TARGET_TYPE_AR900B;
-}
-
-bool target_is_tgt_type_ipq4019(uint32_t target_type)
-{
-	return target_type == TARGET_TYPE_IPQ4019;
-}
-
-bool target_is_tgt_type_qca9984(uint32_t target_type)
-{
-	return target_type == TARGET_TYPE_QCA9984;
-}
-
-bool target_is_tgt_type_qca9888(uint32_t target_type)
-{
-	return target_type == TARGET_TYPE_QCA9888;
 }
 
 bool target_is_tgt_type_adrastea(uint32_t target_type)

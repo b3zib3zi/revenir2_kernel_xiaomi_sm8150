@@ -369,12 +369,6 @@ static inline
 void ol_htt_mon_note_chan(struct cdp_pdev *ppdev, int mon_ch) {}
 #endif
 
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-
-void htt_dump_bundle_stats(struct htt_pdev_t *pdev);
-void htt_clear_bundle_stats(struct htt_pdev_t *pdev);
-#else
-
 static inline void htt_dump_bundle_stats(struct htt_pdev_t *pdev)
 {
 }
@@ -382,7 +376,6 @@ static inline void htt_dump_bundle_stats(struct htt_pdev_t *pdev)
 static inline void htt_clear_bundle_stats(struct htt_pdev_t *pdev)
 {
 }
-#endif
 
 void htt_mark_first_wakeup_packet(htt_pdev_handle pdev, uint8_t value);
 

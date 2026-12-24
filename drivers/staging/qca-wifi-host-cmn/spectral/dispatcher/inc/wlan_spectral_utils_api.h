@@ -187,17 +187,4 @@ QDF_STATUS spectral_register_dbr(struct wlan_objmgr_pdev *pdev);
  */
 QDF_STATUS spectral_unregister_dbr(struct wlan_objmgr_pdev *pdev);
 
-#ifdef DIRECT_BUF_RX_ENABLE
-/**
- * spectral_dbr_event_handler() - Spectral dbr event handler
- * @pdev:  pointer to pdev object
- * @payload: dbr event buffer
- *
- * API to handle spectral dbr event
- *
- * Return: true to release buf
- */
-bool spectral_dbr_event_handler(struct wlan_objmgr_pdev *pdev,
-				struct direct_buf_rx_data *payload);
-#endif
 #endif /* _WLAN_SPECTRAL_UTILS_API_H_*/

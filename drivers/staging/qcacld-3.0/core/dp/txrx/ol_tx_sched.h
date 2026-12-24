@@ -44,41 +44,6 @@ struct ol_tx_sched_notify_ctx_t {
 	int bytes;
 };
 
-#if defined(CONFIG_HL_SUPPORT)
-
-void
-ol_tx_sched_notify(
-		struct ol_txrx_pdev_t *pdev,
-		struct ol_tx_sched_notify_ctx_t *ctx);
-
-void
-ol_tx_sched(struct ol_txrx_pdev_t *pdev);
-
-u_int16_t
-ol_tx_sched_discard_select(
-		struct ol_txrx_pdev_t *pdev,
-		u_int16_t frms,
-		ol_tx_desc_list *tx_descs,
-		bool force);
-
-void *
-ol_tx_sched_attach(struct ol_txrx_pdev_t *pdev);
-
-void
-ol_tx_sched_detach(struct ol_txrx_pdev_t *pdev);
-
-void ol_tx_sched_stats_display(struct ol_txrx_pdev_t *pdev);
-
-void ol_tx_sched_cur_state_display(struct ol_txrx_pdev_t *pdev);
-
-void ol_tx_sched_stats_clear(struct ol_txrx_pdev_t *pdev);
-
-void
-ol_txrx_set_wmm_param(struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
-		      struct ol_tx_wmm_param_t wmm_param);
-
-#else
-
 static inline void
 ol_tx_sched_notify(
 		struct ol_txrx_pdev_t *pdev,
@@ -124,9 +89,7 @@ static inline void ol_tx_sched_stats_clear(struct ol_txrx_pdev_t *pdev)
 {
 }
 
-#endif /* defined(CONFIG_HL_SUPPORT) */
-
-#if defined(CONFIG_HL_SUPPORT) || defined(TX_CREDIT_RECLAIM_SUPPORT)
+#ifdef TX_CREDIT_RECLAIM_SUPPORT
 /*
  * HL needs to keep track of the amount of credit available to download
  * tx frames to the target - the download scheduler decides when to

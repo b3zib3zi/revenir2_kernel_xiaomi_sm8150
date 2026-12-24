@@ -295,17 +295,6 @@ tx_fail:
 	return 0;
 }
 
-#ifdef HIF_SDIO
-enum htc_send_full_action epping_tx_queue_full(void *Context,
-						HTC_PACKET *pPacket)
-{
-	/*
-	 * Call netif_stop_queue frequently will impact the mboxping tx t-put.
-	 * Return HTC_SEND_FULL_KEEP directly in epping_tx_queue_full to avoid.
-	 */
-	return HTC_SEND_FULL_KEEP;
-}
-#endif /* HIF_SDIO */
 void epping_tx_complete(void *ctx, HTC_PACKET *htc_pkt)
 {
 	epping_context_t *pEpping_ctx = (epping_context_t *) ctx;

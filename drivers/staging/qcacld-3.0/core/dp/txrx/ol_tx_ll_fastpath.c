@@ -48,8 +48,7 @@
 #include <cdp_txrx_peer_ops.h>
 #include <cdp_txrx_handle.h>
 
-#if defined(HIF_PCI) || defined(HIF_SNOC) || defined(HIF_AHB) || \
-    defined(HIF_IPCI)
+#ifdef HIF_SNOC
 #include <ce_api.h>
 #endif
 

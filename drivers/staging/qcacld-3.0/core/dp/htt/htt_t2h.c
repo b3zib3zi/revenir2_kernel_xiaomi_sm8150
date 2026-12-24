@@ -50,24 +50,6 @@
 #define DEBUG_CREDIT 0
 #endif
 
-#if defined(CONFIG_HL_SUPPORT)
-
-
-
-/**
- * htt_rx_frag_set_last_msdu() - set last msdu bit in rx descriptor
- *				 for received frames
- * @pdev: Handle (pointer) to HTT pdev.
- * @msg: htt received msg
- *
- * Return: None
- */
-static inline
-void htt_rx_frag_set_last_msdu(struct htt_pdev_t *pdev, qdf_nbuf_t msg)
-{
-}
-#else
-
 static void htt_rx_frag_set_last_msdu(struct htt_pdev_t *pdev, qdf_nbuf_t msg)
 {
 	uint32_t *msg_word;
@@ -112,7 +94,6 @@ static void htt_rx_frag_set_last_msdu(struct htt_pdev_t *pdev, qdf_nbuf_t msg)
 	rx_desc->msdu_end.last_msdu = 1;
 	qdf_nbuf_map(pdev->osdev, msdu, QDF_DMA_FROM_DEVICE);
 }
-#endif
 
 static uint8_t *htt_t2h_mac_addr_deswizzle(uint8_t *tgt_mac_addr,
 					   uint8_t *buffer)
@@ -185,7 +166,6 @@ static void htt_ipa_op_response(struct htt_pdev_t *pdev, uint32_t *msg_word)
 }
 #endif
 
-#ifndef QCN7605_SUPPORT
 static int htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev,
 					   int32_t htt_credit_delta)
 {
@@ -198,13 +178,6 @@ static int htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev,
 	}
 	return htt_credit_delta;
 }
-#else
-static int htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev,
-					   int32_t htt_credit_delta)
-{
-	return htt_credit_delta;
-}
-#endif
 
 #define MAX_TARGET_TX_CREDIT    204800
 

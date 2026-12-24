@@ -100,62 +100,6 @@ ol_txrx_peer_update(ol_txrx_vdev_handle data_vdev, uint8_t *peer_mac,
 		    union ol_txrx_peer_update_param_t *param,
 		    enum ol_txrx_peer_update_select_t select);
 
-#if defined(CONFIG_HL_SUPPORT)
-/**
- * @brief notify tx data SW that a peer-TID is ready to transmit to.
- * @details
- *  This function applies only to HL systems - in LL systems, tx flow control
- *  is handled entirely within the target FW.
- *  If a peer-TID has tx paused, then the tx datapath will end up queuing
- *  any tx frames that arrive from the OS shim for that peer-TID.
- *  In a HL system, the host tx data SW itself will classify the tx frame,
- *  and determine that it needs to be queued rather than downloaded to the
- *  target for transmission.
- *  Once the peer-TID is ready to accept data, the host control SW will call
- *  this function to notify the host data SW that the queued frames can be
- *  enabled for transmission, or specifically to download the tx frames
- *  to the target to transmit.
- *  The TID parameter is an extended version of the QoS TID.  Values 0-15
- *  indicate a regular QoS TID, and the value 16 indicates either non-QoS
- *  data, multicast data, or broadcast data.
- *
- * @param data_peer - which peer is being unpaused
- * @param tid - which TID within the peer is being unpaused, or -1 as a
- *      wildcard to unpause all TIDs within the peer
- */
-void
-ol_txrx_peer_tid_unpause(ol_txrx_peer_handle data_peer, int tid);
-
-
-/**
- * @brief Tell a paused peer to release a specified number of tx frames.
- * @details
- *  This function applies only to HL systems - in LL systems, tx flow control
- *  is handled entirely within the target FW.
- *  Download up to a specified maximum number of tx frames from the tx
- *  queues of the specified TIDs within the specified paused peer, usually
- *  in response to a U-APSD trigger from the peer.
- *  It is up to the host data SW to determine how to choose frames from the
- *  tx queues of the specified TIDs.  However, the host data SW does need to
- *  provide long-term fairness across the U-APSD enabled TIDs.
- *  The host data SW will notify the target data FW when it is done downloading
- *  the batch of U-APSD triggered tx frames, so the target data FW can
- *  differentiate between an in-progress download versus a case when there are
- *  fewer tx frames available than the specified limit.
- *  This function is relevant primarily to HL U-APSD, where the frames are
- *  held in the host.
- *
- * @param peer - which peer sent the U-APSD trigger
- * @param tid_mask - bitmask of U-APSD enabled TIDs from whose tx queues
- *      tx frames can be released
- * @param max_frms - limit on the number of tx frames to release from the
- *      specified TID's queues within the specified peer
- */
-void ol_txrx_tx_release(ol_txrx_peer_handle peer,
-			u_int32_t tid_mask,
-			int max_frms);
-
-#else
 static inline void
 ol_txrx_peer_tid_unpause(ol_txrx_peer_handle data_peer, int tid)
 {
@@ -167,8 +111,6 @@ ol_txrx_tx_release(ol_txrx_peer_handle peer,
 		   int max_frms)
 {
 }
-
-#endif /* CONFIG_HL_SUPPORT */
 
 #ifdef QCA_SUPPORT_TX_THROTTLE
 /**
@@ -234,7 +176,7 @@ static inline void ol_txrx_peer_pause(struct ol_txrx_peer_t *data_peer)
  *
  * @param data_pdev - the physical device being paused
  */
-#if defined(QCA_LL_TX_FLOW_CONTROL_V2) || defined(CONFIG_HL_SUPPORT)
+#ifdef QCA_LL_TX_FLOW_CONTROL_V2
 
 void ol_txrx_pdev_pause(struct ol_txrx_pdev_t *data_pdev, uint32_t reason);
 #else
@@ -252,7 +194,7 @@ void ol_txrx_pdev_pause(struct ol_txrx_pdev_t *data_pdev, uint32_t reason)
  *
  * @param data_pdev - the physical device being unpaused
  */
-#if defined(QCA_LL_TX_FLOW_CONTROL_V2) || defined(CONFIG_HL_SUPPORT)
+#ifdef QCA_LL_TX_FLOW_CONTROL_V2
 
 void ol_txrx_pdev_unpause(struct ol_txrx_pdev_t *pdev, uint32_t reason);
 #else
@@ -405,46 +347,6 @@ int16_t ol_txrx_peer_rssi(ol_txrx_peer_handle peer);
 #define ol_txrx_peer_rssi(peer) OL_TXRX_RSSI_INVALID
 #endif /* QCA_SUPPORT_PEER_DATA_RX_RSSI */
 
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL)
-
-/**
- * ol_txrx_bad_peer_txctl_set_setting() - Configure the bad peer tx
- *					  limit setting.
- * @soc_hdl: soc handle
- * @pdev_id: datapath pdev identifier
- * @enable: enable/disable setting
- * @period: balance period in ms
- * @txq_limit: balance txq limit
- *
- * @param pdev - the physics device
- */
-void
-ol_txrx_bad_peer_txctl_set_setting(
-	struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
-	int enable,
-	int period,
-	int txq_limit);
-
-/**
- * ol_txrx_bad_peer_txctl_update_threshold() - Configure the bad peer tx
- *					       threshold limit
- * @soc_hdl: soc handle
- * @pdev_id: datapath pdev identifier
- * @level: txctl level
- * @tput_thresh throughput threshold
- * @tx_limit: balance tx limit
- *
- * @param pdev - the physics device
- */
-void
-ol_txrx_bad_peer_txctl_update_threshold(
-	struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
-	int level,
-	int tput_thresh,
-	int tx_limit);
-
-#else
-
 static inline void
 ol_txrx_bad_peer_txctl_set_setting(
 	struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
@@ -462,8 +364,6 @@ ol_txrx_bad_peer_txctl_update_threshold(
 	int tx_limit)
 {
 }
-#endif /* defined(CONFIG_HL_SUPPORT) && defined(QCA_BAD_PEER_TX_FLOW_CL) */
-
 
 void ol_txrx_set_ocb_peer(struct ol_txrx_pdev_t *pdev,
 			  struct ol_txrx_peer_t *peer);
@@ -542,10 +442,6 @@ static inline void ol_tx_deregister_flow_control(struct ol_txrx_pdev_t *pdev)
 {
 }
 
-#if defined(CONFIG_HL_SUPPORT) && defined(QCA_HL_NETDEV_FLOW_CONTROL)
-void ol_tx_dump_flow_pool_info(struct cdp_soc_t *soc_hdl);
-void ol_tx_dump_flow_pool_info_compact(struct ol_txrx_pdev_t *pdev);
-#else
 static inline void ol_tx_dump_flow_pool_info(struct cdp_soc_t *soc_hdl)
 {
 }
@@ -554,7 +450,6 @@ static inline
 void ol_tx_dump_flow_pool_info_compact(struct ol_txrx_pdev_t *pdev)
 {
 }
-#endif
 
 static inline void ol_tx_clear_flow_pool_stats(void)
 {

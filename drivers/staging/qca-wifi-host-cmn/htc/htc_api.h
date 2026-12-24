@@ -759,25 +759,6 @@ void htc_ipa_get_ce_resource(HTC_HANDLE htc_handle,
 			ce_sr, ce_sr_ring_size, ce_reg_paddr)     /* NO-OP */
 #endif /* IPA_OFFLOAD */
 
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-
-/**
- * htc_dump_bundle_stats() - dump tx and rx htc message bundle stats
- * @HTCHandle: htc handle
- *
- * Return: None
- */
-void htc_dump_bundle_stats(HTC_HANDLE HTCHandle);
-
-/**
- * htc_clear_bundle_stats() - clear tx and rx htc message bundle stats
- * @HTCHandle: htc handle
- *
- * Return: None
- */
-void htc_clear_bundle_stats(HTC_HANDLE HTCHandle);
-#endif
-
 #ifdef FEATURE_RUNTIME_PM
 int htc_pm_runtime_get(HTC_HANDLE htc_handle);
 int htc_pm_runtime_put(HTC_HANDLE htc_handle);

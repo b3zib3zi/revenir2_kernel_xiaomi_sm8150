@@ -322,10 +322,6 @@ struct txrx_pdev_cfg_param_t {
 	bool enable_flow_steering;
 	bool disable_intra_bss_fwd;
 
-#ifdef WLAN_SUPPORT_TXRX_HL_BUNDLE
-	uint16_t bundle_timer_value;
-	uint16_t bundle_size;
-#endif
 	uint8_t pktlog_buffer_size;
 };
 

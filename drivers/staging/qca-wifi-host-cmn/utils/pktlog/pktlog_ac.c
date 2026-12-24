@@ -41,11 +41,7 @@
 #include "htc.h"
 #include <cdp_txrx_cmn_struct.h>
 #include <cdp_txrx_ctrl.h>
-#ifdef PKTLOG_LEGACY
 #include "pktlog_wifi2.h"
-#else
-#include "pktlog_wifi3.h"
-#endif /* PKTLOG_LEGACY */
 
 wdi_event_subscribe PKTLOG_TX_SUBSCRIBER;
 wdi_event_subscribe PKTLOG_RX_SUBSCRIBER;
@@ -163,7 +159,6 @@ pktlog_enable_tgt(struct hif_opaque_softc *_scn, uint32_t log_state,
 				   ini_triggered, user_triggered);
 }
 
-#ifdef PKTLOG_LEGACY
 /**
  * wdi_pktlog_subscribe() - Subscribe pktlog callbacks
  * @pdev_id: pdev id
@@ -222,64 +217,6 @@ wdi_pktlog_subscribe(uint8_t pdev_id, int32_t log_state)
 
 	return A_OK;
 }
-#else
-static inline A_STATUS
-wdi_pktlog_subscribe(uint8_t pdev_id, int32_t log_state)
-{
-	void *soc = cds_get_context(QDF_MODULE_ID_SOC);
-
-	if (pdev_id < 0) {
-		qdf_print("Invalid pdev in %s", __func__);
-		return A_ERROR;
-	}
-
-	if ((log_state & ATH_PKTLOG_TX) ||
-	    (log_state  & ATH_PKTLOG_RCFIND) ||
-	    (log_state & ATH_PKTLOG_RCUPDATE) ||
-	    (log_state & ATH_PKTLOG_SW_EVENT)) {
-		if (cdp_wdi_event_sub(soc,
-				      pdev_id,
-				      &PKTLOG_OFFLOAD_SUBSCRIBER,
-				      WDI_EVENT_OFFLOAD_ALL)) {
-			return A_ERROR;
-		}
-	}
-
-	if (log_state & ATH_PKTLOG_RX) {
-		if (cdp_wdi_event_sub(soc, pdev_id,
-				      &PKTLOG_RX_SUBSCRIBER,
-				      WDI_EVENT_RX_DESC)) {
-			return A_ERROR;
-		}
-	}
-
-	if (log_state & ATH_PKTLOG_SW_EVENT) {
-		if (cdp_wdi_event_sub(soc, pdev_id,
-				      &PKTLOG_SW_EVENT_SUBSCRIBER,
-				      WDI_EVENT_SW_EVENT)) {
-			return A_ERROR;
-		}
-	}
-
-	if (log_state & ATH_PKTLOG_LITE_T2H) {
-		if (cdp_wdi_event_sub(soc, pdev_id,
-				      &PKTLOG_LITE_T2H_SUBSCRIBER,
-				      WDI_EVENT_LITE_T2H)) {
-			return A_ERROR;
-		}
-	}
-
-	if (log_state & ATH_PKTLOG_LITE_RX) {
-		if (cdp_wdi_event_sub(soc, pdev_id,
-				      &PKTLOG_LITE_RX_SUBSCRIBER,
-				      WDI_EVENT_LITE_RX)) {
-			return A_ERROR;
-		}
-	}
-
-	return A_OK;
-}
-#endif
 
 void pktlog_callback(void *pdev, enum WDI_EVENT event, void *log_data,
 		u_int16_t peer_id, uint32_t status)
@@ -400,7 +337,6 @@ lit_pktlog_callback(void *context, enum WDI_EVENT event, void *log_data,
 	}
 }
 
-#ifdef PKTLOG_LEGACY
 A_STATUS
 wdi_pktlog_unsubscribe(uint8_t pdev_id, uint32_t log_state)
 {
@@ -451,48 +387,6 @@ wdi_pktlog_unsubscribe(uint8_t pdev_id, uint32_t log_state)
 
 	return A_OK;
 }
-#else
-A_STATUS
-wdi_pktlog_unsubscribe(uint8_t pdev_id, uint32_t log_state)
-{
-	void *soc = cds_get_context(QDF_MODULE_ID_SOC);
-
-	if ((log_state & ATH_PKTLOG_TX) ||
-	    (log_state  & ATH_PKTLOG_RCFIND) ||
-	    (log_state & ATH_PKTLOG_RCUPDATE) ||
-	    (log_state & ATH_PKTLOG_SW_EVENT)) {
-		if (cdp_wdi_event_unsub(soc,
-					pdev_id,
-					&PKTLOG_OFFLOAD_SUBSCRIBER,
-					WDI_EVENT_OFFLOAD_ALL)) {
-			return A_ERROR;
-		}
-	}
-	if (log_state & ATH_PKTLOG_RX) {
-		if (cdp_wdi_event_unsub(soc, pdev_id,
-					&PKTLOG_RX_SUBSCRIBER,
-					WDI_EVENT_RX_DESC)) {
-			return A_ERROR;
-		}
-	}
-	if (log_state & ATH_PKTLOG_LITE_T2H) {
-		if (cdp_wdi_event_unsub(soc, pdev_id,
-					&PKTLOG_LITE_T2H_SUBSCRIBER,
-					WDI_EVENT_LITE_T2H)) {
-			return A_ERROR;
-		}
-	}
-	if (log_state & ATH_PKTLOG_LITE_RX) {
-		if (cdp_wdi_event_unsub(soc, pdev_id,
-					&PKTLOG_LITE_RX_SUBSCRIBER,
-					WDI_EVENT_LITE_RX)) {
-			return A_ERROR;
-		}
-	}
-
-	return A_OK;
-}
-#endif
 
 int pktlog_disable(struct hif_opaque_softc *scn)
 {
@@ -552,7 +446,6 @@ int pktlog_disable(struct hif_opaque_softc *scn)
 	return 0;
 }
 
-#ifdef PKTLOG_LEGACY
 /**
  * pktlog_callback_registration() - Register pktlog handlers based on
  *                                  on callback type
@@ -571,19 +464,6 @@ static void pktlog_callback_registration(uint8_t callback_type)
 		PKTLOG_SW_EVENT_SUBSCRIBER.callback = pktlog_callback;
 	}
 }
-#else
-static void pktlog_callback_registration(uint8_t callback_type)
-{
-	if (callback_type == PKTLOG_DEFAULT_CALLBACK_REGISTRATION) {
-		PKTLOG_RX_SUBSCRIBER.callback = lit_pktlog_callback;
-		PKTLOG_LITE_T2H_SUBSCRIBER.callback = lit_pktlog_callback;
-		PKTLOG_OFFLOAD_SUBSCRIBER.callback = pktlog_callback;
-	} else if (callback_type == PKTLOG_LITE_CALLBACK_REGISTRATION) {
-		PKTLOG_LITE_T2H_SUBSCRIBER.callback = lit_pktlog_callback;
-		PKTLOG_LITE_RX_SUBSCRIBER.callback = lit_pktlog_callback;
-	}
-}
-#endif
 
 #define ONE_MEGABYTE (1024 * 1024)
 

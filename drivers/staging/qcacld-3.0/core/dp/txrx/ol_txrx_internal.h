@@ -566,23 +566,6 @@ NOT_IP_TCP:
 				     is_mcast);				\
 	} while (false)
 
-#ifdef CONFIG_HL_SUPPORT
-
-	/**
-	 * ol_rx_err_inv_get_wifi_header() - retrieve wifi header
-	 * @pdev: handle to the physical device
-	 * @rx_msdu: msdu of which header needs to be retrieved
-	 *
-	 * Return: wifi header
-	 */
-	static inline
-	struct ieee80211_frame *ol_rx_err_inv_get_wifi_header(
-		struct ol_pdev_t *pdev, qdf_nbuf_t rx_msdu)
-	{
-		return NULL;
-	}
-#else
-
 	static inline
 	struct ieee80211_frame *ol_rx_err_inv_get_wifi_header(
 		struct ol_pdev_t *pdev, qdf_nbuf_t rx_msdu)
@@ -595,7 +578,6 @@ NOT_IP_TCP:
 
 		return wh;
 	}
-#endif
 
 #define OL_RX_ERR_INV_PEER_STATISTICS(pdev, rx_msdu)			\
 	do {								\
@@ -813,14 +795,5 @@ NOT_IP_TCP:
 #define TXRX_STATS_TSO_MSDU_NR_FRAGS(pdev, idx) /* no-op */
 
 #endif /* FEATURE_TSO_DEBUG */
-
-#ifdef FEATURE_HL_GROUP_CREDIT_FLOW_CONTROL
-
-void
-ol_txrx_update_group_credit(
-	struct ol_tx_queue_group_t *group,
-	int32_t credit,
-	u_int8_t absolute);
-#endif
 
 #endif /* _OL_TXRX_INTERNAL__H_ */

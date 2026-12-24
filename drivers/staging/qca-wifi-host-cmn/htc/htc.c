@@ -46,8 +46,7 @@ ATH_DEBUG_INSTANTIATE_MODULE_VAR(htc,
 
 #endif
 
-#if (defined(WMI_MULTI_MAC_SVC) || defined(QCA_WIFI_QCA8074) || \
-	defined(QCA_WIFI_QCA6018))
+#ifdef WMI_MULTI_MAC_SVC
 static const uint32_t svc_id[] = {WMI_CONTROL_SVC, WMI_CONTROL_SVC_WMAC1,
 						WMI_CONTROL_SVC_WMAC2};
 #else
@@ -302,22 +301,10 @@ void htc_init_runtime_cnt(HTC_TARGET *target)
 }
 #endif
 
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-static
-void htc_update_rx_bundle_stats(void *ctx, uint8_t no_of_pkt_in_bundle)
-{
-	HTC_TARGET *target = (HTC_TARGET *)ctx;
-
-	no_of_pkt_in_bundle--;
-	if (target && (no_of_pkt_in_bundle < HTC_MAX_MSG_PER_BUNDLE_RX))
-		target->rx_bundle_stats[no_of_pkt_in_bundle]++;
-}
-#else
 static
 void htc_update_rx_bundle_stats(void *ctx, uint8_t no_of_pkt_in_bundle)
 {
 }
-#endif
 
 /* registered target arrival callback from the HIF layer */
 HTC_HANDLE htc_create(void *ol_sc, struct htc_init_info *pInfo,
@@ -450,40 +437,6 @@ static void htc_control_tx_complete(void *Context, HTC_PACKET *pPacket)
 #define MAX_MESSAGE_SIZE 1536
 
 /**
- * htc_setup_epping_credit_allocation() - allocate credits/HTC buffers to WMI
- * @scn: pointer to hif_opaque_softc
- * @pEntry: pointer to tx credit allocation entry
- * @credits: number of credits
- *
- * Return: None
- */
-static void
-htc_setup_epping_credit_allocation(struct hif_opaque_softc *scn,
-			   struct htc_service_tx_credit_allocation *pEntry,
-			   int credits)
-{
-	switch (hif_get_bus_type(scn)) {
-	case QDF_BUS_TYPE_PCI:
-	case QDF_BUS_TYPE_USB:
-		pEntry++;
-		pEntry->service_id = WMI_DATA_BE_SVC;
-		pEntry->CreditAllocation = (credits >> 1);
-
-		pEntry++;
-		pEntry->service_id = WMI_DATA_BK_SVC;
-		pEntry->CreditAllocation = (credits >> 1);
-		break;
-	case QDF_BUS_TYPE_SDIO:
-		pEntry++;
-		pEntry->service_id = WMI_DATA_BE_SVC;
-		pEntry->CreditAllocation = credits;
-		break;
-	default:
-		break;
-	}
-}
-
-/**
  * htc_setup_target_buffer_assignments() - setup target buffer assignments
  * @target: HTC Target Pointer
  *
@@ -539,9 +492,6 @@ A_STATUS htc_setup_target_buffer_assignments(HTC_TARGET *target)
 		 * both BE and BK services to stress the bus so that the total
 		 * credits are equally distributed to BE and BK services.
 		 */
-
-		htc_setup_epping_credit_allocation(target->hif_dev,
-						   pEntry, credits);
 	} else {
 		int i;
 		uint32_t max_wmi_svc = (sizeof(svc_id) / sizeof(uint32_t));
@@ -812,17 +762,6 @@ QDF_STATUS htc_start(HTC_HANDLE HTCHandle)
 					("HTC using TX credit flow control"));
 		}
 
-		if ((hif_get_bus_type(target->hif_dev) == QDF_BUS_TYPE_SDIO) ||
-					(hif_get_bus_type(target->hif_dev) ==
-							 QDF_BUS_TYPE_USB)) {
-			if (HTC_RX_BUNDLE_ENABLED(target))
-			pSetupComp->SetupFlags |=
-				HTC_SETUP_COMPLETE_FLAGS_ENABLE_BUNDLE_RECV;
-			hif_set_bundle_mode(target->hif_dev, true,
-				HTC_MAX_MSG_PER_BUNDLE_RX);
-			pSetupComp->MaxMsgsPerBundledRecv = HTC_MAX_MSG_PER_BUNDLE_RX;
-		}
-
 		SET_HTC_PACKET_INFO_TX(pSendPacket,
 				       NULL,
 				       (uint8_t *) pSetupComp,
@@ -1057,60 +996,6 @@ void htc_ipa_get_ce_resource(HTC_HANDLE htc_handle,
 					ce_sr, ce_sr_ring_size, ce_reg_paddr);
 }
 #endif /* IPA_OFFLOAD */
-
-#if defined(DEBUG_HL_LOGGING) && defined(CONFIG_HL_SUPPORT)
-
-void htc_dump_bundle_stats(HTC_HANDLE HTCHandle)
-{
-	HTC_TARGET *target = GET_HTC_TARGET_FROM_HANDLE(HTCHandle);
-	int total, i;
-
-	total = 0;
-	for (i = 0; i < HTC_MAX_MSG_PER_BUNDLE_RX; i++)
-		total += target->rx_bundle_stats[i];
-
-	if (total) {
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY, ("RX Bundle stats:\n"));
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY, ("Total RX packets: %d\n",
-						total));
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY, (
-				"Number of bundle: Number of packets\n"));
-		for (i = 0; i < HTC_MAX_MSG_PER_BUNDLE_RX; i++)
-			AR_DEBUG_PRINTF(ATH_DEBUG_ANY,
-					("%10d:%10d(%2d%s)\n", (i+1),
-					 target->rx_bundle_stats[i],
-					 ((target->rx_bundle_stats[i]*100)/
-					  total), "%"));
-	}
-
-
-	total = 0;
-	for (i = 0; i < HTC_MAX_MSG_PER_BUNDLE_TX; i++)
-		total += target->tx_bundle_stats[i];
-
-	if (total) {
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY, ("TX Bundle stats:\n"));
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY, ("Total TX packets: %d\n",
-						total));
-		AR_DEBUG_PRINTF(ATH_DEBUG_ANY,
-				("Number of bundle: Number of packets\n"));
-		for (i = 0; i < HTC_MAX_MSG_PER_BUNDLE_TX; i++)
-			AR_DEBUG_PRINTF(ATH_DEBUG_ANY,
-					("%10d:%10d(%2d%s)\n", (i+1),
-					 target->tx_bundle_stats[i],
-					 ((target->tx_bundle_stats[i]*100)/
-					  total), "%"));
-	}
-}
-
-void htc_clear_bundle_stats(HTC_HANDLE HTCHandle)
-{
-	HTC_TARGET *target = GET_HTC_TARGET_FROM_HANDLE(HTCHandle);
-
-	qdf_mem_zero(&target->rx_bundle_stats, sizeof(target->rx_bundle_stats));
-	qdf_mem_zero(&target->tx_bundle_stats, sizeof(target->tx_bundle_stats));
-}
-#endif
 
 /**
  * htc_vote_link_down - API to vote for link down
