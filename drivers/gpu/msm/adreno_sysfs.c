@@ -723,26 +723,8 @@ container_of((a), struct kgsl_device, ppd_kobj)
 static ssize_t ppd_enable_store(struct kgsl_device *device,
 				const char *buf, size_t count)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	unsigned int ppd_on = 0;
-	int ret;
-
-	if (!adreno_is_a430v2(adreno_dev) ||
-		!ADRENO_FEATURE(adreno_dev, ADRENO_PPD))
-		return count;
-
-	ret = kgsl_sysfs_store(buf, &ppd_on);
-	if (ret < 0)
-		return ret;
-
-	ppd_on = (ppd_on) ? 1 : 0;
-
-	if (ppd_on == test_bit(ADRENO_PPD_CTRL, &adreno_dev->pwrctrl_flag))
-		return count;
-
-	ret = kgsl_change_flag(device, ADRENO_PPD_CTRL,
-			&adreno_dev->pwrctrl_flag);
-	return ret ? ret : count;
+	/* only the A430 can do this */
+	return count;
 }
 
 static ssize_t ppd_enable_show(struct kgsl_device *device,

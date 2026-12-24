@@ -68,8 +68,7 @@ enum gmu_core_flags {
 /* GMU Types */
 enum gmu_coretype {
 	GMU_CORE_TYPE_CM3 = 1, /* Cortex M3 core */
-	GMU_CORE_TYPE_PCC = 2, /* Power collapsible controller */
-	GMU_CORE_TYPE_NONE, /* No GMU */
+	GMU_CORE_TYPE_NONE = 3, /* No GMU */
 };
 
 /*
@@ -197,7 +196,6 @@ struct gmu_core_device {
 };
 
 extern struct gmu_core_ops gmu_ops;
-extern struct gmu_core_ops rgmu_ops;
 
 /* GMU core functions */
 int gmu_core_probe(struct kgsl_device *device);

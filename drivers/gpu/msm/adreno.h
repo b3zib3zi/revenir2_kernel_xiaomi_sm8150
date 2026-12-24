@@ -26,8 +26,6 @@
 #include <linux/delay.h>
 #include "kgsl_gmu_core.h"
 
-#include "a4xx_reg.h"
-
 #ifdef CONFIG_QCOM_OCMEM
 #include <soc/qcom/ocmem.h>
 #endif
@@ -202,35 +200,7 @@
 
 enum adreno_gpurev {
 	ADRENO_REV_UNKNOWN = 0,
-	ADRENO_REV_A304 = 304,
-	ADRENO_REV_A305 = 305,
-	ADRENO_REV_A305C = 306,
-	ADRENO_REV_A306 = 307,
-	ADRENO_REV_A306A = 308,
-	ADRENO_REV_A310 = 310,
-	ADRENO_REV_A320 = 320,
-	ADRENO_REV_A330 = 330,
-	ADRENO_REV_A305B = 335,
-	ADRENO_REV_A405 = 405,
-	ADRENO_REV_A418 = 418,
-	ADRENO_REV_A420 = 420,
-	ADRENO_REV_A430 = 430,
-	ADRENO_REV_A504 = 504,
-	ADRENO_REV_A505 = 505,
-	ADRENO_REV_A506 = 506,
-	ADRENO_REV_A508 = 508,
-	ADRENO_REV_A510 = 510,
-	ADRENO_REV_A512 = 512,
-	ADRENO_REV_A530 = 530,
-	ADRENO_REV_A540 = 540,
-	ADRENO_REV_A610 = 610,
-	ADRENO_REV_A612 = 612,
-	ADRENO_REV_A615 = 615,
-	ADRENO_REV_A616 = 616,
-	ADRENO_REV_A618 = 618,
-	ADRENO_REV_A630 = 630,
 	ADRENO_REV_A640 = 640,
-	ADRENO_REV_A680 = 680,
 };
 
 #define ADRENO_START_WARM 0
@@ -1139,9 +1109,6 @@ extern unsigned int *adreno_ft_regs;
 extern unsigned int adreno_ft_regs_num;
 extern unsigned int *adreno_ft_regs_val;
 
-extern struct adreno_gpudev adreno_a3xx_gpudev;
-extern struct adreno_gpudev adreno_a4xx_gpudev;
-extern struct adreno_gpudev adreno_a5xx_gpudev;
 extern struct adreno_gpudev adreno_a6xx_gpudev;
 
 extern int adreno_wake_nice;
@@ -1156,8 +1123,6 @@ long adreno_ioctl_helper(struct kgsl_device_private *dev_priv,
 		unsigned int cmd, unsigned long arg,
 		const struct kgsl_ioctl *cmds, int len);
 
-int a5xx_critical_packet_submit(struct adreno_device *adreno_dev,
-		struct adreno_ringbuffer *rb);
 int adreno_set_unsecured_mode(struct adreno_device *adreno_dev,
 		struct adreno_ringbuffer *rb);
 void adreno_spin_idle_debug(struct adreno_device *adreno_dev, const char *str);
@@ -1168,10 +1133,6 @@ bool adreno_isidle(struct kgsl_device *device);
 int adreno_set_constraint(struct kgsl_device *device,
 				struct kgsl_context *context,
 				struct kgsl_device_constraint *constraint);
-
-void adreno_shadermem_regread(struct kgsl_device *device,
-						unsigned int offsetwords,
-						unsigned int *value);
 
 void adreno_snapshot(struct kgsl_device *device,
 		struct kgsl_snapshot *snapshot,
@@ -1234,9 +1195,6 @@ void adreno_cx_misc_regread(struct adreno_device *adreno_dev,
 		unsigned int offsetwords, unsigned int *value);
 void adreno_cx_misc_regwrite(struct adreno_device *adreno_dev,
 		unsigned int offsetwords, unsigned int value);
-void adreno_cx_misc_regrmw(struct adreno_device *adreno_dev,
-		unsigned int offsetwords,
-		unsigned int mask, unsigned int bits);
 u32 adreno_get_ucode_version(const u32 *data);
 
 
@@ -1246,131 +1204,17 @@ static inline int adreno_is_##_name(struct adreno_device *adreno_dev) \
 	return (ADRENO_GPUREV(adreno_dev) == (_id)); \
 }
 
-static inline int adreno_is_a3xx(struct adreno_device *adreno_dev)
-{
-	return ((ADRENO_GPUREV(adreno_dev) >= 300) &&
-		(ADRENO_GPUREV(adreno_dev) < 400));
-}
-
-ADRENO_TARGET(a304, ADRENO_REV_A304)
-ADRENO_TARGET(a305, ADRENO_REV_A305)
-ADRENO_TARGET(a305b, ADRENO_REV_A305B)
-ADRENO_TARGET(a305c, ADRENO_REV_A305C)
-ADRENO_TARGET(a306, ADRENO_REV_A306)
-ADRENO_TARGET(a306a, ADRENO_REV_A306A)
-ADRENO_TARGET(a310, ADRENO_REV_A310)
-ADRENO_TARGET(a320, ADRENO_REV_A320)
-ADRENO_TARGET(a330, ADRENO_REV_A330)
-
-static inline int adreno_is_a330v2(struct adreno_device *adreno_dev)
-{
-	return ((ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A330) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) > 0));
-}
-
-static inline int adreno_is_a330v21(struct adreno_device *adreno_dev)
-{
-	return ((ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A330) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) > 0xF));
-}
-
-static inline int adreno_is_a4xx(struct adreno_device *adreno_dev)
-{
-	return ADRENO_GPUREV(adreno_dev) >= 400 &&
-		ADRENO_GPUREV(adreno_dev) < 500;
-}
-
-ADRENO_TARGET(a405, ADRENO_REV_A405);
-
-static inline int adreno_is_a405v2(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A405) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 0x10);
-}
-
-ADRENO_TARGET(a418, ADRENO_REV_A418)
-ADRENO_TARGET(a420, ADRENO_REV_A420)
-ADRENO_TARGET(a430, ADRENO_REV_A430)
-
-static inline int adreno_is_a430v2(struct adreno_device *adreno_dev)
-{
-	return ((ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A430) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 1));
-}
-
-static inline int adreno_is_a5xx(struct adreno_device *adreno_dev)
-{
-	return ADRENO_GPUREV(adreno_dev) >= 500 &&
-			ADRENO_GPUREV(adreno_dev) < 600;
-}
-
-ADRENO_TARGET(a504, ADRENO_REV_A504)
-ADRENO_TARGET(a505, ADRENO_REV_A505)
-ADRENO_TARGET(a506, ADRENO_REV_A506)
-ADRENO_TARGET(a508, ADRENO_REV_A508)
-ADRENO_TARGET(a510, ADRENO_REV_A510)
-ADRENO_TARGET(a512, ADRENO_REV_A512)
-ADRENO_TARGET(a530, ADRENO_REV_A530)
-ADRENO_TARGET(a540, ADRENO_REV_A540)
-
-static inline int adreno_is_a530v2(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A530) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 1);
-}
-
-static inline int adreno_is_a530v3(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A530) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 2);
-}
-
-static inline int adreno_is_a504_to_a506(struct adreno_device *adreno_dev)
-{
-	return ADRENO_GPUREV(adreno_dev) >= 504 &&
-			ADRENO_GPUREV(adreno_dev) <= 506;
-}
-
 static inline int adreno_is_a6xx(struct adreno_device *adreno_dev)
 {
 	return ADRENO_GPUREV(adreno_dev) >= 600 &&
 			ADRENO_GPUREV(adreno_dev) < 700;
 }
 
-ADRENO_TARGET(a610, ADRENO_REV_A610)
-ADRENO_TARGET(a612, ADRENO_REV_A612)
-ADRENO_TARGET(a618, ADRENO_REV_A618)
-ADRENO_TARGET(a630, ADRENO_REV_A630)
 ADRENO_TARGET(a640, ADRENO_REV_A640)
-ADRENO_TARGET(a680, ADRENO_REV_A680)
-
-/*
- * All the derived chipsets from A615 needs to be added to this
- * list such as A616, A618 etc.
- */
-static inline int adreno_is_a615_family(struct adreno_device *adreno_dev)
-{
-	unsigned int rev = ADRENO_GPUREV(adreno_dev);
-
-	return (rev == ADRENO_REV_A615 || rev == ADRENO_REV_A616 ||
-			rev == ADRENO_REV_A618);
-}
 
 static inline int adreno_is_a640v2(struct adreno_device *adreno_dev)
 {
 	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A640) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 1);
-}
-
-static inline int adreno_is_a680v1(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A680) &&
-		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 0);
-}
-
-static inline int adreno_is_a680v2(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_GPUREV(adreno_dev) == ADRENO_REV_A680) &&
 		(ADRENO_CHIPID_PATCH(adreno_dev->chipid) == 1);
 }
 
@@ -1630,54 +1474,6 @@ static inline void adreno_vbif_start(struct adreno_device *adreno_dev,
 	}
 }
 
-/**
- * adreno_set_protected_registers() - Protect the specified range of registers
- * from being accessed by the GPU
- * @adreno_dev: pointer to the Adreno device
- * @index: Pointer to the index of the protect mode register to write to
- * @reg: Starting dword register to write
- * @mask_len: Size of the mask to protect (# of registers = 2 ** mask_len)
- *
- * Add the range of registers to the list of protected mode registers that will
- * cause an exception if the GPU accesses them.  There are 16 available
- * protected mode registers.  Index is used to specify which register to write
- * to - the intent is to call this function multiple times with the same index
- * pointer for each range and the registers will be magically programmed in
- * incremental fashion
- */
-static inline void adreno_set_protected_registers(
-		struct adreno_device *adreno_dev, unsigned int *index,
-		unsigned int reg, int mask_len)
-{
-	unsigned int val;
-	unsigned int base =
-		adreno_getreg(adreno_dev, ADRENO_REG_CP_PROTECT_REG_0);
-	unsigned int offset = *index;
-	unsigned int max_slots = adreno_dev->gpucore->num_protected_regs ?
-				adreno_dev->gpucore->num_protected_regs : 16;
-
-	/* Do we have a free slot? */
-	if (WARN(*index >= max_slots, "Protected register slots full: %d/%d\n",
-					*index, max_slots))
-		return;
-
-	/*
-	 * On A4XX targets with more than 16 protected mode registers
-	 * the upper registers are not contiguous with the lower 16
-	 * registers so we have to adjust the base and offset accordingly
-	 */
-
-	if (adreno_is_a4xx(adreno_dev) && *index >= 0x10) {
-		base = A4XX_CP_PROTECT_REG_10;
-		offset = *index - 0x10;
-	}
-
-	val = 0x60000000 | ((mask_len & 0x1F) << 24) | ((reg << 2) & 0xFFFFF);
-
-	kgsl_regwrite(KGSL_DEVICE(adreno_dev), base + offset, val);
-	*index = *index + 1;
-}
-
 #ifdef CONFIG_DEBUG_FS
 void adreno_debugfs_init(struct adreno_device *adreno_dev);
 void adreno_context_debugfs_init(struct adreno_device *adreno_dev,
@@ -1704,34 +1500,6 @@ static inline int adreno_compare_pm4_version(struct adreno_device *adreno_dev,
 		return 0;
 
 	return (adreno_dev->fw[ADRENO_FW_PM4].version > version) ? 1 : -1;
-}
-
-/**
- * adreno_compare_pfp_version() - Compare the PFP microcode version
- * @adreno_dev: Pointer to the adreno_device struct
- * @version: Version number to compare against
- *
- * Compare the current version against the specified version and return -1 if
- * the current code is older, 0 if equal or 1 if newer.
- */
-static inline int adreno_compare_pfp_version(struct adreno_device *adreno_dev,
-	unsigned int version)
-{
-	if (adreno_dev->fw[ADRENO_FW_PFP].version == version)
-		return 0;
-
-	return (adreno_dev->fw[ADRENO_FW_PFP].version > version) ? 1 : -1;
-}
-
-/*
- * adreno_bootstrap_ucode() - Checks if Ucode bootstrapping is supported
- * @adreno_dev:		Pointer to the the adreno device
- */
-static inline int adreno_bootstrap_ucode(struct adreno_device *adreno_dev)
-{
-	return (ADRENO_FEATURE(adreno_dev, ADRENO_USE_BOOTSTRAP) &&
-		adreno_compare_pfp_version(adreno_dev,
-			adreno_dev->gpucore->pfp_bstrp_ver) >= 0) ? 1 : 0;
 }
 
 /**
@@ -1804,19 +1572,6 @@ static inline struct adreno_ringbuffer *adreno_ctx_get_rb(
 	else
 		return &(adreno_dev->ringbuffers[
 				adreno_dev->num_ringbuffers - 1]);
-}
-
-/*
- * adreno_compare_prio_level() - Compares 2 priority levels based on enum values
- * @p1: First priority level
- * @p2: Second priority level
- *
- * Returns greater than 0 if p1 is higher priority, 0 if levels are equal else
- * less than 0
- */
-static inline int adreno_compare_prio_level(int p1, int p2)
-{
-	return p2 - p1;
 }
 
 void adreno_readreg64(struct adreno_device *adreno_dev,
@@ -1893,60 +1648,21 @@ static inline void adreno_ringbuffer_set_pagetable(struct adreno_ringbuffer *rb,
 	spin_unlock_irqrestore(&rb->preempt_lock, flags);
 }
 
-static inline bool is_power_counter_overflow(struct adreno_device *adreno_dev,
-	unsigned int reg, unsigned int prev_val, unsigned int *perfctr_pwr_hi)
-{
-	unsigned int val;
-	bool ret = false;
-
-	/*
-	 * If prev_val is zero, it is first read after perf counter reset.
-	 * So set perfctr_pwr_hi register to zero.
-	 */
-	if (prev_val == 0) {
-		*perfctr_pwr_hi = 0;
-		return ret;
-	}
-	adreno_readreg(adreno_dev, ADRENO_REG_RBBM_PERFCTR_RBBM_0_HI, &val);
-	if (val != *perfctr_pwr_hi) {
-		*perfctr_pwr_hi = val;
-		ret = true;
-	}
-	return ret;
-}
-
 static inline unsigned int counter_delta(struct kgsl_device *device,
 			unsigned int reg, unsigned int *counter)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	unsigned int val;
 	unsigned int ret = 0;
-	bool overflow = true;
-	static unsigned int perfctr_pwr_hi;
 
 	/* Read the value */
 	kgsl_regread(device, reg, &val);
 
-	if (adreno_is_a5xx(adreno_dev) && reg == adreno_getreg
-		(adreno_dev, ADRENO_REG_RBBM_PERFCTR_RBBM_0_LO))
-		overflow = is_power_counter_overflow(adreno_dev, reg,
-				*counter, &perfctr_pwr_hi);
-
 	/* Return 0 for the first read */
 	if (*counter != 0) {
-		if (val >= *counter) {
+		if (val >= *counter)
 			ret = val - *counter;
-		} else if (overflow == true) {
+		else
 			ret = (0xFFFFFFFF - *counter) + val;
-		} else {
-			/*
-			 * Since KGSL got abnormal value from the counter,
-			 * We will drop the value from being accumulated.
-			 */
-			pr_warn_once("KGSL: Abnormal value :0x%x (0x%x) from perf counter : 0x%x\n",
-					val, *counter, reg);
-			return 0;
-		}
 	}
 
 	*counter = val;
@@ -1988,22 +1704,6 @@ static inline void adreno_perfcntr_active_oob_put(
 	kgsl_active_count_put(KGSL_DEVICE(adreno_dev));
 }
 
-static inline bool adreno_has_sptprac_gdsc(struct adreno_device *adreno_dev)
-{
-	if (adreno_is_a630(adreno_dev) || adreno_is_a615_family(adreno_dev))
-		return true;
-	else
-		return false;
-}
-
-static inline bool adreno_has_gbif(struct adreno_device *adreno_dev)
-{
-	if (!adreno_is_a6xx(adreno_dev) || adreno_is_a630(adreno_dev))
-		return false;
-	else
-		return true;
-}
-
 /**
  * adreno_wait_for_halt_ack() - wait for GBIF/VBIF acknowledgment
  * for given HALT request.
@@ -2038,18 +1738,12 @@ static inline int adreno_wait_for_halt_ack(struct kgsl_device *device,
 
 static inline void adreno_deassert_gbif_halt(struct adreno_device *adreno_dev)
 {
-	if (adreno_has_gbif(adreno_dev)) {
-		adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT, 0x0);
+	adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT, 0x0);
 
-		/*
-		 * Release GBIF GX halt. For A615 family, GPU GX halt
-		 * will be cleared automatically on reset.
-		 */
-		if (!gmu_core_gpmu_isenabled(KGSL_DEVICE(adreno_dev)) &&
-			!adreno_is_a615_family(adreno_dev))
-			adreno_writereg(adreno_dev,
-				ADRENO_REG_RBBM_GBIF_HALT, 0x0);
-	}
+	/* Release GBIF GX halt. */
+	if (!gmu_core_gpmu_isenabled(KGSL_DEVICE(adreno_dev)))
+		adreno_writereg(adreno_dev,
+			ADRENO_REG_RBBM_GBIF_HALT, 0x0);
 }
 void adreno_gmu_clear_and_unmask_irqs(struct adreno_device *adreno_dev);
 void adreno_gmu_mask_and_clear_irqs(struct adreno_device *adreno_dev);

@@ -39,7 +39,6 @@
 #include "adreno_pm4types.h"
 #include "adreno_trace.h"
 
-#include "a3xx_reg.h"
 #include "a6xx_reg.h"
 #include "adreno_snapshot.h"
 
@@ -194,17 +193,11 @@ void adreno_writereg64(struct adreno_device *adreno_dev,
 unsigned int adreno_get_rptr(struct adreno_ringbuffer *rb)
 {
 	struct adreno_device *adreno_dev = ADRENO_RB_DEVICE(rb);
+	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
 	unsigned int rptr = 0;
 
-	if (adreno_is_a3xx(adreno_dev))
-		adreno_readreg(adreno_dev, ADRENO_REG_CP_RB_RPTR,
-				&rptr);
-	else {
-		struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
-
-		kgsl_sharedmem_readl(&device->scratch, &rptr,
-				SCRATCH_RPTR_OFFSET(rb->id));
-	}
+	kgsl_sharedmem_readl(&device->scratch, &rptr,
+			SCRATCH_RPTR_OFFSET(rb->id));
 
 	return rptr;
 }
@@ -1629,52 +1622,32 @@ int adreno_clear_pending_transactions(struct kgsl_device *device)
 	struct adreno_gpudev *gpudev = ADRENO_GPU_DEVICE(adreno_dev);
 	int ret = 0;
 
-	if (adreno_has_gbif(adreno_dev)) {
-
-		/* This is taken care by GMU firmware if GMU is enabled */
-		if (!gmu_core_gpmu_isenabled(device)) {
-			/* Halt GBIF GX traffic and poll for halt ack */
-			if (adreno_is_a615_family(adreno_dev)) {
-				adreno_writereg(adreno_dev,
-					ADRENO_REG_RBBM_GPR0_CNTL,
-					GBIF_HALT_REQUEST);
-				ret = adreno_wait_for_halt_ack(device,
-					A6XX_RBBM_VBIF_GX_RESET_STATUS,
-					VBIF_RESET_ACK_MASK);
-			} else {
-				adreno_writereg(adreno_dev,
-					ADRENO_REG_RBBM_GBIF_HALT,
-					gpudev->gbif_gx_halt_mask);
-				ret = adreno_wait_for_halt_ack(device,
-					ADRENO_REG_RBBM_GBIF_HALT_ACK,
-					gpudev->gbif_gx_halt_mask);
-			}
-			if (ret)
-				return ret;
-		}
-
-		/* Halt new client requests */
-		adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT,
-				gpudev->gbif_client_halt_mask);
+	/* This is taken care by GMU firmware if GMU is enabled */
+	if (!gmu_core_gpmu_isenabled(device)) {
+		/* Halt GBIF GX traffic and poll for halt ack */
+		adreno_writereg(adreno_dev,
+			ADRENO_REG_RBBM_GBIF_HALT,
+			gpudev->gbif_gx_halt_mask);
 		ret = adreno_wait_for_halt_ack(device,
-				ADRENO_REG_GBIF_HALT_ACK,
-				gpudev->gbif_client_halt_mask);
-
-		/* Halt all AXI requests */
-		adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT,
-				gpudev->gbif_arb_halt_mask);
-		ret = adreno_wait_for_halt_ack(device,
-				ADRENO_REG_GBIF_HALT_ACK,
-				gpudev->gbif_arb_halt_mask);
-	} else {
-		unsigned int mask = gpudev->vbif_xin_halt_ctrl0_mask;
-
-		adreno_writereg(adreno_dev, ADRENO_REG_VBIF_XIN_HALT_CTRL0,
-			mask);
-		ret = adreno_wait_for_halt_ack(device,
-				ADRENO_REG_VBIF_XIN_HALT_CTRL1, mask);
-		adreno_writereg(adreno_dev, ADRENO_REG_VBIF_XIN_HALT_CTRL0, 0);
+			ADRENO_REG_RBBM_GBIF_HALT_ACK,
+			gpudev->gbif_gx_halt_mask);
+		if (ret)
+			return ret;
 	}
+
+	/* Halt new client requests */
+	adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT,
+			gpudev->gbif_client_halt_mask);
+	ret = adreno_wait_for_halt_ack(device,
+			ADRENO_REG_GBIF_HALT_ACK,
+			gpudev->gbif_client_halt_mask);
+
+	/* Halt all AXI requests */
+	adreno_writereg(adreno_dev, ADRENO_REG_GBIF_HALT,
+			gpudev->gbif_arb_halt_mask);
+	ret = adreno_wait_for_halt_ack(device,
+			ADRENO_REG_GBIF_HALT_ACK,
+			gpudev->gbif_arb_halt_mask);
 	return ret;
 }
 
@@ -1684,9 +1657,8 @@ static int adreno_init(struct kgsl_device *device)
 	struct adreno_gpudev *gpudev = ADRENO_GPU_DEVICE(adreno_dev);
 	int ret;
 
-	if (!adreno_is_a3xx(adreno_dev))
-		kgsl_sharedmem_set(device, &device->scratch, 0, 0,
-				device->scratch.size);
+	kgsl_sharedmem_set(device, &device->scratch, 0, 0,
+			device->scratch.size);
 
 	ret = kgsl_pwrctrl_change_state(device, KGSL_STATE_INIT);
 	if (ret)
@@ -1711,22 +1683,10 @@ static int adreno_init(struct kgsl_device *device)
 	if (ret)
 		return ret;
 
-	/* Put the GPU in a responsive state */
-	if (ADRENO_GPUREV(adreno_dev) < 600) {
-		/* No need for newer generation architectures */
-		ret = kgsl_pwrctrl_change_state(device, KGSL_STATE_AWARE);
-		if (ret)
-			return ret;
-	}
-
-	 adreno_iommu_init(adreno_dev);
+	adreno_iommu_init(adreno_dev);
 
 	adreno_perfcounter_init(adreno_dev);
 	adreno_fault_detect_init(adreno_dev);
-
-	/* Power down the device */
-	if (ADRENO_GPUREV(adreno_dev) < 600)
-		kgsl_pwrctrl_change_state(device, KGSL_STATE_SLUMBER);
 
 	if (gpudev->init != NULL)
 		gpudev->init(adreno_dev);
@@ -1751,25 +1711,18 @@ static int adreno_init(struct kgsl_device *device)
 	}
 
 	/*
-	 * Allocate a small chunk of memory for precise drawobj profiling for
-	 * those targets that have the always on timer
+	 * Allocate a small chunk of memory for precise drawobj profiling with
+	 * the always on timer
 	 */
+	ret = kgsl_allocate_global(device, &adreno_dev->profile_buffer,
+			PAGE_SIZE, 0, 0, "alwayson");
 
-	if (!adreno_is_a3xx(adreno_dev)) {
-		int r = kgsl_allocate_global(device,
-			&adreno_dev->profile_buffer, PAGE_SIZE,
-			0, 0, "alwayson");
+	adreno_dev->profile_index = 0;
 
-		adreno_dev->profile_index = 0;
-
-		if (r == 0) {
-			set_bit(ADRENO_DEVICE_DRAWOBJ_PROFILE,
-				&adreno_dev->priv);
-			kgsl_sharedmem_set(device,
-				&adreno_dev->profile_buffer, 0, 0,
+	if (ret == 0) {
+		set_bit(ADRENO_DEVICE_DRAWOBJ_PROFILE, &adreno_dev->priv);
+		kgsl_sharedmem_set(device, &adreno_dev->profile_buffer, 0, 0,
 				PAGE_SIZE);
-		}
-
 	}
 
 	place_marker("M - DRIVER ADRENO Ready");
@@ -1805,9 +1758,6 @@ static void _set_secvid(struct kgsl_device *device)
 
 	/* Program GPU contect protection init values */
 	if (device->mmu.secured && !set) {
-		if (adreno_is_a4xx(adreno_dev))
-			adreno_writereg(adreno_dev,
-				ADRENO_REG_RBBM_SECVID_TRUST_CONFIG, 0x2);
 		adreno_writereg(adreno_dev,
 				ADRENO_REG_RBBM_SECVID_TSB_CONTROL, 0x0);
 
@@ -1849,16 +1799,6 @@ int adreno_set_unsecured_mode(struct adreno_device *adreno_dev,
 		struct adreno_ringbuffer *rb)
 {
 	int ret = 0;
-
-	if (!adreno_is_a5xx(adreno_dev) && !adreno_is_a6xx(adreno_dev))
-		return -EINVAL;
-
-	if (ADRENO_QUIRK(adreno_dev, ADRENO_QUIRK_CRITICAL_PACKETS) &&
-			adreno_is_a5xx(adreno_dev)) {
-		ret = a5xx_critical_packet_submit(adreno_dev, rb);
-		if (ret)
-			return ret;
-	}
 
 	/* GPU comes up in secured mode, make it unsecured by default */
 	if (adreno_dev->zap_handle_ptr)
@@ -2014,92 +1954,75 @@ static int _adreno_start(struct adreno_device *adreno_dev)
 			}
 		}
 
-		if (adreno_has_gbif(adreno_dev)) {
-			if (adreno_dev->starved_ram_lo_ch1 == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF_PWR, 1,
-					&adreno_dev->starved_ram_lo_ch1, NULL,
-					PERFCOUNTER_FLAG_KERNEL);
+		if (adreno_dev->starved_ram_lo_ch1 == 0) {
+			ret = adreno_perfcounter_get(adreno_dev,
+				KGSL_PERFCOUNTER_GROUP_VBIF_PWR, 1,
+				&adreno_dev->starved_ram_lo_ch1, NULL,
+				PERFCOUNTER_FLAG_KERNEL);
 
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->starved_ram_lo_ch1 = 0;
-				}
+			if (ret) {
+				KGSL_DRV_ERR(device,
+					"Unable to get perf counters for bus DCVS\n");
+				adreno_dev->starved_ram_lo_ch1 = 0;
 			}
+		}
 
-			if (adreno_dev->ram_cycles_lo == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF,
-					GBIF_AXI0_READ_DATA_TOTAL_BEATS,
-					&adreno_dev->ram_cycles_lo, NULL,
-					PERFCOUNTER_FLAG_KERNEL);
+		if (adreno_dev->ram_cycles_lo == 0) {
+			ret = adreno_perfcounter_get(adreno_dev,
+				KGSL_PERFCOUNTER_GROUP_VBIF,
+				GBIF_AXI0_READ_DATA_TOTAL_BEATS,
+				&adreno_dev->ram_cycles_lo, NULL,
+				PERFCOUNTER_FLAG_KERNEL);
 
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->ram_cycles_lo = 0;
-				}
+			if (ret) {
+				KGSL_DRV_ERR(device,
+					"Unable to get perf counters for bus DCVS\n");
+				adreno_dev->ram_cycles_lo = 0;
 			}
+		}
 
-			if (adreno_dev->ram_cycles_lo_ch1_read == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF,
-					GBIF_AXI1_READ_DATA_TOTAL_BEATS,
-					&adreno_dev->ram_cycles_lo_ch1_read,
-					NULL,
-					PERFCOUNTER_FLAG_KERNEL);
+		if (adreno_dev->ram_cycles_lo_ch1_read == 0) {
+			ret = adreno_perfcounter_get(adreno_dev,
+				KGSL_PERFCOUNTER_GROUP_VBIF,
+				GBIF_AXI1_READ_DATA_TOTAL_BEATS,
+				&adreno_dev->ram_cycles_lo_ch1_read,
+				NULL,
+				PERFCOUNTER_FLAG_KERNEL);
 
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->ram_cycles_lo_ch1_read = 0;
-				}
+			if (ret) {
+				KGSL_DRV_ERR(device,
+					"Unable to get perf counters for bus DCVS\n");
+				adreno_dev->ram_cycles_lo_ch1_read = 0;
 			}
+		}
 
-			if (adreno_dev->ram_cycles_lo_ch0_write == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF,
-					GBIF_AXI0_WRITE_DATA_TOTAL_BEATS,
-					&adreno_dev->ram_cycles_lo_ch0_write,
-					NULL,
-					PERFCOUNTER_FLAG_KERNEL);
+		if (adreno_dev->ram_cycles_lo_ch0_write == 0) {
+			ret = adreno_perfcounter_get(adreno_dev,
+				KGSL_PERFCOUNTER_GROUP_VBIF,
+				GBIF_AXI0_WRITE_DATA_TOTAL_BEATS,
+				&adreno_dev->ram_cycles_lo_ch0_write,
+				NULL,
+				PERFCOUNTER_FLAG_KERNEL);
 
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->ram_cycles_lo_ch0_write = 0;
-				}
+			if (ret) {
+				KGSL_DRV_ERR(device,
+					"Unable to get perf counters for bus DCVS\n");
+				adreno_dev->ram_cycles_lo_ch0_write = 0;
 			}
+		}
 
-			if (adreno_dev->ram_cycles_lo_ch1_write == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF,
-					GBIF_AXI1_WRITE_DATA_TOTAL_BEATS,
-					&adreno_dev->ram_cycles_lo_ch1_write,
-					NULL,
-					PERFCOUNTER_FLAG_KERNEL);
+		if (adreno_dev->ram_cycles_lo_ch1_write == 0) {
+			ret = adreno_perfcounter_get(adreno_dev,
+				KGSL_PERFCOUNTER_GROUP_VBIF,
+				GBIF_AXI1_WRITE_DATA_TOTAL_BEATS,
+				&adreno_dev->ram_cycles_lo_ch1_write,
+				NULL,
+				PERFCOUNTER_FLAG_KERNEL);
 
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->ram_cycles_lo_ch1_write = 0;
-				}
-			}
-		} else {
-			/* VBIF DDR cycles */
-			if (adreno_dev->ram_cycles_lo == 0) {
-				ret = adreno_perfcounter_get(adreno_dev,
-					KGSL_PERFCOUNTER_GROUP_VBIF,
-					VBIF_AXI_TOTAL_BEATS,
-					&adreno_dev->ram_cycles_lo, NULL,
-					PERFCOUNTER_FLAG_KERNEL);
-
-				if (ret) {
-					KGSL_DRV_ERR(device,
-						"Unable to get perf counters for bus DCVS\n");
-					adreno_dev->ram_cycles_lo = 0;
-				}
+			if (ret) {
+				KGSL_DRV_ERR(device,
+					"Unable to get perf counters for bus DCVS\n");
+				adreno_dev->ram_cycles_lo_ch1_write = 0;
 			}
 		}
 	}
@@ -2335,20 +2258,11 @@ static int adreno_stop(struct kgsl_device *device)
 
 static inline bool adreno_try_soft_reset(struct kgsl_device *device, int fault)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-
 	/*
 	 * Do not do soft reset for a IOMMU fault (because the IOMMU hardware
-	 * needs a reset too) and also for below gpu
-	 * A304: It can't do SMMU programming of any kind after a soft reset
-	 * A612: IPC protocol between RGMU and CP will not restart after reset
-	 * A610: An across chip issue with reset line in all 11nm chips,
-	 * resulting in recommendation to not use soft reset.
+	 * needs a reset too)
 	 */
-
-	if ((fault & ADRENO_IOMMU_PAGE_FAULT) || adreno_is_a304(adreno_dev) ||
-			adreno_is_a612(adreno_dev) ||
-			adreno_is_a610(adreno_dev))
+	if (fault & ADRENO_IOMMU_PAGE_FAULT)
 		return false;
 
 	return true;
@@ -2398,16 +2312,6 @@ int adreno_reset(struct kgsl_device *device, int fault)
 
 		/* Try to reset the device */
 		ret = adreno_start(device, 0);
-
-		/* On some GPUS, keep trying until it works */
-		if (ret && ADRENO_GPUREV(adreno_dev) < 600) {
-			for (i = 0; i < NUM_TIMES_RESET_RETRY; i++) {
-				msleep(20);
-				ret = adreno_start(device, 0);
-				if (!ret)
-					break;
-			}
-		}
 
 		device->pwrctrl.ctrl_flags = flags;
 	}
@@ -2576,11 +2480,8 @@ static int adreno_getproperty(struct kgsl_device *device,
 		break;
 	case KGSL_PROP_UCHE_GMEM_VADDR:
 		{
-			uint64_t gmem_vaddr = 0;
+			uint64_t gmem_vaddr = adreno_dev->uche_gmem_base;
 
-			if (adreno_is_a5xx(adreno_dev) ||
-					adreno_is_a6xx(adreno_dev))
-				gmem_vaddr = adreno_dev->uche_gmem_base;
 			if (sizebytes != sizeof(uint64_t)) {
 				status = -EINVAL;
 				break;
@@ -3035,14 +2936,6 @@ bool adreno_hw_isidle(struct adreno_device *adreno_dev)
 	if (gpudev->hw_isidle)
 		return gpudev->hw_isidle(adreno_dev);
 
-	if (adreno_is_a540(adreno_dev))
-		/**
-		 * Due to CRC idle throttling GPU
-		 * idle hysteresys can take up to
-		 * 3usec for expire - account for it
-		 */
-		udelay(5);
-
 	adreno_readreg(adreno_dev, ADRENO_REG_RBBM_STATUS,
 		&reg_rbbm_status);
 
@@ -3368,19 +3261,6 @@ static void adreno_regread(struct kgsl_device *device, unsigned int offsetwords,
 						device->reg_len);
 }
 
-/**
- * adreno_shadermem_regread - Used to read GPU (adreno) shader memory
- * @device - GPU device whose shader memory is to be read
- * @offsetwords - Offset in words, of the shader memory address to be read
- * @value - Pointer to where the read shader mem value is to be stored
- */
-void adreno_shadermem_regread(struct kgsl_device *device,
-	unsigned int offsetwords, unsigned int *value)
-{
-	adreno_read(device, device->shader_mem_virt, offsetwords, value,
-					device->shader_mem_len);
-}
-
 static void adreno_regwrite(struct kgsl_device *device,
 				unsigned int offsetwords,
 				unsigned int value)
@@ -3619,17 +3499,6 @@ void adreno_cx_misc_regwrite(struct adreno_device *adreno_dev,
 	__raw_writel(value, adreno_dev->cx_misc_virt + cx_misc_offset);
 }
 
-void adreno_cx_misc_regrmw(struct adreno_device *adreno_dev,
-		unsigned int offsetwords,
-		unsigned int mask, unsigned int bits)
-{
-	unsigned int val = 0;
-
-	adreno_cx_misc_regread(adreno_dev, offsetwords, &val);
-	val &= ~mask;
-	adreno_cx_misc_regwrite(adreno_dev, offsetwords, val | bits);
-}
-
 /**
  * adreno_waittimestamp - sleep while waiting for the specified timestamp
  * @device - pointer to a KGSL device structure
@@ -3811,12 +3680,6 @@ void adreno_device_private_destroy(struct kgsl_device_private *dev_priv)
 	kfree(adreno_priv);
 }
 
-static inline s64 adreno_ticks_to_us(u32 ticks, u32 freq)
-{
-	freq /= 1000000;
-	return ticks / freq;
-}
-
 /**
  * adreno_power_stats() - Reads the counters needed for freq decisions
  * @device: Pointer to device whose counters are read
@@ -3829,7 +3692,6 @@ static void adreno_power_stats(struct kgsl_device *device,
 {
 	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	struct adreno_gpudev *gpudev  = ADRENO_GPU_DEVICE(adreno_dev);
-	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
 	struct adreno_busy_data *busy = &adreno_dev->busy_data;
 	int64_t adj = 0;
 
@@ -3850,15 +3712,9 @@ static void adreno_power_stats(struct kgsl_device *device,
 			gpu_busy += adj;
 		}
 
-		if (adreno_is_a6xx(adreno_dev)) {
-			/* clock sourced from XO */
-			stats->busy_time = gpu_busy * 10;
-			do_div(stats->busy_time, 192);
-		} else {
-			/* clock sourced from GFX3D */
-			stats->busy_time = adreno_ticks_to_us(gpu_busy,
-				kgsl_pwrctrl_active_freq(pwr));
-		}
+		/* clock sourced from XO */
+		stats->busy_time = gpu_busy * 10;
+		do_div(stats->busy_time, 192);
 	}
 
 	if (device->pwrctrl.bus_control) {
@@ -3869,34 +3725,30 @@ static void adreno_power_stats(struct kgsl_device *device,
 				adreno_dev->ram_cycles_lo,
 				&busy->bif_ram_cycles);
 
-		if (adreno_has_gbif(adreno_dev)) {
-			if (adreno_dev->ram_cycles_lo_ch1_read != 0)
-				ram_cycles += counter_delta(device,
-					adreno_dev->ram_cycles_lo_ch1_read,
-					&busy->bif_ram_cycles_read_ch1);
+		if (adreno_dev->ram_cycles_lo_ch1_read != 0)
+			ram_cycles += counter_delta(device,
+				adreno_dev->ram_cycles_lo_ch1_read,
+				&busy->bif_ram_cycles_read_ch1);
 
-			if (adreno_dev->ram_cycles_lo_ch0_write != 0)
-				ram_cycles += counter_delta(device,
-					adreno_dev->ram_cycles_lo_ch0_write,
-					&busy->bif_ram_cycles_write_ch0);
+		if (adreno_dev->ram_cycles_lo_ch0_write != 0)
+			ram_cycles += counter_delta(device,
+				adreno_dev->ram_cycles_lo_ch0_write,
+				&busy->bif_ram_cycles_write_ch0);
 
-			if (adreno_dev->ram_cycles_lo_ch1_write != 0)
-				ram_cycles += counter_delta(device,
-					adreno_dev->ram_cycles_lo_ch1_write,
-					&busy->bif_ram_cycles_write_ch1);
-		}
+		if (adreno_dev->ram_cycles_lo_ch1_write != 0)
+			ram_cycles += counter_delta(device,
+				adreno_dev->ram_cycles_lo_ch1_write,
+				&busy->bif_ram_cycles_write_ch1);
 
 		if (adreno_dev->starved_ram_lo != 0)
 			starved_ram = counter_delta(device,
 				adreno_dev->starved_ram_lo,
 				&busy->bif_starved_ram);
 
-		if (adreno_has_gbif(adreno_dev)) {
-			if (adreno_dev->starved_ram_lo_ch1 != 0)
-				starved_ram += counter_delta(device,
-					adreno_dev->starved_ram_lo_ch1,
-					&busy->bif_starved_ram_ch1);
-		}
+		if (adreno_dev->starved_ram_lo_ch1 != 0)
+			starved_ram += counter_delta(device,
+				adreno_dev->starved_ram_lo_ch1,
+				&busy->bif_starved_ram_ch1);
 
 		stats->ram_time = ram_cycles;
 		stats->ram_wait = starved_ram;
@@ -3960,15 +3812,6 @@ static bool adreno_is_hw_collapsible(struct kgsl_device *device)
 {
 	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	struct adreno_gpudev *gpudev  = ADRENO_GPU_DEVICE(adreno_dev);
-
-	/*
-	 * Skip power collapse for A304, if power ctrl flag is set to
-	 * non zero. As A304 soft_reset will not work, power collapse
-	 * needs to disable to avoid soft_reset.
-	 */
-	if (adreno_is_a304(adreno_dev) &&
-			device->pwrctrl.ctrl_flags)
-		return false;
 
 	return adreno_isidle(device) && (gpudev->is_sptp_idle ?
 				gpudev->is_sptp_idle(adreno_dev) : true);

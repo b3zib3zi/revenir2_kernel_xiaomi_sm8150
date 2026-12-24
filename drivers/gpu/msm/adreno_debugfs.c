@@ -383,8 +383,4 @@ void adreno_debugfs_init(struct adreno_device *adreno_dev)
 		debugfs_create_file("lm_threshold_count", 0444,
 			device->d_debugfs, device, &_lm_threshold_fops);
 	}
-
-	if (adreno_is_a5xx(adreno_dev))
-		debugfs_create_file("isdb", 0644, device->d_debugfs,
-			device, &_isdb_fops);
 }

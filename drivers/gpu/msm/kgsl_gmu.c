@@ -46,8 +46,6 @@ struct gmu_iommu_context {
 	struct iommu_domain *domain;
 };
 
-#define DUMPMEM_SIZE SZ_16K
-
 #define DUMMY_SIZE   SZ_4K
 
 /* Define target specific GMU VMA configurations */
@@ -373,7 +371,6 @@ static void gmu_kmem_close(struct gmu_device *gmu)
 	gmu->persist_mem = NULL;
 	gmu->icache_mem = NULL;
 	gmu->dcache_mem = NULL;
-	gmu->dump_mem = NULL;
 	gmu->gmu_log = NULL;
 
 	if (!ctx->domain)
@@ -429,7 +426,6 @@ static void gmu_memory_close(struct gmu_device *gmu)
 static int gmu_memory_probe(struct kgsl_device *device,
 		struct gmu_device *gmu, struct device_node *node)
 {
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	struct gmu_memdesc *md;
 	int ret;
 
@@ -489,19 +485,6 @@ static int gmu_memory_probe(struct kgsl_device *device,
 	if (IS_ERR(gmu->hfi_mem)) {
 		ret = PTR_ERR(gmu->hfi_mem);
 		goto err_ret;
-	}
-
-	/* Allocates & maps GMU crash dump memory */
-	if (adreno_is_a630(adreno_dev) || adreno_is_a615_family(adreno_dev)) {
-		if (IS_ERR_OR_NULL(gmu->dump_mem))
-			gmu->dump_mem = allocate_gmu_kmem(gmu,
-					GMU_NONCACHED_KERNEL,
-					DUMPMEM_SIZE,
-					(IOMMU_READ | IOMMU_WRITE));
-		if (IS_ERR(gmu->dump_mem)) {
-			ret = PTR_ERR(gmu->dump_mem);
-			goto err_ret;
-		}
 	}
 
 	/* GMU master log */

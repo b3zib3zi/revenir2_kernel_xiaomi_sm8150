@@ -90,7 +90,7 @@ static int _map_pdc_iomem(struct kgsl_device *device)
 	unsigned int cfg_offset, seq_offset;
 
 	/* Offsets from the base PDC (if no PDC subsections in the DTSI) */
-	if ((adreno_is_a640v2(adreno_dev)) || (adreno_is_a680v2(adreno_dev))) {
+	if (adreno_is_a640v2(adreno_dev)) {
 		cfg_offset = 0x90000;
 		seq_offset = 0x290000;
 	} else {
@@ -164,7 +164,6 @@ static int _map_pdc_iomem(struct kgsl_device *device)
 static int _load_gmu_rpmh_ucode(struct kgsl_device *device)
 {
 	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	void __iomem *cfg, *seq;
 	int ret = _map_pdc_iomem(device);
 
@@ -222,13 +221,8 @@ static int _load_gmu_rpmh_ucode(struct kgsl_device *device)
 	_regwrite(cfg, PDC_GPU_TCS1_CMD0_DATA + PDC_CMD_OFFSET, 0x0);
 	_regwrite(cfg, PDC_GPU_TCS1_CMD0_MSGID + PDC_CMD_OFFSET * 2, 0x10108);
 
-	if (adreno_is_a640(adreno_dev) || adreno_is_a680(adreno_dev) ||
-		adreno_is_a618(adreno_dev))
-		_regwrite(cfg, PDC_GPU_TCS1_CMD0_ADDR + PDC_CMD_OFFSET * 2,
-				0x30090);
-	else
-		_regwrite(cfg, PDC_GPU_TCS1_CMD0_ADDR + PDC_CMD_OFFSET * 2,
-				0x30080);
+	_regwrite(cfg, PDC_GPU_TCS1_CMD0_ADDR + PDC_CMD_OFFSET * 2,
+			0x30090);
 
 	_regwrite(cfg, PDC_GPU_TCS1_CMD0_DATA + PDC_CMD_OFFSET * 2, 0x0);
 	_regwrite(cfg, PDC_GPU_TCS3_CMD_ENABLE_BANK, 7);
@@ -240,20 +234,12 @@ static int _load_gmu_rpmh_ucode(struct kgsl_device *device)
 	_regwrite(cfg, PDC_GPU_TCS3_CMD0_MSGID + PDC_CMD_OFFSET, 0x10108);
 	_regwrite(cfg, PDC_GPU_TCS3_CMD0_ADDR + PDC_CMD_OFFSET, 0x30000);
 
-	if (adreno_is_a618(adreno_dev))
-		_regwrite(cfg, PDC_GPU_TCS3_CMD0_DATA + PDC_CMD_OFFSET, 0x2);
-	else
-		_regwrite(cfg, PDC_GPU_TCS3_CMD0_DATA + PDC_CMD_OFFSET, 0x3);
+	_regwrite(cfg, PDC_GPU_TCS3_CMD0_DATA + PDC_CMD_OFFSET, 0x3);
 
 	_regwrite(cfg, PDC_GPU_TCS3_CMD0_MSGID + PDC_CMD_OFFSET * 2, 0x10108);
 
-	if (adreno_is_a640(adreno_dev) || adreno_is_a680(adreno_dev) ||
-		adreno_is_a618(adreno_dev))
-		_regwrite(cfg, PDC_GPU_TCS3_CMD0_ADDR + PDC_CMD_OFFSET * 2,
-				0x30090);
-	else
-		_regwrite(cfg, PDC_GPU_TCS3_CMD0_ADDR + PDC_CMD_OFFSET * 2,
-				0x30080);
+	_regwrite(cfg, PDC_GPU_TCS3_CMD0_ADDR + PDC_CMD_OFFSET * 2,
+			0x30090);
 	_regwrite(cfg, PDC_GPU_TCS3_CMD0_DATA + PDC_CMD_OFFSET * 2, 0x3);
 
 	/* Setup GPU PDC */
@@ -472,22 +458,6 @@ static int a6xx_rpmh_power_off_gpu(struct kgsl_device *device)
 	return 0;
 }
 
-static int _load_legacy_gmu_fw(struct kgsl_device *device,
-	struct gmu_device *gmu)
-{
-	const struct firmware *fw = gmu->fw_image;
-
-	if (fw->size > MAX_GMUFW_SIZE)
-		return -EINVAL;
-
-	gmu_core_blkwrite(device, A6XX_GMU_CM3_ITCM_START, fw->data,
-			fw->size);
-
-	/* Proceed only after the FW is written */
-	wmb();
-	return 0;
-}
-
 static int load_gmu_fw(struct kgsl_device *device)
 {
 	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
@@ -495,10 +465,6 @@ static int load_gmu_fw(struct kgsl_device *device)
 	int tcm_addr;
 	struct gmu_block_header *blk;
 	struct gmu_memdesc *md;
-
-	if (adreno_is_a630(ADRENO_DEVICE(device)) ||
-		adreno_is_a615_family(ADRENO_DEVICE(device)))
-		return _load_legacy_gmu_fw(device, gmu);
 
 	while (fw < (uint8_t *)gmu->fw_image->data + gmu->fw_image->size) {
 		blk = (struct gmu_block_header *)fw;
@@ -557,24 +523,19 @@ static int a6xx_gmu_oob_set(struct adreno_device *adreno_dev,
 	if (!gmu_core_gpmu_isenabled(device))
 		return 0;
 
-	if (!adreno_is_a630(adreno_dev) && !adreno_is_a615_family(adreno_dev)) {
-		set = BIT(30 - req * 2);
-		check = BIT(31 - req);
+	set = BIT(30 - req * 2);
+	check = BIT(31 - req);
 
-		if ((gmu->hfi.version & 0x1F) == 0) {
-			/* LEGACY for intermediate oobs */
-			set = BIT(req + 16);
-			check = BIT(req + 16);
-		}
-
-		if (req >= 6) {
-			dev_err(&gmu->pdev->dev,
-					"OOB_set(0x%x) invalid\n", set);
-			return -EINVAL;
-		}
-	} else {
+	if ((gmu->hfi.version & 0x1F) == 0) {
+		/* LEGACY for intermediate oobs */
 		set = BIT(req + 16);
-		check = BIT(req + 24);
+		check = BIT(req + 16);
+	}
+
+	if (req >= 6) {
+		dev_err(&gmu->pdev->dev,
+				"OOB_set(0x%x) invalid\n", set);
+		return -EINVAL;
 	}
 
 	gmu_core_regwrite(device, A6XX_GMU_HOST2GMU_INTR_SET, set);
@@ -610,17 +571,14 @@ static inline void a6xx_gmu_oob_clear(struct adreno_device *adreno_dev,
 	if (!gmu_core_gpmu_isenabled(device))
 		return;
 
-	if (!adreno_is_a630(adreno_dev) && !adreno_is_a615_family(adreno_dev)) {
-		clear = BIT(31 - req * 2);
-		if (req >= 6) {
-			dev_err(&gmu->pdev->dev,
-					"OOB_clear(0x%x) invalid\n", clear);
-			return;
-		}
-		/* LEGACY for intermediate oobs */
-		if ((gmu->hfi.version & 0x1F) == 0)
-			clear = BIT(req + 24);
-	} else
+	clear = BIT(31 - req * 2);
+	if (req >= 6) {
+		dev_err(&gmu->pdev->dev,
+				"OOB_clear(0x%x) invalid\n", clear);
+		return;
+	}
+	/* LEGACY for intermediate oobs */
+	if ((gmu->hfi.version & 0x1F) == 0)
 		clear = BIT(req + 24);
 
 	gmu_core_regwrite(device, A6XX_GMU_HOST2GMU_INTR_SET, clear);
@@ -661,12 +619,8 @@ static int a6xx_gmu_hfi_start_msg(struct adreno_device *adreno_dev)
 	if (!gmu_core_gpmu_isenabled(device))
 		return 0;
 
-	if (adreno_is_a640(adreno_dev) || adreno_is_a680(adreno_dev))
-		return hfi_send_req(KGSL_GMU_DEVICE(device),
-					 H2F_MSG_START, &req);
-
-	return 0;
-
+	return hfi_send_req(KGSL_GMU_DEVICE(device),
+				 H2F_MSG_START, &req);
 }
 
 #define FREQ_VOTE(idx, ack) (((idx) & 0xFF) | (((ack) & 0xF) << 28))
@@ -733,25 +687,7 @@ static int a6xx_complete_rpmh_votes(struct kgsl_device *device)
  */
 int a6xx_gmu_sptprac_enable(struct adreno_device *adreno_dev)
 {
-	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
-	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
-
-	if (!gmu_core_isenabled(device) ||
-			!adreno_has_sptprac_gdsc(adreno_dev))
-		return 0;
-
-	gmu_core_regwrite(device, A6XX_GMU_GX_SPTPRAC_POWER_CONTROL,
-			SPTPRAC_POWERON_CTRL_MASK);
-
-	if (timed_poll_check(device,
-			A6XX_GMU_SPTPRAC_PWR_CLK_STATUS,
-			SPTPRAC_POWERON_STATUS_MASK,
-			SPTPRAC_CTRL_TIMEOUT,
-			SPTPRAC_POWERON_STATUS_MASK)) {
-		dev_err(&gmu->pdev->dev, "power on SPTPRAC fail\n");
-		return -EINVAL;
-	}
-
+	/* the A640 has no separate power switch for the SPTP */
 	return 0;
 }
 
@@ -761,26 +697,7 @@ int a6xx_gmu_sptprac_enable(struct adreno_device *adreno_dev)
  */
 void a6xx_gmu_sptprac_disable(struct adreno_device *adreno_dev)
 {
-	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
-	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
-
-	if (!gmu_core_isenabled(device) ||
-			!adreno_has_sptprac_gdsc(adreno_dev))
-		return;
-
-	/* Ensure that retention is on */
-	gmu_core_regrmw(device, A6XX_GPU_CC_GX_GDSCR, 0,
-			A6XX_RETAIN_FF_ENABLE_ENABLE_MASK);
-
-	gmu_core_regwrite(device, A6XX_GMU_GX_SPTPRAC_POWER_CONTROL,
-			SPTPRAC_POWEROFF_CTRL_MASK);
-
-	if (timed_poll_check(device,
-			A6XX_GMU_SPTPRAC_PWR_CLK_STATUS,
-			SPTPRAC_POWEROFF_STATUS_MASK,
-			SPTPRAC_CTRL_TIMEOUT,
-			SPTPRAC_POWEROFF_STATUS_MASK))
-		dev_err(&gmu->pdev->dev, "power off SPTPRAC fail\n");
+	/* the A640 has no separate power switch for the SPTP */
 }
 
 #define SPTPRAC_POWER_OFF	BIT(2)
@@ -819,24 +736,6 @@ static bool a6xx_gmu_cx_is_on(struct kgsl_device *device)
 
 	gmu_core_regread(device, A6XX_GPU_CC_CX_GDSCR, &val);
 	return (val & BIT(31));
-}
-
-/*
- * a6xx_gmu_sptprac_is_on() - Check if SPTP is on using pwr status register
- * @adreno_dev - Pointer to adreno_device
- * This check should only be performed if the keepalive bit is set or it
- * can be guaranteed that the power state of the GPU will remain unchanged
- */
-bool a6xx_gmu_sptprac_is_on(struct adreno_device *adreno_dev)
-{
-	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
-	unsigned int val;
-
-	if (!gmu_core_isenabled(device))
-		return true;
-
-	gmu_core_regread(device, A6XX_GMU_SPTPRAC_PWR_CLK_STATUS, &val);
-	return !(val & (SPTPRAC_POWER_OFF | SP_CLK_OFF));
 }
 
 /*
@@ -1153,31 +1052,6 @@ static void do_gbif_halt(struct kgsl_device *device, u32 reg, u32 ack_reg,
 	dev_err(device->dev, "%s GBIF halt timed out\n", client);
 }
 
-static void a6xx_llm_glm_handshake(struct kgsl_device *device)
-{
-	unsigned int val;
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
-
-	if (!ADRENO_FEATURE(adreno_dev, ADRENO_LM) ||
-			!test_bit(ADRENO_LM_CTRL, &adreno_dev->pwrctrl_flag))
-		return;
-
-	if (adreno_is_a640(adreno_dev))
-		return;
-
-	gmu_core_regread(device, A6XX_GMU_LLM_GLM_SLEEP_CTRL, &val);
-	if (val & (BIT(4) | BIT(5)))
-		return;
-
-	gmu_core_regrmw(device, A6XX_GMU_LLM_GLM_SLEEP_CTRL, 0, BIT(4));
-	gmu_core_regrmw(device, A6XX_GMU_LLM_GLM_SLEEP_CTRL, 0, BIT(0));
-
-	if (timed_poll_check(device, A6XX_GMU_LLM_GLM_SLEEP_STATUS,
-		BIT(0), GPU_RESET_TIMEOUT, BIT(0)))
-		dev_err(&gmu->pdev->dev, "LLM-GLM handshake failed\n");
-}
-
 static void a6xx_isense_disable(struct kgsl_device *device)
 {
 	unsigned int val;
@@ -1199,13 +1073,11 @@ static int a6xx_gmu_suspend(struct kgsl_device *device)
 	int ret = 0;
 	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
 	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
+	struct adreno_gpudev *gpudev = ADRENO_GPU_DEVICE(adreno_dev);
 
 	/* do it only if LM feature is enabled */
 	/* Disable ISENSE if it's on */
 	a6xx_isense_disable(device);
-
-	/* LLM-GLM handshake sequence */
-	a6xx_llm_glm_handshake(device);
 
 	/* If SPTP_RAC is on, turn off SPTP_RAC HS */
 	a6xx_gmu_sptprac_disable(adreno_dev);
@@ -1217,20 +1089,15 @@ static int a6xx_gmu_suspend(struct kgsl_device *device)
 
 	gmu_core_regwrite(device, A6XX_GMU_CM3_SYSRESET, 1);
 
-	if (adreno_has_gbif(adreno_dev)) {
-		struct adreno_gpudev *gpudev =
-			ADRENO_GPU_DEVICE(adreno_dev);
-
-		/* Halt GX traffic */
-		if (a6xx_gmu_gx_is_on(adreno_dev))
-			do_gbif_halt(device, A6XX_RBBM_GBIF_HALT,
-				A6XX_RBBM_GBIF_HALT_ACK,
-				gpudev->gbif_gx_halt_mask,
-				"GX");
-		/* Halt CX traffic */
-		do_gbif_halt(device, A6XX_GBIF_HALT, A6XX_GBIF_HALT_ACK,
-			gpudev->gbif_arb_halt_mask, "CX");
-	}
+	/* Halt GX traffic */
+	if (a6xx_gmu_gx_is_on(adreno_dev))
+		do_gbif_halt(device, A6XX_RBBM_GBIF_HALT,
+			A6XX_RBBM_GBIF_HALT_ACK,
+			gpudev->gbif_gx_halt_mask,
+			"GX");
+	/* Halt CX traffic */
+	do_gbif_halt(device, A6XX_GBIF_HALT, A6XX_GBIF_HALT_ACK,
+		gpudev->gbif_arb_halt_mask, "CX");
 
 	if (a6xx_gmu_gx_is_on(adreno_dev))
 		kgsl_regwrite(device, A6XX_RBBM_SW_RESET_CMD, 0x1);
@@ -1366,23 +1233,6 @@ static int a6xx_gmu_rpmh_gpu_pwrctrl(struct adreno_device *adreno_dev,
 	return ret;
 }
 
-#define LM_DEFAULT_LIMIT	6000
-#define GPU_LIMIT_THRESHOLD_ENABLE	BIT(31)
-
-static uint32_t lm_limit(struct adreno_device *adreno_dev)
-{
-	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
-
-	if (adreno_dev->lm_limit)
-		return adreno_dev->lm_limit;
-
-	if (of_property_read_u32(device->pdev->dev.of_node, "qcom,lm-limit",
-		&adreno_dev->lm_limit))
-		adreno_dev->lm_limit = LM_DEFAULT_LIMIT;
-
-	return adreno_dev->lm_limit;
-}
-
 static int a640_throttling_counters[ADRENO_GPMU_THROTTLE_COUNTERS] = {
 	0x11, 0x15, 0x19,
 };
@@ -1418,51 +1268,16 @@ static void _setup_throttling_counters(struct adreno_device *adreno_dev)
 	}
 }
 
-#define LIMITS_CONFIG(t, s, c, i, a) ( \
-		(t & 0xF) | \
-		((s & 0xF) << 4) | \
-		((c & 0xF) << 8) | \
-		((i & 0xF) << 12) | \
-		((a & 0xF) << 16))
-
 void a6xx_gmu_enable_lm(struct kgsl_device *device)
 {
-	int result;
-	struct gmu_device *gmu = KGSL_GMU_DEVICE(device);
 	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct device *dev = &gmu->pdev->dev;
-	struct hfi_lmconfig_cmd cmd;
 
 	if (!ADRENO_FEATURE(adreno_dev, ADRENO_LM) ||
 			!test_bit(ADRENO_LM_CTRL, &adreno_dev->pwrctrl_flag))
 		return;
 
 	/* a640 only needs to set up throttling counters for DCVS */
-	if (adreno_is_a640(adreno_dev)) {
-		_setup_throttling_counters(adreno_dev);
-		return;
-	}
-
-	gmu_core_regwrite(device, A6XX_GPU_GMU_CX_GMU_PWR_THRESHOLD,
-		GPU_LIMIT_THRESHOLD_ENABLE | lm_limit(adreno_dev));
-	gmu_core_regwrite(device, A6XX_GMU_AO_SPARE_CNTL, 1);
-	gmu_core_regwrite(device, A6XX_GPU_GMU_CX_GMU_ISENSE_CTRL, 0x1);
-
-	gmu->lm_config = LIMITS_CONFIG(1, 1, 1, 0, 0);
-	gmu->bcl_config = 0;
-	gmu->lm_dcvs_level = 0;
-
-	cmd.limit_conf = gmu->lm_config;
-	cmd.bcl_conf = gmu->bcl_config;
-	cmd.lm_enable_bitmask = 0;
-
-	if (gmu->lm_dcvs_level <= MAX_GX_LEVELS)
-		cmd.lm_enable_bitmask =
-			(1 << (gmu->lm_dcvs_level + 1)) - 1;
-
-	result = hfi_send_req(gmu, H2F_MSG_LM_CFG, &cmd);
-	if (result)
-		dev_err(dev, "Failure enabling limits management:%d\n", result);
+	_setup_throttling_counters(adreno_dev);
 }
 
 static int a6xx_gmu_ifpc_store(struct adreno_device *adreno_dev,
@@ -1601,8 +1416,7 @@ static void a6xx_gmu_snapshot(struct adreno_device *adreno_dev,
 		{gmu->persist_mem, SNAPSHOT_GMU_MEM_BIN_BLOCK},
 		{gmu->icache_mem, SNAPSHOT_GMU_MEM_BIN_BLOCK},
 		{gmu->dcache_mem, SNAPSHOT_GMU_MEM_BIN_BLOCK},
-		{gmu->gmu_log, SNAPSHOT_GMU_MEM_LOG},
-		{gmu->dump_mem, SNAPSHOT_GMU_MEM_BIN_BLOCK} };
+		{gmu->gmu_log, SNAPSHOT_GMU_MEM_LOG} };
 	unsigned int val, i;
 	enum gmu_mem_type type;
 

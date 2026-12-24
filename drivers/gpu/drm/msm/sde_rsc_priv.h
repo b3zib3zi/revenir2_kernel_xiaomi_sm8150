@@ -255,13 +255,4 @@ struct sde_rsc_priv {
  */
 int sde_rsc_hw_register(struct sde_rsc_priv *rsc);
 
-/**
- * sde_rsc_hw_register_v3() - register hardware API. It manages V3 support.
- *
- * @client:	 Client pointer provided by sde_rsc_client_create().
- *
- * Return: error code.
- */
-int sde_rsc_hw_register_v3(struct sde_rsc_priv *rsc);
-
 #endif /* _SDE_RSC_PRIV_H_ */

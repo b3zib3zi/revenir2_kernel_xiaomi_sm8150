@@ -17,10 +17,6 @@
 #include <linux/fb.h>
 #include <linux/slab.h>
 
-#ifdef CONFIG_PMAC_BACKLIGHT
-#include <asm/backlight.h>
-#endif
-
 static struct list_head backlight_dev_list;
 static struct mutex backlight_dev_list_mutex;
 static struct blocking_notifier_head backlight_notifier;
@@ -453,13 +449,6 @@ struct backlight_device *backlight_device_register(const char *name,
 	backlight_cdev_register(parent, new_bd);
 	new_bd->ops = ops;
 
-#ifdef CONFIG_PMAC_BACKLIGHT
-	mutex_lock(&pmac_backlight_mutex);
-	if (!pmac_backlight)
-		pmac_backlight = new_bd;
-	mutex_unlock(&pmac_backlight_mutex);
-#endif
-
 	mutex_lock(&backlight_dev_list_mutex);
 	list_add(&new_bd->entry, &backlight_dev_list);
 	mutex_unlock(&backlight_dev_list_mutex);
@@ -503,13 +492,6 @@ void backlight_device_unregister(struct backlight_device *bd)
 	mutex_lock(&backlight_dev_list_mutex);
 	list_del(&bd->entry);
 	mutex_unlock(&backlight_dev_list_mutex);
-
-#ifdef CONFIG_PMAC_BACKLIGHT
-	mutex_lock(&pmac_backlight_mutex);
-	if (pmac_backlight == bd)
-		pmac_backlight = NULL;
-	mutex_unlock(&pmac_backlight_mutex);
-#endif
 
 	blocking_notifier_call_chain(&backlight_notifier,
 				     BACKLIGHT_UNREGISTERED, bd);

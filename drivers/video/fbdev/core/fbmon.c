@@ -1305,100 +1305,6 @@ int fb_get_mode(int flags, u32 val, struct fb_var_screeninfo *var, struct fb_inf
 	return err;
 }
 
-#ifdef CONFIG_VIDEOMODE_HELPERS
-int fb_videomode_from_videomode(const struct videomode *vm,
-				struct fb_videomode *fbmode)
-{
-	unsigned int htotal, vtotal, total;
-
-	fbmode->xres = vm->hactive;
-	fbmode->left_margin = vm->hback_porch;
-	fbmode->right_margin = vm->hfront_porch;
-	fbmode->hsync_len = vm->hsync_len;
-
-	fbmode->yres = vm->vactive;
-	fbmode->upper_margin = vm->vback_porch;
-	fbmode->lower_margin = vm->vfront_porch;
-	fbmode->vsync_len = vm->vsync_len;
-
-	/* prevent division by zero in KHZ2PICOS macro */
-	fbmode->pixclock = vm->pixelclock ?
-			KHZ2PICOS(vm->pixelclock / 1000) : 0;
-
-	fbmode->sync = 0;
-	fbmode->vmode = 0;
-	if (vm->flags & DISPLAY_FLAGS_HSYNC_HIGH)
-		fbmode->sync |= FB_SYNC_HOR_HIGH_ACT;
-	if (vm->flags & DISPLAY_FLAGS_VSYNC_HIGH)
-		fbmode->sync |= FB_SYNC_VERT_HIGH_ACT;
-	if (vm->flags & DISPLAY_FLAGS_INTERLACED)
-		fbmode->vmode |= FB_VMODE_INTERLACED;
-	if (vm->flags & DISPLAY_FLAGS_DOUBLESCAN)
-		fbmode->vmode |= FB_VMODE_DOUBLE;
-	fbmode->flag = 0;
-
-	htotal = vm->hactive + vm->hfront_porch + vm->hback_porch +
-		 vm->hsync_len;
-	vtotal = vm->vactive + vm->vfront_porch + vm->vback_porch +
-		 vm->vsync_len;
-	/* prevent division by zero */
-	total = htotal * vtotal;
-	if (total) {
-		fbmode->refresh = vm->pixelclock / total;
-	/* a mode must have htotal and vtotal != 0 or it is invalid */
-	} else {
-		fbmode->refresh = 0;
-		return -EINVAL;
-	}
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(fb_videomode_from_videomode);
-
-#ifdef CONFIG_OF
-static inline void dump_fb_videomode(const struct fb_videomode *m)
-{
-	pr_debug("fb_videomode = %ux%u@%uHz (%ukHz) %u %u %u %u %u %u %u %u %u\n",
-		 m->xres, m->yres, m->refresh, m->pixclock, m->left_margin,
-		 m->right_margin, m->upper_margin, m->lower_margin,
-		 m->hsync_len, m->vsync_len, m->sync, m->vmode, m->flag);
-}
-
-/**
- * of_get_fb_videomode - get a fb_videomode from devicetree
- * @np: device_node with the timing specification
- * @fb: will be set to the return value
- * @index: index into the list of display timings in devicetree
- *
- * DESCRIPTION:
- * This function is expensive and should only be used, if only one mode is to be
- * read from DT. To get multiple modes start with of_get_display_timings ond
- * work with that instead.
- */
-int of_get_fb_videomode(struct device_node *np, struct fb_videomode *fb,
-			int index)
-{
-	struct videomode vm;
-	int ret;
-
-	ret = of_get_videomode(np, &vm, index);
-	if (ret)
-		return ret;
-
-	ret = fb_videomode_from_videomode(&vm, fb);
-	if (ret)
-		return ret;
-
-	pr_debug("%pOF: got %dx%d display mode from %s\n",
-		np, vm.hactive, vm.vactive, np->name);
-	dump_fb_videomode(fb);
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(of_get_fb_videomode);
-#endif /* CONFIG_OF */
-#endif /* CONFIG_VIDEOMODE_HELPERS */
-
 #else
 int fb_parse_edid(unsigned char *edid, struct fb_var_screeninfo *var)
 {
@@ -1480,36 +1386,10 @@ int fb_validate_mode(const struct fb_var_screeninfo *var, struct fb_info *info)
 		-EINVAL : 0;
 }
 
-#if defined(CONFIG_FIRMWARE_EDID) && defined(CONFIG_X86)
-
-/*
- * We need to ensure that the EDID block is only returned for
- * the primary graphics adapter.
- */
-
-const unsigned char *fb_firmware_edid(struct device *device)
-{
-	struct pci_dev *dev = NULL;
-	struct resource *res = NULL;
-	unsigned char *edid = NULL;
-
-	if (device)
-		dev = to_pci_dev(device);
-
-	if (dev)
-		res = &dev->resource[PCI_ROM_RESOURCE];
-
-	if (res && res->flags & IORESOURCE_ROM_SHADOW)
-		edid = edid_info.dummy;
-
-	return edid;
-}
-#else
 const unsigned char *fb_firmware_edid(struct device *device)
 {
 	return NULL;
 }
-#endif
 EXPORT_SYMBOL(fb_firmware_edid);
 
 EXPORT_SYMBOL(fb_parse_edid);

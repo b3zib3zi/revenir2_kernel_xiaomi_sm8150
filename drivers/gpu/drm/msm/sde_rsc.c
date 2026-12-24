@@ -409,22 +409,14 @@ static u32 sde_rsc_timer_calculate(struct sde_rsc_priv *rsc,
 	if (!rsc->cmd_config.vtotal)
 		rsc->cmd_config.vtotal = DEFAULT_PANEL_VTOTAL;
 
-	if (rsc->version < SDE_RSC_REV_3) {
-		default_prefill_lines = rsc->cmd_config.prefill_lines;
-		if (!default_prefill_lines)
-			default_prefill_lines = DEFAULT_PANEL_PREFILL_LINES;
-		if (default_prefill_lines > DEFAULT_PANEL_MAX_V_PREFILL)
-			default_prefill_lines =  DEFAULT_PANEL_MAX_V_PREFILL;
-		if (default_prefill_lines < DEFAULT_PANEL_MIN_V_PREFILL)
-			default_prefill_lines = DEFAULT_PANEL_MIN_V_PREFILL;
-		rsc->cmd_config.prefill_lines = default_prefill_lines;
-	} else {
-		default_prefill_lines = (rsc->cmd_config.fps *
-			DEFAULT_PANEL_MIN_V_PREFILL) / DEFAULT_PANEL_FPS;
-		if ((state == SDE_RSC_CMD_STATE) ||
-			(rsc->cmd_config.prefill_lines < default_prefill_lines))
-			rsc->cmd_config.prefill_lines = default_prefill_lines;
-	}
+	default_prefill_lines = rsc->cmd_config.prefill_lines;
+	if (!default_prefill_lines)
+		default_prefill_lines = DEFAULT_PANEL_PREFILL_LINES;
+	if (default_prefill_lines > DEFAULT_PANEL_MAX_V_PREFILL)
+		default_prefill_lines =  DEFAULT_PANEL_MAX_V_PREFILL;
+	if (default_prefill_lines < DEFAULT_PANEL_MIN_V_PREFILL)
+		default_prefill_lines = DEFAULT_PANEL_MIN_V_PREFILL;
+	rsc->cmd_config.prefill_lines = default_prefill_lines;
 	pr_debug("frame fps:%d jitter_numer:%d jitter_denom:%d vtotal:%d prefill lines:%d\n",
 		rsc->cmd_config.fps, rsc->cmd_config.jitter_numer,
 		rsc->cmd_config.jitter_denom, rsc->cmd_config.vtotal,
@@ -493,11 +485,8 @@ static u32 sde_rsc_timer_calculate(struct sde_rsc_priv *rsc,
 	 * Program rsc_min_threshold with a higher value (3.3 ms), so it has
 	 * sufficient time to complete the sequence for some targets.
 	 */
-	if (rsc->version >= SDE_RSC_REV_3)
-		rsc->timer_config.min_threshold_time_ns = 64;
-	else
-		rsc->timer_config.min_threshold_time_ns =
-			MIN_THRESHOLD_OVERHEAD_TIME;
+	rsc->timer_config.min_threshold_time_ns =
+		MIN_THRESHOLD_OVERHEAD_TIME;
 	rsc->timer_config.bwi_threshold_time_ns =
 		rsc->timer_config.rsc_time_slot_0_ns;
 
@@ -514,79 +503,6 @@ static u32 sde_rsc_timer_calculate(struct sde_rsc_priv *rsc,
 	}
 
 	return ret;
-}
-
-static int sde_rsc_switch_to_cmd_v3(struct sde_rsc_priv *rsc,
-	struct sde_rsc_cmd_config *config,
-	struct sde_rsc_client *caller_client,
-	int *wait_vblank_crtc_id)
-{
-	struct sde_rsc_client *client;
-	int rc = STATE_UPDATE_NOT_ALLOWED;
-
-	if (!rsc->primary_client) {
-		pr_err("primary client not available for cmd state switch\n");
-		rc = -EINVAL;
-		goto end;
-	} else if (caller_client != rsc->primary_client) {
-		pr_err("primary client state:%d not cmd state request\n",
-			rsc->primary_client->current_state);
-		rc = -EINVAL;
-		goto end;
-	}
-
-	/* update timers - might not be available at next switch */
-	if (config)
-		sde_rsc_timer_calculate(rsc, config, SDE_RSC_CMD_STATE);
-
-	/**
-	 * rsc clients can still send config at any time. If a config is
-	 * received during cmd_state then vsync_wait will execute with the logic
-	 * below. If a config is received when rsc is in AMC mode; A mode
-	 * switch will do the vsync wait. updated checks still support all cases
-	 * for dynamic mode switch and inline rotation.
-	 */
-	if (rsc->current_state == SDE_RSC_CMD_STATE) {
-		rc = 0;
-		if (config && rsc->version < SDE_RSC_REV_3)
-			goto vsync_wait;
-		else
-			goto end;
-	}
-
-	/* any non-primary clk state client blocks the cmd state switch */
-	list_for_each_entry(client, &rsc->client_list, list)
-		if (client->current_state == SDE_RSC_CLK_STATE &&
-		    client->client_type == SDE_RSC_EXTERNAL_DISP_CLIENT)
-			goto end;
-
-	if (rsc->hw_ops.state_update) {
-		rc = rsc->hw_ops.state_update(rsc, SDE_RSC_CMD_STATE);
-		if (!rc)
-			rpmh_mode_solver_set(rsc->disp_rsc, true);
-	}
-
-vsync_wait:
-	/* indicate wait for vsync for vid to cmd state switch & cfg update */
-	if (!rc && (rsc->current_state == SDE_RSC_VID_STATE ||
-			rsc->current_state == SDE_RSC_CMD_STATE)) {
-		rsc->post_poms = true;
-		/* clear VSYNC timestamp for indication when update completes */
-		if (rsc->hw_ops.hw_vsync)
-			rsc->hw_ops.hw_vsync(rsc, VSYNC_ENABLE, NULL, 0, 0);
-		if (!wait_vblank_crtc_id) {
-			pr_err("invalid crtc id wait pointer, client %d\n",
-					caller_client->id);
-			SDE_EVT32(caller_client->id, rsc->current_state,
-					caller_client->crtc_id,
-					wait_vblank_crtc_id, SDE_EVTLOG_ERROR);
-			msleep(PRIMARY_VBLANK_WORST_CASE_MS);
-		} else {
-			*wait_vblank_crtc_id = rsc->primary_client->crtc_id;
-		}
-	}
-end:
-	return rc;
 }
 
 static int sde_rsc_switch_to_cmd_v2(struct sde_rsc_priv *rsc,
@@ -660,74 +576,6 @@ end:
 	return rc;
 }
 
-static int sde_rsc_switch_to_clk_v3(struct sde_rsc_priv *rsc,
-		int *wait_vblank_crtc_id)
-{
-	struct sde_rsc_client *client;
-	int rc = STATE_UPDATE_NOT_ALLOWED;
-	bool multi_display_active = false;
-	bool vid_display_active = false, cmd_display_active = false;
-
-	list_for_each_entry(client, &rsc->client_list, list) {
-		if (client->current_state == SDE_RSC_CLK_STATE &&
-		    client->client_type == SDE_RSC_EXTERNAL_DISP_CLIENT)
-			multi_display_active = true;
-		else if (client->current_state == SDE_RSC_VID_STATE)
-			vid_display_active = true;
-		else if (client->current_state == SDE_RSC_CMD_STATE)
-			cmd_display_active = true;
-	}
-
-	pr_debug("multi_display:%d vid_display:%d cmd_display:%d\n",
-		multi_display_active, vid_display_active, cmd_display_active);
-	if (!multi_display_active && (vid_display_active || cmd_display_active))
-		goto end;
-
-	if (rsc->hw_ops.state_update) {
-		rc = rsc->hw_ops.state_update(rsc, SDE_RSC_CLK_STATE);
-		if (!rc)
-			rpmh_mode_solver_set(rsc->disp_rsc, false);
-	}
-
-	/* indicate wait for vsync for cmd/vid to clk state switch */
-	if (!rc && rsc->primary_client &&
-		(rsc->current_state == SDE_RSC_CMD_STATE ||
-			rsc->current_state == SDE_RSC_VID_STATE)) {
-		/* clear VSYNC timestamp for indication when update completes */
-		if (rsc->hw_ops.hw_vsync)
-			rsc->hw_ops.hw_vsync(rsc, VSYNC_ENABLE, NULL, 0, 0);
-		if (!wait_vblank_crtc_id) {
-			pr_err("invalid crtc id wait pointer provided\n");
-			msleep(PRIMARY_VBLANK_WORST_CASE_MS);
-		} else {
-			*wait_vblank_crtc_id = rsc->primary_client->crtc_id;
-
-			/* increase refcount, so we wait for the next vsync */
-			atomic_inc(&rsc->rsc_vsync_wait);
-			SDE_EVT32(atomic_read(&rsc->rsc_vsync_wait));
-		}
-	} else if (atomic_read(&rsc->rsc_vsync_wait)) {
-		SDE_EVT32(rsc->primary_client, rsc->current_state,
-			atomic_read(&rsc->rsc_vsync_wait));
-
-		/* Wait for the vsync, if the refcount is set */
-		rc = wait_event_timeout(rsc->rsc_vsync_waitq,
-			atomic_read(&rsc->rsc_vsync_wait) == 0,
-			msecs_to_jiffies(PRIMARY_VBLANK_WORST_CASE_MS*2));
-		if (!rc) {
-			pr_err("Timeout waiting for vsync\n");
-			rc = -ETIMEDOUT;
-			SDE_EVT32(atomic_read(&rsc->rsc_vsync_wait), rc,
-				SDE_EVTLOG_ERROR);
-		} else {
-			SDE_EVT32(atomic_read(&rsc->rsc_vsync_wait), rc);
-			rc = 0;
-		}
-	}
-end:
-	return rc;
-}
-
 static int sde_rsc_switch_to_clk_v2(struct sde_rsc_priv *rsc,
 		int *wait_vblank_crtc_id)
 {
@@ -777,78 +625,6 @@ static int sde_rsc_switch_to_clk_v2(struct sde_rsc_priv *rsc,
 		} else {
 			SDE_EVT32(atomic_read(&rsc->rsc_vsync_wait), rc);
 			rc = 0;
-		}
-	}
-end:
-	return rc;
-}
-
-static int sde_rsc_switch_to_vid_v3(struct sde_rsc_priv *rsc,
-	struct sde_rsc_cmd_config *config,
-	struct sde_rsc_client *caller_client,
-	int *wait_vblank_crtc_id)
-{
-	struct sde_rsc_client *client;
-	int rc = STATE_UPDATE_NOT_ALLOWED;
-
-	if (!rsc->primary_client) {
-		pr_err("primary client not available for vid state switch\n");
-		rc = -EINVAL;
-		goto end;
-	} else if (caller_client != rsc->primary_client) {
-		pr_err("primary client state:%d not vid state request\n",
-			rsc->primary_client->current_state);
-		rc = -EINVAL;
-		goto end;
-	}
-
-	/* update timers - might not be available at next switch */
-	if (config)
-		sde_rsc_timer_calculate(rsc, config, SDE_RSC_VID_STATE);
-
-	/**
-	 * rsc clients can still send config at any time. If a config is
-	 * received during vid_state then vsync_wait will execute with the logic
-	 * below.
-	 */
-	if (rsc->current_state == SDE_RSC_VID_STATE) {
-		rc = 0;
-		if (config && rsc->version < SDE_RSC_REV_3)
-			goto vsync_wait;
-		else
-			goto end;
-	}
-
-	/* any non-primary clk state client blocks the vid state switch */
-	list_for_each_entry(client, &rsc->client_list, list)
-		if (client->current_state == SDE_RSC_CLK_STATE &&
-		    client->client_type == SDE_RSC_EXTERNAL_DISP_CLIENT)
-			goto end;
-
-	if (rsc->hw_ops.state_update) {
-		rc = rsc->hw_ops.state_update(rsc, SDE_RSC_VID_STATE);
-		if (!rc)
-			rpmh_mode_solver_set(rsc->disp_rsc,
-				rsc->version == SDE_RSC_REV_3 ? true : false);
-	}
-
-vsync_wait:
-	/* indicate wait for vsync for vid to cmd state switch & cfg update */
-	if (!rc && (rsc->current_state == SDE_RSC_VID_STATE ||
-			rsc->current_state == SDE_RSC_CMD_STATE)) {
-		rsc->post_poms = true;
-		/* clear VSYNC timestamp for indication when update completes */
-		if (rsc->hw_ops.hw_vsync)
-			rsc->hw_ops.hw_vsync(rsc, VSYNC_ENABLE, NULL, 0, 0);
-		if (!wait_vblank_crtc_id) {
-			pr_err("invalid crtc id wait pointer, client %d\n",
-					caller_client->id);
-			SDE_EVT32(caller_client->id, rsc->current_state,
-					caller_client->crtc_id,
-					wait_vblank_crtc_id, SDE_EVTLOG_ERROR);
-			msleep(PRIMARY_VBLANK_WORST_CASE_MS);
-		} else {
-			*wait_vblank_crtc_id = rsc->primary_client->crtc_id;
 		}
 	}
 end:
@@ -913,65 +689,6 @@ static int sde_rsc_switch_to_vid_v2(struct sde_rsc_priv *rsc,
 	}
 
 end:
-	return rc;
-}
-
-static int sde_rsc_switch_to_idle_v3(struct sde_rsc_priv *rsc,
-	struct sde_rsc_cmd_config *config,
-	struct sde_rsc_client *caller_client,
-	int *wait_vblank_crtc_id)
-{
-	struct sde_rsc_client *client;
-	int rc = STATE_UPDATE_NOT_ALLOWED;
-	bool clk_client_active = false, multi_display_active = false;
-	bool vid_display_active = false, cmd_display_active = false;
-
-	/*
-	 * following code needs to run the loop through each
-	 * client because they might be in different order
-	 * sorting is not possible; only preference is available
-	 */
-	list_for_each_entry(client, &rsc->client_list, list) {
-		if (client->current_state == SDE_RSC_CLK_STATE &&
-		    client->client_type == SDE_RSC_EXTERNAL_DISP_CLIENT)
-			multi_display_active = true;
-		else if (client->current_state == SDE_RSC_CLK_STATE &&
-			client->client_type == SDE_RSC_CLK_CLIENT)
-			clk_client_active = true;
-		else if (client->current_state == SDE_RSC_VID_STATE)
-			vid_display_active = true;
-		else if (client->current_state == SDE_RSC_CMD_STATE)
-			cmd_display_active = true;
-		pr_debug("client state:%d type:%d\n",
-			client->current_state, client->client_type);
-	}
-
-	pr_debug("multi_display:%d clk_client:%d vid_display:%d cmd_display:%d\n",
-		multi_display_active, clk_client_active, vid_display_active,
-		cmd_display_active);
-	if (vid_display_active && !multi_display_active &&
-			rsc->state_ops.switch_to_vid) {
-		rc = rsc->state_ops.switch_to_vid(rsc, NULL,
-			rsc->primary_client, wait_vblank_crtc_id);
-		if (!rc)
-			rc = VID_MODE_SWITCH_SUCCESS;
-	} else if (cmd_display_active && !multi_display_active &&
-			rsc->state_ops.switch_to_cmd) {
-		rc = rsc->state_ops.switch_to_cmd(rsc, NULL,
-			rsc->primary_client, wait_vblank_crtc_id);
-		if (!rc)
-			rc = CMD_MODE_SWITCH_SUCCESS;
-	} else if (clk_client_active && rsc->state_ops.switch_to_clk) {
-		rc = rsc->state_ops.switch_to_clk(rsc, wait_vblank_crtc_id);
-		if (!rc)
-			rc = CLK_MODE_SWITCH_SUCCESS;
-	} else if (rsc->hw_ops.state_update) {
-		rc = rsc->hw_ops.state_update(rsc, SDE_RSC_IDLE_STATE);
-		rsc->post_poms = false;
-		if (!rc)
-			rpmh_mode_solver_set(rsc->disp_rsc, true);
-	}
-
 	return rc;
 }
 
@@ -1813,32 +1530,18 @@ static int sde_rsc_probe(struct platform_device *pdev)
 	of_property_read_u32(pdev->dev.of_node, "qcom,sde-rsc-version",
 								&rsc->version);
 
-	if (rsc->version == SDE_RSC_REV_2)
-		rsc->single_tcs_execution_time = SINGLE_TCS_EXECUTION_TIME_V2;
-	else
-		rsc->single_tcs_execution_time = SINGLE_TCS_EXECUTION_TIME_V1;
+	rsc->single_tcs_execution_time = SINGLE_TCS_EXECUTION_TIME_V2;
 
-	if (rsc->version == SDE_RSC_REV_3) {
-		rsc->time_slot_0_ns = rsc->single_tcs_execution_time
+	rsc->time_slot_0_ns = (rsc->single_tcs_execution_time * 2)
+				+ RSC_MODE_INSTRUCTION_TIME;
+	rsc->backoff_time_ns = rsc->single_tcs_execution_time
 					+ RSC_MODE_INSTRUCTION_TIME;
-		rsc->backoff_time_ns = RSC_MODE_INSTRUCTION_TIME;
-		rsc->mode_threshold_time_ns = rsc->time_slot_0_ns;
-		rsc->state_ops.switch_to_idle = sde_rsc_switch_to_idle_v3;
-		rsc->state_ops.switch_to_clk = sde_rsc_switch_to_clk_v3;
-		rsc->state_ops.switch_to_cmd = sde_rsc_switch_to_cmd_v3;
-		rsc->state_ops.switch_to_vid = sde_rsc_switch_to_vid_v3;
-	} else {
-		rsc->time_slot_0_ns = (rsc->single_tcs_execution_time * 2)
-					+ RSC_MODE_INSTRUCTION_TIME;
-		rsc->backoff_time_ns = rsc->single_tcs_execution_time
-						+ RSC_MODE_INSTRUCTION_TIME;
-		rsc->mode_threshold_time_ns = rsc->backoff_time_ns
-						+ RSC_MODE_THRESHOLD_OVERHEAD;
-		rsc->state_ops.switch_to_idle = sde_rsc_switch_to_idle_v2;
-		rsc->state_ops.switch_to_clk = sde_rsc_switch_to_clk_v2;
-		rsc->state_ops.switch_to_cmd = sde_rsc_switch_to_cmd_v2;
-		rsc->state_ops.switch_to_vid = sde_rsc_switch_to_vid_v2;
-	}
+	rsc->mode_threshold_time_ns = rsc->backoff_time_ns
+					+ RSC_MODE_THRESHOLD_OVERHEAD;
+	rsc->state_ops.switch_to_idle = sde_rsc_switch_to_idle_v2;
+	rsc->state_ops.switch_to_clk = sde_rsc_switch_to_clk_v2;
+	rsc->state_ops.switch_to_cmd = sde_rsc_switch_to_cmd_v2;
+	rsc->state_ops.switch_to_vid = sde_rsc_switch_to_vid_v2;
 
 	ret = sde_power_resource_init(pdev, &rsc->phandle);
 	if (ret) {
@@ -1887,10 +1590,7 @@ static int sde_rsc_probe(struct platform_device *pdev)
 		goto sde_rsc_fail;
 	}
 
-	if (rsc->version >= SDE_RSC_REV_3)
-		ret = sde_rsc_hw_register_v3(rsc);
-	else
-		ret = sde_rsc_hw_register(rsc);
+	ret = sde_rsc_hw_register(rsc);
 	if (ret) {
 		pr_err("sde rsc: hw register failed ret:%d\n", ret);
 		goto sde_rsc_fail;

@@ -63,11 +63,7 @@
 #define pgprot_writethroughcache(_prot)	(_prot)
 #endif
 
-#ifdef CONFIG_ARM_LPAE
-#define KGSL_DMA_BIT_MASK	DMA_BIT_MASK(64)
-#else
 #define KGSL_DMA_BIT_MASK	DMA_BIT_MASK(32)
-#endif
 
 static char *kgsl_mmu_type;
 module_param_named(mmutype, kgsl_mmu_type, charp, 0000);

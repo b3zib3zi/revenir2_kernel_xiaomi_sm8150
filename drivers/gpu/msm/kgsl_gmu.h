@@ -136,7 +136,6 @@ struct kgsl_mailbox {
  * @icache_mem: pointer to GMU icache memory
  * @dcache_mem: pointer to GMU dcache memory
  * @persist_mem: pointer to GMU persistent memory
- * @dump_mem: pointer to GMU debug dump memory
  * @gmu_log: gmu event log memory
  * @hfi: HFI controller
  * @lm_config: GPU LM configuration data
@@ -176,7 +175,6 @@ struct gmu_device {
 	struct gmu_memdesc *icache_mem;
 	struct gmu_memdesc *dcache_mem;
 	struct gmu_memdesc *persist_mem;
-	struct gmu_memdesc *dump_mem;
 	struct gmu_memdesc *gmu_log;
 	struct kgsl_hfi hfi;
 	unsigned int lm_config;

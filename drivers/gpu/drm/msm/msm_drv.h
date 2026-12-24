@@ -900,19 +900,12 @@ struct drm_fb_helper *msm_fbdev_init(struct drm_device *dev);
 void msm_fbdev_free(struct drm_device *dev);
 
 struct hdmi;
-#ifdef CONFIG_DRM_MSM_HDMI
-int msm_hdmi_modeset_init(struct hdmi *hdmi, struct drm_device *dev,
-		struct drm_encoder *encoder);
-void __init msm_hdmi_register(void);
-void __exit msm_hdmi_unregister(void);
-#else
 static inline void __init msm_hdmi_register(void)
 {
 }
 static inline void __exit msm_hdmi_unregister(void)
 {
 }
-#endif
 
 struct msm_edp;
 #ifdef CONFIG_DRM_MSM_EDP
@@ -940,12 +933,6 @@ struct msm_dsi;
  */
 void msm_mode_object_event_notify(struct drm_mode_object *obj,
 		struct drm_device *dev, struct drm_event *event, u8 *payload);
-#ifdef CONFIG_DRM_MSM_DSI
-void __init msm_dsi_register(void);
-void __exit msm_dsi_unregister(void);
-int msm_dsi_modeset_init(struct msm_dsi *msm_dsi, struct drm_device *dev,
-			 struct drm_encoder *encoder);
-#else
 static inline void __init msm_dsi_register(void)
 {
 }
@@ -958,7 +945,6 @@ static inline int msm_dsi_modeset_init(struct msm_dsi *msm_dsi,
 {
 	return -EINVAL;
 }
-#endif
 
 void __init msm_mdp_register(void);
 void __exit msm_mdp_unregister(void);

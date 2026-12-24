@@ -2497,8 +2497,6 @@ static int dp_catalog_init(struct device *dev, struct dp_catalog *catalog,
 
 	if (parser->hw_cfg.phy_version == DP_PHY_VERSION_4_2_0)
 		rc = dp_catalog_get_v420(dev, catalog, &catalog_priv->io);
-	else if (parser->hw_cfg.phy_version == DP_PHY_VERSION_2_0_0)
-		rc = dp_catalog_get_v200(dev, catalog, &catalog_priv->io);
 
 	return rc;
 }

@@ -18,10 +18,8 @@
 
 #include "adreno.h"
 #include "adreno_pm4types.h"
-#include "a3xx_reg.h"
 #include "adreno_cp_parser.h"
 #include "adreno_snapshot.h"
-#include "adreno_a5xx.h"
 
 #define VPC_MEMORY_BANKS 4
 
@@ -251,16 +249,10 @@ static void dump_all_ibs(struct kgsl_device *device,
 			uint64_t ibaddr;
 			uint64_t ibsize;
 
-			if (ADRENO_LEGACY_PM4(adreno_dev)) {
-				ibaddr = rbptr[index + 1];
-				ibsize = rbptr[index + 2];
-				index += 3;
-			} else {
-				ibaddr = rbptr[index + 2];
-				ibaddr = ibaddr << 32 | rbptr[index + 1];
-				ibsize = rbptr[index + 3];
-				index += 4;
-			}
+			ibaddr = rbptr[index + 2];
+			ibaddr = ibaddr << 32 | rbptr[index + 1];
+			ibsize = rbptr[index + 3];
+			index += 4;
 
 			/* Don't parse known global IBs */
 			if (iommu_is_setstate_addr(device, ibaddr, ibsize))
@@ -306,10 +298,7 @@ static void snapshot_rb_ibs(struct kgsl_device *device,
 		index--;
 
 		if (index < 0) {
-			if (ADRENO_LEGACY_PM4(adreno_dev))
-				index = KGSL_RB_DWORDS - 3;
-			else
-				index = KGSL_RB_DWORDS - 4;
+			index = KGSL_RB_DWORDS - 4;
 
 			/* We wrapped without finding what we wanted */
 			if (index < rb->wptr) {
@@ -319,17 +308,12 @@ static void snapshot_rb_ibs(struct kgsl_device *device,
 		}
 
 		if (adreno_cmd_is_ib(adreno_dev, rbptr[index])) {
-			if (ADRENO_LEGACY_PM4(adreno_dev)) {
-				if (rbptr[index + 1] == snapshot->ib1base)
-					break;
-			} else {
-				uint64_t ibaddr;
+			uint64_t ibaddr;
 
-				ibaddr = rbptr[index + 2];
-				ibaddr = ibaddr << 32 | rbptr[index + 1];
-				if (ibaddr == snapshot->ib1base)
-					break;
-			}
+			ibaddr = rbptr[index + 2];
+			ibaddr = ibaddr << 32 | rbptr[index + 1];
+			if (ibaddr == snapshot->ib1base)
+				break;
 		}
 	} while (index != rb->wptr);
 
@@ -403,14 +387,9 @@ static void snapshot_rb_ibs(struct kgsl_device *device,
 			uint64_t ibaddr;
 			uint64_t ibsize;
 
-			if (ADRENO_LEGACY_PM4(adreno_dev)) {
-				ibaddr = rbptr[index + 1];
-				ibsize = rbptr[index + 2];
-			} else {
-				ibaddr = rbptr[index + 2];
-				ibaddr = ibaddr << 32 | rbptr[index + 1];
-				ibsize = rbptr[index + 3];
-			}
+			ibaddr = rbptr[index + 2];
+			ibaddr = ibaddr << 32 | rbptr[index + 1];
+			ibsize = rbptr[index + 3];
 
 			index = (index + 1) % KGSL_RB_DWORDS;
 
@@ -1068,177 +1047,6 @@ size_t adreno_snapshot_cp_roq(struct kgsl_device *device, u8 *buf,
 	return DEBUG_SECTION_SZ(size);
 }
 
-/*
- * adreno_snapshot_cp_pm4_ram() - Dump PM4 data in snapshot
- * @device: Device being snapshotted
- * @buf: Snapshot memory
- * @remain: Number of bytes left in snapshot memory
- * @priv: Unused
- */
-size_t adreno_snapshot_cp_pm4_ram(struct kgsl_device *device, u8 *buf,
-		size_t remain, void *priv)
-{
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct kgsl_snapshot_debug *header = (struct kgsl_snapshot_debug *)buf;
-	unsigned int *data = (unsigned int *)(buf + sizeof(*header));
-	int i;
-	struct adreno_firmware *fw = ADRENO_FW(adreno_dev, ADRENO_FW_PM4);
-	size_t size = fw->size - 1;
-
-	if (remain < DEBUG_SECTION_SZ(size)) {
-		SNAPSHOT_ERR_NOMEM(device, "CP PM4 RAM DEBUG");
-		return 0;
-	}
-
-	header->type = SNAPSHOT_DEBUG_CP_PM4_RAM;
-	header->size = size;
-
-	/*
-	 * Read the firmware from the GPU rather than use our cache in order to
-	 * try to catch mis-programming or corruption in the hardware.  We do
-	 * use the cached version of the size, however, instead of trying to
-	 * maintain always changing hardcoded constants
-	 */
-
-	adreno_writereg(adreno_dev, ADRENO_REG_CP_ME_RAM_RADDR, 0x0);
-	for (i = 0; i < size; i++)
-		adreno_readreg(adreno_dev, ADRENO_REG_CP_ME_RAM_DATA, &data[i]);
-
-	return DEBUG_SECTION_SZ(size);
-}
-
-/*
- * adreno_snapshot_cp_pfp_ram() - Dump the PFP data on snapshot
- * @device: Device being snapshotted
- * @buf: Snapshot memory
- * @remain: Amount of butes left in snapshot memory
- * @priv: Unused
- */
-size_t adreno_snapshot_cp_pfp_ram(struct kgsl_device *device, u8 *buf,
-		size_t remain, void *priv)
-{
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct kgsl_snapshot_debug *header = (struct kgsl_snapshot_debug *)buf;
-	unsigned int *data = (unsigned int *)(buf + sizeof(*header));
-	int i;
-	struct adreno_firmware *fw = ADRENO_FW(adreno_dev, ADRENO_FW_PFP);
-	int size = fw->size - 1;
-
-	if (remain < DEBUG_SECTION_SZ(size)) {
-		SNAPSHOT_ERR_NOMEM(device, "CP PFP RAM DEBUG");
-		return 0;
-	}
-
-	header->type = SNAPSHOT_DEBUG_CP_PFP_RAM;
-	header->size = size;
-
-	/*
-	 * Read the firmware from the GPU rather than use our cache in order to
-	 * try to catch mis-programming or corruption in the hardware.  We do
-	 * use the cached version of the size, however, instead of trying to
-	 * maintain always changing hardcoded constants
-	 */
-	adreno_writereg(adreno_dev, ADRENO_REG_CP_PFP_UCODE_ADDR, 0x0);
-	for (i = 0; i < size; i++)
-		adreno_readreg(adreno_dev, ADRENO_REG_CP_PFP_UCODE_DATA,
-				&data[i]);
-
-	return DEBUG_SECTION_SZ(size);
-}
-
-/*
- * adreno_snapshot_vpc_memory() - Save VPC data in snapshot
- * @device: Device being snapshotted
- * @buf: Snapshot memory
- * @remain: Number of bytes left in snapshot memory
- * @priv: Private data for VPC if any
- */
-size_t adreno_snapshot_vpc_memory(struct kgsl_device *device, u8 *buf,
-		size_t remain, void *priv)
-{
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct kgsl_snapshot_debug *header = (struct kgsl_snapshot_debug *)buf;
-	unsigned int *data = (unsigned int *)(buf + sizeof(*header));
-	int vpc_mem_size = *((int *)priv);
-	size_t size = VPC_MEMORY_BANKS * vpc_mem_size;
-	int bank, addr, i = 0;
-
-	if (remain < DEBUG_SECTION_SZ(size)) {
-		SNAPSHOT_ERR_NOMEM(device, "VPC MEMORY");
-		return 0;
-	}
-
-	header->type = SNAPSHOT_DEBUG_VPC_MEMORY;
-	header->size = size;
-
-	for (bank = 0; bank < VPC_MEMORY_BANKS; bank++) {
-		for (addr = 0; addr < vpc_mem_size; addr++) {
-			unsigned int val = bank | (addr << 4);
-
-			adreno_writereg(adreno_dev,
-				ADRENO_REG_VPC_DEBUG_RAM_SEL, val);
-			adreno_readreg(adreno_dev,
-				ADRENO_REG_VPC_DEBUG_RAM_READ, &data[i++]);
-		}
-	}
-
-	return DEBUG_SECTION_SZ(size);
-}
-
-/*
- * adreno_snapshot_cp_meq() - Save CP MEQ data in snapshot
- * @device: Device being snapshotted
- * @buf: Snapshot memory
- * @remain: Number of bytes left in snapshot memory
- * @priv: Contains the size of MEQ data
- */
-size_t adreno_snapshot_cp_meq(struct kgsl_device *device, u8 *buf,
-		size_t remain, void *priv)
-{
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct kgsl_snapshot_debug *header = (struct kgsl_snapshot_debug *)buf;
-	unsigned int *data = (unsigned int *)(buf + sizeof(*header));
-	int i;
-	int cp_meq_sz = *((int *)priv);
-
-	if (remain < DEBUG_SECTION_SZ(cp_meq_sz)) {
-		SNAPSHOT_ERR_NOMEM(device, "CP MEQ DEBUG");
-		return 0;
-	}
-
-	header->type = SNAPSHOT_DEBUG_CP_MEQ;
-	header->size = cp_meq_sz;
-
-	adreno_writereg(adreno_dev, ADRENO_REG_CP_MEQ_ADDR, 0x0);
-	for (i = 0; i < cp_meq_sz; i++)
-		adreno_readreg(adreno_dev, ADRENO_REG_CP_MEQ_DATA, &data[i]);
-
-	return DEBUG_SECTION_SZ(cp_meq_sz);
-}
-
-static const struct adreno_vbif_snapshot_registers *vbif_registers(
-		struct adreno_device *adreno_dev,
-		const struct adreno_vbif_snapshot_registers *list,
-		unsigned int count)
-{
-	unsigned int version;
-	unsigned int i;
-
-	adreno_readreg(adreno_dev, ADRENO_REG_VBIF_VERSION, &version);
-
-	for (i = 0; i < count; i++) {
-		if ((list[i].version & list[i].mask) ==
-				(version & list[i].mask))
-			return &list[i];
-	}
-
-	KGSL_CORE_ERR(
-		"snapshot: Registers for VBIF version %X register were not dumped\n",
-		version);
-
-	return NULL;
-}
-
 void adreno_snapshot_registers(struct kgsl_device *device,
 		struct kgsl_snapshot *snapshot,
 		const unsigned int *regs, unsigned int count)
@@ -1250,24 +1058,4 @@ void adreno_snapshot_registers(struct kgsl_device *device,
 
 	kgsl_snapshot_add_section(device, KGSL_SNAPSHOT_SECTION_REGS, snapshot,
 		kgsl_snapshot_dump_registers, &r);
-}
-
-void adreno_snapshot_vbif_registers(struct kgsl_device *device,
-		struct kgsl_snapshot *snapshot,
-		const struct adreno_vbif_snapshot_registers *list,
-		unsigned int count)
-{
-	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
-	struct kgsl_snapshot_registers regs;
-	const struct adreno_vbif_snapshot_registers *vbif;
-
-	vbif = vbif_registers(adreno_dev, list, count);
-
-	if (vbif != NULL) {
-		regs.regs = vbif->registers;
-		regs.count = vbif->count;
-
-		kgsl_snapshot_add_section(device, KGSL_SNAPSHOT_SECTION_REGS,
-			snapshot, kgsl_snapshot_dump_registers, &regs);
-	}
 }

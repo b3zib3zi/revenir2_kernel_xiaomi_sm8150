@@ -134,24 +134,6 @@ static void sde_hw_lm_setup_blend_config_sdm845(struct sde_hw_mixer *ctx,
 	SDE_REG_WRITE(c, LM_BLEND0_OP + stage_off, blend_op);
 }
 
-static void sde_hw_lm_setup_blend_config(struct sde_hw_mixer *ctx,
-	u32 stage, u32 fg_alpha, u32 bg_alpha, u32 blend_op)
-{
-	struct sde_hw_blk_reg_map *c = &ctx->hw;
-	int stage_off;
-
-	if (stage == SDE_STAGE_BASE)
-		return;
-
-	stage_off = _stage_offset(ctx, stage);
-	if (WARN_ON(stage_off < 0))
-		return;
-
-	SDE_REG_WRITE(c, LM_BLEND0_FG_ALPHA + stage_off, fg_alpha);
-	SDE_REG_WRITE(c, LM_BLEND0_BG_ALPHA + stage_off, bg_alpha);
-	SDE_REG_WRITE(c, LM_BLEND0_OP + stage_off, blend_op);
-}
-
 static void sde_hw_lm_setup_color3(struct sde_hw_mixer *ctx,
 	uint32_t mixer_op_mode)
 {
@@ -265,16 +247,7 @@ static void _setup_mixer_ops(struct sde_mdss_cfg *m,
 		unsigned long features)
 {
 	ops->setup_mixer_out = sde_hw_lm_setup_out;
-	if (IS_SDM845_TARGET(m->hwversion) || IS_SDM670_TARGET(m->hwversion) ||
-			IS_SM8150_TARGET(m->hwversion) ||
-			IS_SDMSHRIKE_TARGET(m->hwversion) ||
-			IS_SM6150_TARGET(m->hwversion) ||
-			IS_SDMMAGPIE_TARGET(m->hwversion) ||
-			IS_SDMTRINKET_TARGET(m->hwversion) ||
-			IS_ATOLL_TARGET(m->hwversion))
-		ops->setup_blend_config = sde_hw_lm_setup_blend_config_sdm845;
-	else
-		ops->setup_blend_config = sde_hw_lm_setup_blend_config;
+	ops->setup_blend_config = sde_hw_lm_setup_blend_config_sdm845;
 	ops->setup_alpha_out = sde_hw_lm_setup_color3;
 	ops->setup_border_color = sde_hw_lm_setup_border_color;
 	ops->setup_gc = sde_hw_lm_gc;

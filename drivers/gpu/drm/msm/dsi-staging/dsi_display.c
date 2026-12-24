@@ -5628,9 +5628,6 @@ int dsi_display_dev_probe(struct platform_device *pdev)
 	display->pdev = pdev;
 	display->boot_disp = boot_disp;
 	display->dsi_type = dsi_type;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	display->is_first_boot = true;
-#endif
 
 	dsi_display_parse_cmdline_topology(display, index);
 
@@ -7719,16 +7716,6 @@ int dsi_display_enable(struct dsi_display *display)
 		display->panel->panel_initialized = true;
 		pr_debug("cont splash enabled, display enable not required\n");
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (display->panel->is_tddi_flag) {
-			rc = dsi_panel_lockdowninfo_param_read(display->panel);
-			if (!rc) {
-				pr_err("[%s] failed to read lockdowninfo para, rc=%d\n",
-					display->name, rc);
-			}
-		}
-#endif
-
 		return 0;
 	}
 
@@ -8008,30 +7995,6 @@ int dsi_display_unprepare(struct dsi_display *display)
 struct dsi_display *get_main_display(void) {
 	return primary_display;
 }
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-int dsi_display_esd_irq_ctrl(struct dsi_display *display,
-			bool enable)
-{
-	int ret = 0;
-
-	if (!display) {
-		pr_err("Invalid parameters\n");
-		return -EINVAL;
-	}
-
-	mutex_lock(&display->display_lock);
-
-	ret = dsi_panel_esd_irq_ctrl(display->panel, enable);
-	if (ret)
-		pr_err("[%s] failed to set esd irq, rc=%d\n",
-				display->name, ret);
-
-	mutex_unlock(&display->display_lock);
-
-	return ret;
-}
-#endif
 
 static int __init dsi_display_register(void)
 {

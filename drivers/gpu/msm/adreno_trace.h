@@ -22,9 +22,41 @@
 #define TRACE_INCLUDE_FILE adreno_trace
 
 #include <linux/tracepoint.h>
-#include "adreno_a3xx.h"
-#include "adreno_a4xx.h"
-#include "adreno_a5xx.h"
+
+/* the names of the interrupt bits, also right for the a6xx */
+#define A5XX_IRQ_FLAGS \
+	{ BIT(0), "RBBM_GPU_IDLE" }, \
+	{ BIT(1), "RBBM_AHB_ERR" }, \
+	{ BIT(2), "RBBM_TRANSFER_TIMEOUT" }, \
+	{ BIT(3), "RBBM_ME_MS_TIMEOUT" }, \
+	{ BIT(4), "RBBM_PFP_MS_TIMEOUT" }, \
+	{ BIT(5), "RBBM_ETS_MS_TIMEOUT" }, \
+	{ BIT(6), "RBBM_ATB_ASYNC_OVERFLOW" }, \
+	{ BIT(7), "RBBM_GPC_ERR" }, \
+	{ BIT(8), "CP_SW" }, \
+	{ BIT(9), "CP_OPCODE_ERROR" }, \
+	{ BIT(10), "CP_CCU_FLUSH_DEPTH_TS" }, \
+	{ BIT(11), "CP_CCU_FLUSH_COLOR_TS" }, \
+	{ BIT(12), "CP_CCU_RESOLVE_TS" }, \
+	{ BIT(13), "CP_IB2_INT" }, \
+	{ BIT(14), "CP_IB1_INT" }, \
+	{ BIT(15), "CP_RB_INT" }, \
+	{ BIT(16), "CP_UNUSED_1" }, \
+	{ BIT(17), "CP_RB_DONE_TS" }, \
+	{ BIT(18), "CP_WT_DONE_TS" }, \
+	{ BIT(19), "UNKNOWN_1" }, \
+	{ BIT(20), "CP_CACHE_FLUSH_TS" }, \
+	{ BIT(21), "UNUSED_2" }, \
+	{ BIT(22), "RBBM_ATB_BUS_OVERFLOW" }, \
+	{ BIT(23), "MISC_HANG_DETECT" }, \
+	{ BIT(24), "UCHE_OOB_ACCESS" }, \
+	{ BIT(25), "UCHE_TRAP_INTR" }, \
+	{ BIT(26), "DEBBUS_INTR_0" }, \
+	{ BIT(27), "DEBBUS_INTR_1" }, \
+	{ BIT(28), "GPMU_VOLTAGE_DROOP" }, \
+	{ BIT(29), "GPMU_FIRMWARE" }, \
+	{ BIT(30), "ISDB_CPU_IRQ" }, \
+	{ BIT(31), "ISDB_UNDER_DEBUG" }
 
 TRACE_EVENT(adreno_cmdbatch_queued,
 	TP_PROTO(struct kgsl_drawobj *drawobj, unsigned int queued),
@@ -370,61 +402,7 @@ TRACE_EVENT(adreno_sp_tp,
 );
 
 /*
- * Tracepoint for a3xx irq. Includes status info
- */
-TRACE_EVENT(kgsl_a3xx_irq_status,
-
-	TP_PROTO(struct adreno_device *adreno_dev, unsigned int status),
-
-	TP_ARGS(adreno_dev, status),
-
-	TP_STRUCT__entry(
-		__string(device_name, adreno_dev->dev.name)
-		__field(unsigned int, status)
-	),
-
-	TP_fast_assign(
-		__assign_str(device_name, adreno_dev->dev.name);
-		__entry->status = status;
-	),
-
-	TP_printk(
-		"d_name=%s status=%s",
-		__get_str(device_name),
-		__entry->status ? __print_flags(__entry->status, "|",
-			A3XX_IRQ_FLAGS) : "None"
-	)
-);
-
-/*
- * Tracepoint for a4xx irq. Includes status info
- */
-TRACE_EVENT(kgsl_a4xx_irq_status,
-
-	TP_PROTO(struct adreno_device *adreno_dev, unsigned int status),
-
-	TP_ARGS(adreno_dev, status),
-
-	TP_STRUCT__entry(
-		__string(device_name, adreno_dev->dev.name)
-		__field(unsigned int, status)
-	),
-
-	TP_fast_assign(
-		__assign_str(device_name, adreno_dev->dev.name);
-		__entry->status = status;
-	),
-
-	TP_printk(
-		"d_name=%s status=%s",
-		__get_str(device_name),
-		__entry->status ? __print_flags(__entry->status, "|",
-			A4XX_IRQ_FLAGS) : "None"
-	)
-);
-
-/*
- * Tracepoint for a5xx irq. Includes status info
+ * Tracepoint for a5xx and a6xx irq. Includes status info
  */
 TRACE_EVENT(kgsl_a5xx_irq_status,
 
