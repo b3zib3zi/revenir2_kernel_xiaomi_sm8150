@@ -735,11 +735,6 @@ static int tsens2xxx_hw_init(struct tsens_device *tmdev)
 	spin_lock_init(&tmdev->tsens_crit_lock);
 	spin_lock_init(&tmdev->tsens_upp_low_lock);
 
-	if (tmdev->ctrl_data->mtc) {
-		if (tmdev->ops->dbg)
-			tmdev->ops->dbg(tmdev, 0, TSENS_DBG_MTC_DATA, NULL);
-	}
-
 	return 0;
 }
 
@@ -792,26 +787,6 @@ static const struct tsens_ops ops_tsens2xxx = {
 	.sensor_en	= tsens2xxx_hw_sensor_en,
 };
 
-const struct tsens_data data_tsens2xxx = {
-	.cycle_monitor			= false,
-	.cycle_compltn_monitor_mask	= 1,
-	.wd_bark			= false,
-	.wd_bark_mask			= 1,
-	.ops				= &ops_tsens2xxx,
-	.mtc				= true,
-};
-
-const struct tsens_data data_tsens23xx = {
-	.cycle_monitor			= true,
-	.cycle_compltn_monitor_mask	= 1,
-	.wd_bark			= true,
-	.wd_bark_mask			= 1,
-	.ops				= &ops_tsens2xxx,
-	.mtc				= false,
-	.ver_major			= 2,
-	.ver_minor			= 3,
-};
-
 const struct tsens_data data_tsens24xx = {
 	.cycle_monitor			= true,
 	.cycle_compltn_monitor_mask	= 1,
@@ -819,5 +794,4 @@ const struct tsens_data data_tsens24xx = {
 	/* Enable Watchdog monitoring by unmasking */
 	.wd_bark_mask			= 0,
 	.ops				= &ops_tsens2xxx,
-	.mtc				= false,
 };

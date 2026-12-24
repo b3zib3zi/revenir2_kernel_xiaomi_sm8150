@@ -37,16 +37,10 @@
 #define GLB_INT_CLR(m)		((m)->global_base + 0x108)
 #define	GLB_INT_EN(m)		((m)->global_base + 0x10C)
 #define MON_INT_STATUS(m)	((m)->base + 0x100)
-#define MON_INT_STATUS_MASK	0x03
 #define MON2_INT_STATUS_MASK	0xF0
 #define MON2_INT_STATUS_SHIFT	4
 #define MON_INT_CLR(m)		((m)->base + 0x108)
 #define	MON_INT_EN(m)		((m)->base + 0x10C)
-#define MON_INT_ENABLE		0x1
-#define	MON_EN(m)		((m)->base + 0x280)
-#define MON_CLEAR(m)		((m)->base + 0x284)
-#define MON_CNT(m)		((m)->base + 0x288)
-#define MON_THRES(m)		((m)->base + 0x290)
 #define MON_MASK(m)		((m)->base + 0x298)
 #define MON_MATCH(m)		((m)->base + 0x29C)
 
@@ -83,14 +77,11 @@
 #define MON3_ZONE_MAX(m, zone)	((m)->base + 0x44 + 0x4 * zone)
 
 enum mon_reg_type {
-	MON1,
 	MON2,
 	MON3,
 };
 
 struct bwmon_spec {
-	bool wrap_on_thres;
-	bool overflow;
 	bool throt_adj;
 	bool hw_sampling;
 	bool has_global_base;
@@ -130,9 +121,6 @@ static DEFINE_SPINLOCK(glb_lock);
 static __always_inline void mon_enable(struct bwmon *m, enum mon_reg_type type)
 {
 	switch (type) {
-	case MON1:
-		writel_relaxed(ENABLE_MASK | m->throttle_adj, MON_EN(m));
-		break;
 	case MON2:
 		writel_relaxed(ENABLE_MASK | m->throttle_adj, MON2_EN(m));
 		break;
@@ -145,9 +133,6 @@ static __always_inline void mon_enable(struct bwmon *m, enum mon_reg_type type)
 static __always_inline void mon_disable(struct bwmon *m, enum mon_reg_type type)
 {
 	switch (type) {
-	case MON1:
-		writel_relaxed(m->throttle_adj, MON_EN(m));
-		break;
 	case MON2:
 		writel_relaxed(m->throttle_adj, MON2_EN(m));
 		break;
@@ -169,9 +154,6 @@ static __always_inline
 void mon_clear(struct bwmon *m, bool clear_all, enum mon_reg_type type)
 {
 	switch (type) {
-	case MON1:
-		writel_relaxed(MON_CLEAR_BIT, MON_CLEAR(m));
-		break;
 	case MON2:
 		if (clear_all)
 			writel_relaxed(MON_CLEAR_ALL_BIT, MON2_CLEAR(m));
@@ -217,9 +199,6 @@ void mon_set_hw_sampling_window(struct bwmon *m, unsigned int sample_ms,
 					rate, SAMPLE_WIN_LIM);
 		}
 		switch (type) {
-		case MON1:
-			WARN(1, "Invalid\n");
-			return;
 		case MON2:
 			writel_relaxed(rate, MON2_SW(m));
 			break;
@@ -246,12 +225,6 @@ void mon_irq_enable(struct bwmon *m, enum mon_reg_type type)
 
 	spin_lock(&glb_lock);
 	switch (type) {
-	case MON1:
-		mon_glb_irq_enable(m);
-		val = readl_relaxed(MON_INT_EN(m));
-		val |= MON_INT_ENABLE;
-		writel_relaxed(val, MON_INT_EN(m));
-		break;
 	case MON2:
 		mon_glb_irq_enable(m);
 		val = readl_relaxed(MON_INT_EN(m));
@@ -289,12 +262,6 @@ void mon_irq_disable(struct bwmon *m, enum mon_reg_type type)
 	spin_lock(&glb_lock);
 
 	switch (type) {
-	case MON1:
-		mon_glb_irq_disable(m);
-		val = readl_relaxed(MON_INT_EN(m));
-		val &= ~MON_INT_ENABLE;
-		writel_relaxed(val, MON_INT_EN(m));
-		break;
 	case MON2:
 		mon_glb_irq_disable(m);
 		val = readl_relaxed(MON_INT_EN(m));
@@ -321,12 +288,6 @@ unsigned int mon_irq_status(struct bwmon *m, enum mon_reg_type type)
 	u32 mval;
 
 	switch (type) {
-	case MON1:
-		mval = readl_relaxed(MON_INT_STATUS(m));
-		dev_dbg(m->dev, "IRQ status p:%x, g:%x\n", mval,
-				readl_relaxed(GLB_INT_STATUS(m)));
-		mval &= MON_INT_STATUS_MASK;
-		break;
 	case MON2:
 		mval = readl_relaxed(MON_INT_STATUS(m));
 		dev_dbg(m->dev, "IRQ status p:%x, g:%x\n", mval,
@@ -370,10 +331,6 @@ static __always_inline
 void mon_irq_clear(struct bwmon *m, enum mon_reg_type type)
 {
 	switch (type) {
-	case MON1:
-		writel_relaxed(MON_INT_STATUS_MASK, MON_INT_CLR(m));
-		mon_glb_irq_clear(m);
-		break;
 	case MON2:
 		writel_relaxed(MON2_INT_STATUS_MASK, MON_INT_CLR(m));
 		mon_glb_irq_clear(m);
@@ -489,9 +446,6 @@ void set_zone_thres(struct bwmon *m, unsigned int sample_ms,
 	}
 
 	switch (type) {
-	case MON1:
-		WARN(1, "Invalid\n");
-		return;
 	case MON2:
 		writel_relaxed(hi, MON2_THRES_HI(m));
 		writel_relaxed(med, MON2_THRES_MED(m));
@@ -520,38 +474,6 @@ void mon_set_zones(struct bwmon *m, unsigned int sample_ms,
 	set_zone_thres(m, sample_ms, type);
 }
 
-static void mon_set_limit(struct bwmon *m, u32 count)
-{
-	writel_relaxed(count, MON_THRES(m));
-	dev_dbg(m->dev, "Thres: %08x\n", count);
-}
-
-static u32 mon_get_limit(struct bwmon *m)
-{
-	return readl_relaxed(MON_THRES(m));
-}
-
-#define THRES_HIT(status)	(status & BIT(0))
-#define OVERFLOW(status)	(status & BIT(1))
-static unsigned long mon_get_count1(struct bwmon *m)
-{
-	unsigned long count, status;
-
-	count = readl_relaxed(MON_CNT(m));
-	status = mon_irq_status(m, MON1);
-
-	dev_dbg(m->dev, "Counter: %08lx\n", count);
-
-	if (OVERFLOW(status) && m->spec->overflow)
-		count += 0xFFFFFFFF;
-	if (THRES_HIT(status) && m->spec->wrap_on_thres)
-		count += mon_get_limit(m);
-
-	dev_dbg(m->dev, "Actual Count: %08lx\n", count);
-
-	return count;
-}
-
 static __always_inline
 unsigned int get_zone(struct bwmon *m, enum mon_reg_type type)
 {
@@ -563,9 +485,6 @@ unsigned int get_zone(struct bwmon *m, enum mon_reg_type type)
 		zone--;
 	} else {
 		switch (type) {
-		case MON1:
-			WARN(1, "Invalid\n");
-			return 0;
 		case MON2:
 			zone_counts = readl_relaxed(MON2_ZONE_CNT(m));
 			break;
@@ -591,9 +510,6 @@ unsigned long get_zone_count(struct bwmon *m, unsigned int zone,
 	unsigned long count;
 
 	switch (type) {
-	case MON1:
-		WARN(1, "Invalid\n");
-		return 0;
 	case MON2:
 		count = readl_relaxed(MON2_ZONE_MAX(m, zone));
 		break;
@@ -623,36 +539,7 @@ unsigned long mon_get_zone_stats(struct bwmon *m, enum mon_reg_type type)
 	return count;
 }
 
-static __always_inline
-unsigned long mon_get_count(struct bwmon *m, enum mon_reg_type type)
-{
-	unsigned long count;
-
-	switch (type) {
-	case MON1:
-		count = mon_get_count1(m);
-		break;
-	case MON2:
-	case MON3:
-		count = mon_get_zone_stats(m, type);
-		break;
-	}
-
-	return count;
-}
-
 /* ********** CPUBW specific code  ********** */
-
-/* Returns MBps of read/writes for the sampling window. */
-static unsigned int mbps_to_bytes(unsigned long mbps, unsigned int ms,
-				  unsigned int tolerance_percent)
-{
-	mbps *= (100 + tolerance_percent) * ms;
-	mbps /= 100;
-	mbps = DIV_ROUND_UP(mbps, MSEC_PER_SEC);
-	mbps *= SZ_1M;
-	return mbps;
-}
 
 static __always_inline
 unsigned long __get_bytes_and_clear(struct bw_hwmon *hw, enum mon_reg_type type)
@@ -661,17 +548,12 @@ unsigned long __get_bytes_and_clear(struct bw_hwmon *hw, enum mon_reg_type type)
 	unsigned long count;
 
 	mon_disable(m, type);
-	count = mon_get_count(m, type);
+	count = mon_get_zone_stats(m, type);
 	mon_clear(m, false, type);
 	mon_irq_clear(m, type);
 	mon_enable(m, type);
 
 	return count;
-}
-
-static unsigned long get_bytes_and_clear(struct bw_hwmon *hw)
-{
-	return __get_bytes_and_clear(hw, MON1);
 }
 
 static unsigned long get_bytes_and_clear2(struct bw_hwmon *hw)
@@ -682,28 +564,6 @@ static unsigned long get_bytes_and_clear2(struct bw_hwmon *hw)
 static unsigned long get_bytes_and_clear3(struct bw_hwmon *hw)
 {
 	return __get_bytes_and_clear(hw, MON3);
-}
-
-static unsigned long set_thres(struct bw_hwmon *hw, unsigned long bytes)
-{
-	unsigned long count;
-	u32 limit;
-	struct bwmon *m = to_bwmon(hw);
-
-	mon_disable(m, MON1);
-	count = mon_get_count1(m);
-	mon_clear(m, false, MON1);
-	mon_irq_clear(m, MON1);
-
-	if (likely(!m->spec->wrap_on_thres))
-		limit = bytes;
-	else
-		limit = max(bytes, 500000UL);
-
-	mon_set_limit(m, limit);
-	mon_enable(m, MON1);
-
-	return count;
 }
 
 static unsigned long
@@ -748,11 +608,6 @@ __bwmon_intr_handler(int irq, void *dev, enum mon_reg_type type)
 	return IRQ_HANDLED;
 }
 
-static irqreturn_t bwmon_intr_handler(int irq, void *dev)
-{
-	return __bwmon_intr_handler(irq, dev, MON1);
-}
-
 static irqreturn_t bwmon_intr_handler2(int irq, void *dev)
 {
 	return __bwmon_intr_handler(irq, dev, MON2);
@@ -778,7 +633,6 @@ void mon_set_byte_count_filter(struct bwmon *m, enum mon_reg_type type)
 		return;
 
 	switch (type) {
-	case MON1:
 	case MON2:
 		writel_relaxed(m->byte_mask, MON_MASK(m));
 		writel_relaxed(m->byte_match, MON_MATCH(m));
@@ -830,7 +684,7 @@ static __always_inline int __start_bw_hwmon(struct bw_hwmon *hw,
 		unsigned long mbps, enum mon_reg_type type)
 {
 	struct bwmon *m = to_bwmon(hw);
-	u32 limit, zone_actions;
+	u32 zone_actions;
 	int ret;
 	irq_handler_t handler;
 
@@ -841,10 +695,6 @@ static __always_inline int __start_bw_hwmon(struct bw_hwmon *hw,
 	}
 
 	switch (type) {
-	case MON1:
-		handler = bwmon_intr_handler;
-		limit = mbps_to_bytes(mbps, hw->df->profile->polling_ms, 0);
-		break;
 	case MON2:
 		zone_actions = calc_zone_actions();
 		handler = bwmon_intr_handler2;
@@ -869,9 +719,6 @@ static __always_inline int __start_bw_hwmon(struct bw_hwmon *hw,
 	mon_clear(m, false, type);
 
 	switch (type) {
-	case MON1:
-		mon_set_limit(m, limit);
-		break;
 	case MON2:
 		mon_set_zones(m, hw->df->profile->polling_ms, type);
 		/* Set the zone actions to increment appropriate counters */
@@ -889,11 +736,6 @@ static __always_inline int __start_bw_hwmon(struct bw_hwmon *hw,
 	mon_enable(m, type);
 
 	return 0;
-}
-
-static int start_bw_hwmon(struct bw_hwmon *hw, unsigned long mbps)
-{
-	return __start_bw_hwmon(hw, mbps, MON1);
 }
 
 static int start_bw_hwmon2(struct bw_hwmon *hw, unsigned long mbps)
@@ -938,11 +780,6 @@ void __stop_bw_hwmon(struct bw_hwmon *hw, enum mon_reg_type type)
 		dev_err(m->dev, "Unable to stop the BWMON Clocks %d\n", ret);
 }
 
-static void stop_bw_hwmon(struct bw_hwmon *hw)
-{
-	return __stop_bw_hwmon(hw, MON1);
-}
-
 static void stop_bw_hwmon2(struct bw_hwmon *hw)
 {
 	return __stop_bw_hwmon(hw, MON2);
@@ -970,11 +807,6 @@ int __suspend_bw_hwmon(struct bw_hwmon *hw, enum mon_reg_type type)
 	return ret;
 }
 
-static int suspend_bw_hwmon(struct bw_hwmon *hw)
-{
-	return __suspend_bw_hwmon(hw, MON1);
-}
-
 static int suspend_bw_hwmon2(struct bw_hwmon *hw)
 {
 	return __suspend_bw_hwmon(hw, MON2);
@@ -999,9 +831,6 @@ int __resume_bw_hwmon(struct bw_hwmon *hw, enum mon_reg_type type)
 	}
 
 	switch (type) {
-	case MON1:
-		handler = bwmon_intr_handler;
-		break;
 	case MON2:
 		handler = bwmon_intr_handler2;
 		break;
@@ -1026,11 +855,6 @@ int __resume_bw_hwmon(struct bw_hwmon *hw, enum mon_reg_type type)
 	return 0;
 }
 
-static int resume_bw_hwmon(struct bw_hwmon *hw)
-{
-	return __resume_bw_hwmon(hw, MON1);
-}
-
 static int resume_bw_hwmon2(struct bw_hwmon *hw)
 {
 	return __resume_bw_hwmon(hw, MON2);
@@ -1045,40 +869,12 @@ static int resume_bw_hwmon3(struct bw_hwmon *hw)
 
 static const struct bwmon_spec spec[] = {
 	[0] = {
-		.wrap_on_thres = true,
-		.overflow = false,
-		.throt_adj = false,
-		.hw_sampling = false,
-		.has_global_base = true,
-		.reg_type = MON1,
-	},
-	[1] = {
-		.wrap_on_thres = false,
-		.overflow = true,
-		.throt_adj = false,
-		.hw_sampling = false,
-		.has_global_base = true,
-		.reg_type = MON1,
-	},
-	[2] = {
-		.wrap_on_thres = false,
-		.overflow = true,
-		.throt_adj = true,
-		.hw_sampling = false,
-		.has_global_base = true,
-		.reg_type = MON1,
-	},
-	[3] = {
-		.wrap_on_thres = false,
-		.overflow = true,
 		.throt_adj = true,
 		.hw_sampling = true,
 		.has_global_base = true,
 		.reg_type = MON2,
 	},
-	[4] = {
-		.wrap_on_thres = false,
-		.overflow = true,
+	[1] = {
 		.throt_adj = false,
 		.hw_sampling = true,
 		.reg_type = MON3,
@@ -1086,11 +882,8 @@ static const struct bwmon_spec spec[] = {
 };
 
 static const struct of_device_id bimc_bwmon_match_table[] = {
-	{ .compatible = "qcom,bimc-bwmon", .data = &spec[0] },
-	{ .compatible = "qcom,bimc-bwmon2", .data = &spec[1] },
-	{ .compatible = "qcom,bimc-bwmon3", .data = &spec[2] },
-	{ .compatible = "qcom,bimc-bwmon4", .data = &spec[3] },
-	{ .compatible = "qcom,bimc-bwmon5", .data = &spec[4] },
+	{ .compatible = "qcom,bimc-bwmon4", .data = &spec[0] },
+	{ .compatible = "qcom,bimc-bwmon5", .data = &spec[1] },
 	{}
 };
 
@@ -1249,14 +1042,6 @@ static int bimc_bwmon_driver_probe(struct platform_device *pdev)
 		m->hw.resume_hwmon = resume_bw_hwmon2;
 		m->hw.get_bytes_and_clear = get_bytes_and_clear2;
 		m->hw.set_hw_events = set_hw_events;
-		break;
-	case MON1:
-		m->hw.start_hwmon = start_bw_hwmon;
-		m->hw.stop_hwmon = stop_bw_hwmon;
-		m->hw.suspend_hwmon = suspend_bw_hwmon;
-		m->hw.resume_hwmon = resume_bw_hwmon;
-		m->hw.get_bytes_and_clear = get_bytes_and_clear;
-		m->hw.set_thres = set_thres;
 		break;
 	}
 

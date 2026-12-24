@@ -171,14 +171,6 @@ static const struct of_device_id adc_tm_match_table[] = {
 		.compatible = "qcom,adc-tm5",
 		.data = &data_adc_tm5,
 	},
-	{
-		.compatible = "qcom,adc-tm-rev2",
-		.data = &data_adc_tm_rev2,
-	},
-	{
-		.compatible = "qcom,adc-tm5-iio",
-		.data = &data_adc_tm5,
-	},
 	{}
 };
 
@@ -378,15 +370,6 @@ static int adc_tm_probe(struct platform_device *pdev)
 	if (ret) {
 		dev_err(dev, "adc-tm get dt data failed\n");
 		return ret;
-	}
-
-	if (of_device_is_compatible(node, "qcom,adc-tm5-iio")) {
-		ret = adc_tm_register_tzd(adc_tm, dt_chan_num, false);
-		if (ret) {
-			dev_err(dev, "adc-tm failed to register with of thermal\n");
-			goto fail;
-		}
-		return 0;
 	}
 
 	ret = adc_tm_init(adc_tm, dt_chan_num);

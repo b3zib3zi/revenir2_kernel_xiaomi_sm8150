@@ -3165,17 +3165,6 @@ static inline void ipa_eth_exit(void) { }
 #endif // CONFIG_IPA_ETH
 int ipa3_get_gsi_chan_info(struct gsi_chan_info *gsi_chan_info,
 	unsigned long chan_hdl);
-#ifdef CONFIG_IPA3_MHI_PRIME_MANAGER
-int ipa_mpm_mhip_xdci_pipe_enable(enum ipa_usb_teth_prot prot);
-int ipa_mpm_mhip_xdci_pipe_disable(enum ipa_usb_teth_prot xdci_teth_prot);
-int ipa_mpm_notify_wan_state(struct wan_ioctl_notify_wan_state *state);
-int ipa3_is_mhip_offload_enabled(void);
-int ipa_mpm_reset_dma_mode(enum ipa_client_type src_pipe,
-	enum ipa_client_type dst_pipe);
-int ipa_mpm_panic_handler(char *buf, int size);
-int ipa3_mpm_enable_adpl_over_odl(bool enable);
-int ipa3_get_mhip_gsi_stats(struct ipa_uc_dbg_ring_stats *stats);
-#else
 static inline int ipa_mpm_mhip_xdci_pipe_enable(
 	enum ipa_usb_teth_prot prot)
 {
@@ -3219,8 +3208,6 @@ static inline void *alloc_and_init(u32 size, u32 init_val)
 {
 	return 0;
 }
-
-#endif /* CONFIG_IPA3_MHI_PRIME_MANAGER */
 
 /* query ipa APQ mode*/
 bool ipa3_is_apq(void);

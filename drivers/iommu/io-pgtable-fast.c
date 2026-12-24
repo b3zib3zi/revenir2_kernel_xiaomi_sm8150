@@ -305,8 +305,6 @@ static size_t av8l_fast_unmap(struct io_pgtable_ops *ops, unsigned long iova,
 
 #if defined(CONFIG_ARM64)
 #define FAST_PGDNDX(va) (((va) & 0x7fc0000000) >> 27)
-#elif defined(CONFIG_ARM)
-#define FAST_PGDNDX(va) (((va) & 0xc0000000) >> 27)
 #endif
 
 static phys_addr_t av8l_fast_iova_to_phys(struct io_pgtable_ops *ops,
@@ -580,9 +578,6 @@ av8l_fast_alloc_pgtable(struct io_pgtable_cfg *cfg, void *cookie)
 
 	reg |= (64ULL - cfg->ias) << AV8L_FAST_TCR_T0SZ_SHIFT;
 	reg |= AV8L_FAST_TCR_EPD1_FAULT << AV8L_FAST_TCR_EPD1_SHIFT;
-#if defined(CONFIG_ARM)
-	reg |= ARM_32_LPAE_TCR_EAE;
-#endif
 	cfg->av8l_fast_cfg.tcr = reg;
 
 	/* MAIRs */

@@ -34,11 +34,7 @@
 #include "edac_module.h"
 #include <ras/ras_event.h>
 
-#ifdef CONFIG_EDAC_ATOMIC_SCRUB
-#include <asm/edac.h>
-#else
 #define edac_atomic_scrub(va, size) do { } while (0)
-#endif
 
 int edac_op_state = EDAC_OPSTATE_INVAL;
 EXPORT_SYMBOL_GPL(edac_op_state);

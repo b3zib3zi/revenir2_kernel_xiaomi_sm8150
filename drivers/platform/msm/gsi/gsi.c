@@ -49,12 +49,7 @@ static const struct of_device_id msm_gsi_match[] = {
 	{ },
 };
 
-
-#if defined(CONFIG_IPA_EMULATION)
-static bool running_emulation = true;
-#else
 static bool running_emulation;
-#endif
 
 struct gsi_ctx *gsi_ctx;
 

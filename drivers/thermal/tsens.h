@@ -55,7 +55,6 @@ enum tsens_dbg_type {
 	TSENS_DBG_LOG_TEMP_READS,
 	TSENS_DBG_LOG_INTERRUPT_TIMESTAMP,
 	TSENS_DBG_LOG_BUS_ID_DATA,
-	TSENS_DBG_MTC_DATA,
 	TSENS_DBG_LOG_MAX
 };
 
@@ -191,21 +190,12 @@ struct tsens_data {
 	u32				cycle_compltn_monitor_mask;
 	bool				wd_bark;
 	u32				wd_bark_mask;
-	bool				mtc;
 	bool				valid_status_check;
 	u32				ver_major;
 	u32				ver_minor;
 	const u32			tsens_srot_offset;
 	const u32			tsens_sn_offset;
 	const u32			tsens_trdy_offset;
-};
-
-struct tsens_mtc_sysfs {
-	u32			zone_log;
-	int			zone_mtc;
-	int			th1;
-	int			th2;
-	u32			zone_hist;
 };
 
 struct tsens_device {
@@ -226,7 +216,6 @@ struct tsens_device {
 	spinlock_t			tsens_crit_lock;
 	spinlock_t			tsens_upp_low_lock;
 	const struct tsens_data		*ctrl_data;
-	struct tsens_mtc_sysfs  mtcsys;
 	int				trdy_fail_ctr;
 	struct workqueue_struct		*tsens_reinit_work;
 	struct work_struct		therm_fwk_notify;
@@ -235,13 +224,7 @@ struct tsens_device {
 	struct tsens_sensor		sensor[0];
 };
 
-extern const struct tsens_data data_tsens2xxx, data_tsens23xx, data_tsens24xx;
-extern const struct tsens_data data_tsens14xx, data_tsens14xx_405,
-						data_tsens14xx_9607;
+extern const struct tsens_data data_tsens24xx;
 extern struct list_head tsens_device_list;
-
-extern int calibrate_8937(struct tsens_device *tmdev);
-extern int calibrate_405(struct tsens_device *tmdev);
-extern int calibrate_9607(struct tsens_device *tmdev);
 
 #endif /* __QCOM_TSENS_H__ */

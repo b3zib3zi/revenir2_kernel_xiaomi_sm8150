@@ -250,9 +250,6 @@ config USB_F_GSI
 config USB_F_QDSS
 	tristate
 
-config USB_F_IPC
-	tristate
-
 config USB_F_MDM_DATA
 	tristate
 
@@ -656,15 +653,6 @@ config USB_CONFIGFS_F_QDSS
 	depends on USB_CONFIGFS
 	help
 	  USB QDSS function driver to get hwtracing related data over USB.
-
-config USB_CONFIGFS_F_IPC
-	bool "USB IPC function"
-	select USB_F_IPC
-	depends on USB_CONFIGFS
-	help
-	  IPC function driver enables support for IPC messages port over USB.
-	  This driver provides USB gadget access to the QRTR USB device mode
-	  transport.
 
 config USB_CONFIGFS_F_MDM_DATA
 	bool "USB QTI Modem Data function"

@@ -70,11 +70,6 @@ struct gdsc_desc {
 	size_t num;
 };
 
-#ifdef CONFIG_QCOM_GDSC
-int gdsc_register(struct gdsc_desc *desc, struct reset_controller_dev *,
-		  struct regmap *);
-void gdsc_unregister(struct gdsc_desc *desc);
-#else
 static inline int gdsc_register(struct gdsc_desc *desc,
 				struct reset_controller_dev *rcdev,
 				struct regmap *r)
@@ -83,5 +78,4 @@ static inline int gdsc_register(struct gdsc_desc *desc,
 }
 
 static inline void gdsc_unregister(struct gdsc_desc *desc) {};
-#endif /* CONFIG_QCOM_GDSC */
 #endif /* __QCOM_GDSC_H__ */

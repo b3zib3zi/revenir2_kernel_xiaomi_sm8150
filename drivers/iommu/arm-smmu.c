@@ -2127,11 +2127,6 @@ static int arm_smmu_init_domain_context(struct iommu_domain *domain,
 	 */
 	if (smmu->features & ARM_SMMU_FEAT_FMT_AARCH32_L)
 		cfg->fmt = ARM_SMMU_CTX_FMT_AARCH32_L;
-	if (IS_ENABLED(CONFIG_IOMMU_IO_PGTABLE_ARMV7S) &&
-	    !IS_ENABLED(CONFIG_64BIT) && !IS_ENABLED(CONFIG_ARM_LPAE) &&
-	    (smmu->features & ARM_SMMU_FEAT_FMT_AARCH32_S) &&
-	    (smmu_domain->stage == ARM_SMMU_DOMAIN_S1))
-		cfg->fmt = ARM_SMMU_CTX_FMT_AARCH32_S;
 	if ((IS_ENABLED(CONFIG_64BIT) || cfg->fmt == ARM_SMMU_CTX_FMT_NONE) &&
 	    (smmu->features & (ARM_SMMU_FEAT_FMT_AARCH64_64K |
 			       ARM_SMMU_FEAT_FMT_AARCH64_16K |
@@ -3272,98 +3267,6 @@ struct arm_smmu_device *arm_smmu_get_by_fwnode(struct fwnode_handle *fwnode)
 	put_device(dev);
 	return dev ? dev_get_drvdata(dev) : NULL;
 }
-
-#ifdef CONFIG_MSM_TZ_SMMU
-static int msm_secure_smmu_map(struct iommu_domain *domain, unsigned long iova,
-			       phys_addr_t paddr, size_t size, int prot)
-{
-	size_t ret;
-	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
-	struct io_pgtable_ops *ops = smmu_domain->pgtbl_ops;
-
-	ret = ops->map(ops, iova, paddr, size, prot);
-
-	return ret;
-}
-
-static size_t msm_secure_smmu_unmap(struct iommu_domain *domain,
-				    unsigned long iova,
-				    size_t size)
-{
-	size_t ret;
-	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
-	struct io_pgtable_ops *ops = smmu_domain->pgtbl_ops;
-
-	ret = arm_smmu_domain_power_on(domain, smmu_domain->smmu);
-	if (ret)
-		return ret;
-
-	ret = ops->unmap(ops, iova, size);
-
-	arm_smmu_domain_power_off(domain, smmu_domain->smmu);
-
-	return ret;
-}
-
-static size_t msm_secure_smmu_map_sg(struct iommu_domain *domain,
-				     unsigned long iova,
-				     struct scatterlist *sg,
-				     unsigned int nents, int prot)
-{
-	int ret;
-	size_t size;
-	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
-	struct io_pgtable_ops *ops = smmu_domain->pgtbl_ops;
-
-	ret = ops->map_sg(ops, iova, sg, nents, prot, &size);
-
-	if (!ret)
-		msm_secure_smmu_unmap(domain, iova, size);
-
-	return ret;
-}
-
-void *get_smmu_from_addr(struct iommu_device *iommu, void __iomem *addr)
-{
-	struct arm_smmu_device *smmu = NULL;
-	unsigned long base, mask;
-
-	smmu = arm_smmu_get_by_fwnode(iommu->fwnode);
-	if (!smmu)
-		return NULL;
-
-	base = (unsigned long)smmu->base;
-	mask = ~(smmu->size - 1);
-
-	if ((base & mask) == ((unsigned long)addr & mask))
-		return (void *)smmu;
-
-	return NULL;
-}
-
-bool arm_smmu_skip_write(void __iomem *addr)
-{
-	struct arm_smmu_device *smmu;
-	int cb;
-
-	smmu = arm_smmu_get_by_addr(addr);
-
-	/* Skip write if smmu not available by now */
-	if (!smmu)
-		return true;
-
-	/* Do not write to global space */
-	if (((unsigned long)addr & (smmu->size - 1)) < (smmu->size >> 1))
-		return true;
-
-	/* Finally skip writing to secure CB */
-	cb = ((unsigned long)addr & ((smmu->size >> 1) - 1)) >> PAGE_SHIFT;
-	if (test_bit(cb, smmu->secure_context_map))
-		return true;
-
-	return false;
-}
-#endif
 
 static int arm_smmu_add_device(struct device *dev)
 {
@@ -4967,89 +4870,11 @@ static const struct of_device_id arm_smmu_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, arm_smmu_of_match);
 
-#ifdef CONFIG_MSM_TZ_SMMU
-int register_iommu_sec_ptbl(void)
-{
-	struct device_node *np;
-
-	for_each_matching_node(np, arm_smmu_of_match)
-		if (of_find_property(np, "qcom,tz-device-id", NULL) &&
-				of_device_is_available(np))
-			break;
-	if (!np)
-		return -ENODEV;
-
-	of_node_put(np);
-
-	return msm_iommu_sec_pgtbl_init();
-}
-#endif
-
-#ifdef CONFIG_ACPI
-static int acpi_smmu_get_data(u32 model, struct arm_smmu_device *smmu)
-{
-	int ret = 0;
-
-	switch (model) {
-	case ACPI_IORT_SMMU_V1:
-	case ACPI_IORT_SMMU_CORELINK_MMU400:
-		smmu->version = ARM_SMMU_V1;
-		smmu->model = GENERIC_SMMU;
-		break;
-	case ACPI_IORT_SMMU_CORELINK_MMU401:
-		smmu->version = ARM_SMMU_V1_64K;
-		smmu->model = GENERIC_SMMU;
-		break;
-	case ACPI_IORT_SMMU_V2:
-		smmu->version = ARM_SMMU_V2;
-		smmu->model = GENERIC_SMMU;
-		break;
-	case ACPI_IORT_SMMU_CORELINK_MMU500:
-		smmu->version = ARM_SMMU_V2;
-		smmu->model = ARM_MMU500;
-		break;
-	case ACPI_IORT_SMMU_CAVIUM_THUNDERX:
-		smmu->version = ARM_SMMU_V2;
-		smmu->model = CAVIUM_SMMUV2;
-		break;
-	default:
-		ret = -ENODEV;
-	}
-
-	return ret;
-}
-
-static int arm_smmu_device_acpi_probe(struct platform_device *pdev,
-				      struct arm_smmu_device *smmu)
-{
-	struct device *dev = smmu->dev;
-	struct acpi_iort_node *node =
-		*(struct acpi_iort_node **)dev_get_platdata(dev);
-	struct acpi_iort_smmu *iort_smmu;
-	int ret;
-
-	/* Retrieve SMMU1/2 specific data */
-	iort_smmu = (struct acpi_iort_smmu *)node->node_data;
-
-	ret = acpi_smmu_get_data(iort_smmu->model, smmu);
-	if (ret < 0)
-		return ret;
-
-	/* Ignore the configuration access interrupt */
-	smmu->num_global_irqs = 1;
-
-	if (iort_smmu->flags & ACPI_IORT_SMMU_COHERENT_WALK)
-		smmu->features |= ARM_SMMU_FEAT_COHERENT_WALK;
-
-	return 0;
-}
-#else
 static inline int arm_smmu_device_acpi_probe(struct platform_device *pdev,
 					     struct arm_smmu_device *smmu)
 {
 	return -ENODEV;
 }
-#endif
 
 static void arm_smmu_bus_init(void)
 {
@@ -5400,9 +5225,6 @@ static int __init arm_smmu_init(void)
 		return ret;
 
 	ret = platform_driver_register(&arm_smmu_driver);
-#ifdef CONFIG_MSM_TZ_SMMU
-	ret = register_iommu_sec_ptbl();
-#endif
 	registered = !ret;
 	trace_smmu_init(ktime_us_delta(ktime_get(), cur));
 

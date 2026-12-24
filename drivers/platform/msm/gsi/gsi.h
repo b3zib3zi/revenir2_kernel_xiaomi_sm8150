@@ -21,13 +21,6 @@
 #include <linux/errno.h>
 #include <linux/ipc_logging.h>
 
-/*
- * The following for adding code (ie. for EMULATION) not found on x86.
- */
-#if defined(CONFIG_IPA_EMULATION)
-# include "gsi_emulation_stubs.h"
-#endif
-
 #define GSI_CHAN_MAX      31
 #define GSI_EVT_RING_MAX  24
 #define GSI_NO_EVT_ERINDEX 31

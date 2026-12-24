@@ -1118,9 +1118,7 @@ void ipa_ut_module_exit(void)
 	ipa_ut_ctx = NULL;
 }
 
-#if !defined(CONFIG_IPA_EMULATION) /* On real UE, we have a module */
 module_init(ipa_ut_module_init);
 module_exit(ipa_ut_module_exit);
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("IPA Unit Test module");
-#endif

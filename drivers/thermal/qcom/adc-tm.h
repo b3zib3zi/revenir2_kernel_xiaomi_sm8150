@@ -141,7 +141,6 @@ struct adc_tm_data {
 };
 
 extern const struct adc_tm_data data_adc_tm5;
-extern const struct adc_tm_data data_adc_tm_rev2;
 /**
  * Channel index for the corresponding index to adc_tm_channel_select
  */

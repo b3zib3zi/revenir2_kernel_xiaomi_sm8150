@@ -134,38 +134,6 @@
 /** @brief Minimal Interrupt controller HW version */
 # define DEO_IC_INT_CTL_VER_MIN          0x0102
 
-
-#if defined(CONFIG_IPA_EMULATION) /* declarations to follow */
-
-/*
- * *****************************************************************************
- * The following used to set up the EMULATION interrupt controller...
- * *****************************************************************************
- */
-int setup_emulator_cntrlr(
-	void __iomem *intcntrlr_base,
-	u32           intcntrlr_mem_size);
-
-/*
- * *****************************************************************************
- * The following for EMULATION hard irq...
- * *****************************************************************************
- */
-irqreturn_t emulator_hard_irq_isr(
-	int   irq,
-	void *ctxt);
-
-/*
- * *****************************************************************************
- * The following for EMULATION soft irq...
- * *****************************************************************************
- */
-irqreturn_t emulator_soft_irq_isr(
-	int   irq,
-	void *ctxt);
-
-# else /* #if !defined(CONFIG_IPA_EMULATION) then definitions to follow */
-
 static inline int setup_emulator_cntrlr(
 	void __iomem *intcntrlr_base,
 	u32           intcntrlr_mem_size)
@@ -186,7 +154,5 @@ static inline irqreturn_t emulator_soft_irq_isr(
 {
 	return IRQ_HANDLED;
 }
-
-# endif /* #if defined(CONFIG_IPA_EMULATION) */
 
 #endif /* #if !defined(_GSI_EMULATION_H_) */

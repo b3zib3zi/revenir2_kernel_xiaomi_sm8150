@@ -34,14 +34,6 @@ extern void cpuidle_remove_device_sysfs(struct cpuidle_device *device);
 extern int cpuidle_add_sysfs(struct cpuidle_device *dev);
 extern void cpuidle_remove_sysfs(struct cpuidle_device *dev);
 
-#ifdef CONFIG_ARCH_NEEDS_CPU_IDLE_COUPLED
-bool cpuidle_state_is_coupled(struct cpuidle_driver *drv, int state);
-int cpuidle_coupled_state_verify(struct cpuidle_driver *drv);
-int cpuidle_enter_state_coupled(struct cpuidle_device *dev,
-		struct cpuidle_driver *drv, int next_state);
-int cpuidle_coupled_register_device(struct cpuidle_device *dev);
-void cpuidle_coupled_unregister_device(struct cpuidle_device *dev);
-#else
 static inline
 bool cpuidle_state_is_coupled(struct cpuidle_driver *drv, int state)
 {
@@ -67,6 +59,5 @@ static inline int cpuidle_coupled_register_device(struct cpuidle_device *dev)
 static inline void cpuidle_coupled_unregister_device(struct cpuidle_device *dev)
 {
 }
-#endif
 
 #endif /* __DRIVER_CPUIDLE_H */
