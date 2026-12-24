@@ -780,35 +780,6 @@ static const struct adc_channels adc_chans_pmic5[ADC_MAX_CHANNEL] = {
 					SCALE_HW_CALIB_THERM_100K_PULLUP)
 };
 
-static const struct adc_channels adc_chans_rev2[ADC_MAX_CHANNEL] = {
-	[ADC_REF_GND]		= ADC_CHAN_VOLT("ref_gnd", 1,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_1P25VREF]		= ADC_CHAN_VOLT("vref_1p25", 1,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_VPH_PWR]		= ADC_CHAN_VOLT("vph_pwr", 3,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_VBAT_SNS]		= ADC_CHAN_VOLT("vbat_sns", 3,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_VCOIN]		= ADC_CHAN_VOLT("vcoin", 3,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_DIE_TEMP]		= ADC_CHAN_TEMP("die_temp", 1,
-					SCALE_HW_CALIB_PMIC_THERM)
-	[ADC_AMUX_THM1_PU2]	= ADC_CHAN_TEMP("amux_thm1_pu2", 1,
-					SCALE_HW_CALIB_THERM_100K_PULLUP)
-	[ADC_AMUX_THM3_PU2]	= ADC_CHAN_TEMP("amux_thm3_pu2", 1,
-					SCALE_HW_CALIB_THERM_100K_PULLUP)
-	[ADC_AMUX_THM5_PU2]	= ADC_CHAN_TEMP("amux_thm5_pu2", 1,
-					SCALE_HW_CALIB_THERM_100K_PULLUP)
-	[ADC_XO_THERM_PU2]	= ADC_CHAN_TEMP("xo_therm", 1,
-					SCALE_HW_CALIB_THERM_100K_PULLUP)
-	[ANA_IN]		= ADC_CHAN_TEMP("drax_temp", 1,
-					SCALE_HW_CALIB_PMIC_THERM)
-	[ADC_AMUX_THM1]		= ADC_CHAN_VOLT("amux_thm1", 1,
-					SCALE_HW_CALIB_DEFAULT)
-	[ADC_AMUX_THM3]		= ADC_CHAN_VOLT("amux_thm3", 1,
-					SCALE_HW_CALIB_DEFAULT)
-};
-
 static int adc_get_dt_channel_data(struct device *dev,
 				    struct adc_channel_prop *prop,
 				    struct device_node *node,
@@ -927,23 +898,10 @@ const struct adc_data data_pmic5 = {
 					800, 900, 1, 2, 4, 6, 8, 10},
 };
 
-const struct adc_data data_pmic_rev2 = {
-	.full_scale_code_volt = 0x4000,
-	.full_scale_code_cur = 0x1800,
-	.adc_chans = adc_chans_rev2,
-	.decimation = (unsigned int []) {256, 512, 1024},
-	.hw_settle = (unsigned int []) {0, 100, 200, 300, 400, 500, 600, 700,
-					800, 900, 1, 2, 4, 6, 8, 10},
-};
-
 static const struct of_device_id adc_match_table[] = {
 	{
 		.compatible = "qcom,spmi-adc5",
 		.data = &data_pmic5,
-	},
-	{
-		.compatible = "qcom,spmi-adc-rev2",
-		.data = &data_pmic_rev2,
 	},
 	{ }
 };

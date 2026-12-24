@@ -24,11 +24,7 @@
 #define DIAG_MUX_MDM2		(DIAG_MUX_BRIDGE_BASE + 1)
 #define DIAG_MUX_BRIDGE_LAST	(DIAG_MUX_BRIDGE_BASE + 2)
 
-#ifndef CONFIG_DIAGFWD_BRIDGE_CODE
 #define NUM_MUX_PROC		DIAG_MUX_LOCAL_LAST
-#else
-#define NUM_MUX_PROC		DIAG_MUX_BRIDGE_LAST
-#endif
 
 struct diag_mux_state_t {
 	struct diag_logger_t *logger[NUM_MUX_PROC];

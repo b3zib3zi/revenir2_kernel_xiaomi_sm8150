@@ -30,12 +30,6 @@ extern int		__i2c_first_dynamic_bus_num;
 int i2c_check_addr_validity(unsigned addr, unsigned short flags);
 int i2c_check_7bit_addr_validity_strict(unsigned short addr);
 
-#ifdef CONFIG_ACPI
-const struct acpi_device_id *
-i2c_acpi_match_device(const struct acpi_device_id *matches,
-		      struct i2c_client *client);
-void i2c_acpi_register_devices(struct i2c_adapter *adap);
-#else /* CONFIG_ACPI */
 static inline void i2c_acpi_register_devices(struct i2c_adapter *adap) { }
 static inline const struct acpi_device_id *
 i2c_acpi_match_device(const struct acpi_device_id *matches,
@@ -43,16 +37,10 @@ i2c_acpi_match_device(const struct acpi_device_id *matches,
 {
 	return NULL;
 }
-#endif /* CONFIG_ACPI */
 extern struct notifier_block i2c_acpi_notifier;
 
-#ifdef CONFIG_ACPI_I2C_OPREGION
-int i2c_acpi_install_space_handler(struct i2c_adapter *adapter);
-void i2c_acpi_remove_space_handler(struct i2c_adapter *adapter);
-#else /* CONFIG_ACPI_I2C_OPREGION */
 static inline int i2c_acpi_install_space_handler(struct i2c_adapter *adapter) { return 0; }
 static inline void i2c_acpi_remove_space_handler(struct i2c_adapter *adapter) { }
-#endif /* CONFIG_ACPI_I2C_OPREGION */
 
 #ifdef CONFIG_OF
 void of_i2c_register_devices(struct i2c_adapter *adap);

@@ -274,29 +274,15 @@ do {						\
 
 #define DIAG_TS_SIZE	50
 
-#ifdef CONFIG_MHI_BUS
-#define DIAG_MDM_BUF_SIZE	4096
-#else
 #define DIAG_MDM_BUF_SIZE	2048
-#endif
 
-/* The Maximum request size is 4k + DCI header + footer (6 bytes) */
-#ifdef CONFIG_MHI_BUS
-#define DIAG_MDM_DCI_BUF_SIZE	(4096 + 6)
-#else
 /* The Maximum request size is 2k + DCI header + footer (6 bytes) */
 #define DIAG_MDM_DCI_BUF_SIZE	(2048 + 6)
-#endif
 
 #define DIAG_LOCAL_PROC	0
 
-#ifndef CONFIG_DIAGFWD_BRIDGE_CODE
 /* Local Processor only */
 #define DIAG_NUM_PROC	1
-#else
-/* Local Processor + Remote Devices */
-#define DIAG_NUM_PROC	(1 + NUM_REMOTE_DEV)
-#endif
 
 #define DIAG_MSM_MASK (0x0001)   /* Bit mask for MSM */
 #define DIAG_MDM_MASK (0x0002)   /* Bit mask for first mdm device */
@@ -335,11 +321,7 @@ enum remote_procs {
 #define DIAG_MD_MDM2		(DIAG_MD_BRIDGE_BASE + 1)
 #define DIAG_MD_BRIDGE_LAST	(DIAG_MD_BRIDGE_BASE + 2)
 
-#ifndef CONFIG_DIAGFWD_BRIDGE_CODE
 #define NUM_DIAG_MD_DEV		DIAG_MD_LOCAL_LAST
-#else
-#define NUM_DIAG_MD_DEV		DIAG_MD_BRIDGE_LAST
-#endif
 
 struct diag_pkt_header_t {
 	uint8_t cmd_code;
@@ -756,11 +738,6 @@ struct diagchar_dev {
 	uint16_t num_event_id[NUM_PERIPHERALS];
 	uint32_t num_equip_id[NUM_PERIPHERALS];
 	uint32_t max_ssid_count[NUM_PERIPHERALS];
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-	/* For sending command requests in callback mode */
-	unsigned char *hdlc_encode_buf;
-	int hdlc_encode_buf_len;
-#endif
 	int time_sync_enabled;
 	uint8_t uses_time_api;
 };

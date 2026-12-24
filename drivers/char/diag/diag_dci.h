@@ -68,11 +68,7 @@ extern unsigned int dci_max_clients;
 #define DCI_MDM_PROC		DCI_REMOTE_BASE
 #define DCI_REMOTE_LAST		(DCI_REMOTE_BASE + 1)
 
-#ifndef CONFIG_DIAGFWD_BRIDGE_CODE
 #define NUM_DCI_PROC		1
-#else
-#define NUM_DCI_PROC		DCI_REMOTE_LAST
-#endif
 
 #define DCI_REMOTE_DATA	0
 
@@ -314,15 +310,5 @@ int diag_dci_set_real_time(struct diag_dci_client_tbl *entry,
 int diag_dci_copy_health_stats(struct diag_dci_health_stats_proc *stats_proc);
 int diag_dci_write_proc(uint8_t peripheral, int pkt_type, char *buf, int len);
 void dci_drain_data(unsigned long data);
-
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-int diag_send_dci_log_mask_remote(int token);
-int diag_send_dci_event_mask_remote(int token);
-unsigned char *dci_get_buffer_from_bridge(int token);
-int diag_dci_write_bridge(int token, unsigned char *buf, int len);
-int diag_dci_write_done_bridge(int index, unsigned char *buf, int len);
-int diag_dci_send_handshake_pkt(int index);
-int diag_dci_init_remote(void);
-#endif
 
 #endif

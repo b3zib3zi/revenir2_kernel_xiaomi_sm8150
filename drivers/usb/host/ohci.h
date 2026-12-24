@@ -439,24 +439,6 @@ struct ohci_hcd {
 
 };
 
-#ifdef CONFIG_USB_PCI
-static inline int quirk_nec(struct ohci_hcd *ohci)
-{
-	return ohci->flags & OHCI_QUIRK_NEC;
-}
-static inline int quirk_zfmicro(struct ohci_hcd *ohci)
-{
-	return ohci->flags & OHCI_QUIRK_ZFMICRO;
-}
-static inline int quirk_amdiso(struct ohci_hcd *ohci)
-{
-	return ohci->flags & OHCI_QUIRK_AMD_PLL;
-}
-static inline int quirk_amdprefetch(struct ohci_hcd *ohci)
-{
-	return ohci->flags & OHCI_QUIRK_AMD_PREFETCH;
-}
-#else
 static inline int quirk_nec(struct ohci_hcd *ohci)
 {
 	return 0;
@@ -473,7 +455,6 @@ static inline int quirk_amdprefetch(struct ohci_hcd *ohci)
 {
 	return 0;
 }
-#endif
 
 /* convert between an hcd pointer and the corresponding ohci_hcd */
 static inline struct ohci_hcd *hcd_to_ohci (struct usb_hcd *hcd)
@@ -533,25 +514,9 @@ static inline struct usb_hcd *ohci_to_hcd (const struct ohci_hcd *ohci)
  * the same kernel image).
  */
 
-#ifdef CONFIG_USB_OHCI_BIG_ENDIAN_DESC
-#ifdef CONFIG_USB_OHCI_LITTLE_ENDIAN
-#define big_endian_desc(ohci)	(ohci->flags & OHCI_QUIRK_BE_DESC)
-#else
-#define big_endian_desc(ohci)	1		/* only big endian */
-#endif
-#else
 #define big_endian_desc(ohci)	0		/* only little endian */
-#endif
 
-#ifdef CONFIG_USB_OHCI_BIG_ENDIAN_MMIO
-#ifdef CONFIG_USB_OHCI_LITTLE_ENDIAN
-#define big_endian_mmio(ohci)	(ohci->flags & OHCI_QUIRK_BE_MMIO)
-#else
-#define big_endian_mmio(ohci)	1		/* only big endian */
-#endif
-#else
 #define big_endian_mmio(ohci)	0		/* only little endian */
-#endif
 
 /*
  * Big-endian read/write functions are arch-specific.
@@ -561,25 +526,13 @@ static inline struct usb_hcd *ohci_to_hcd (const struct ohci_hcd *ohci)
 static inline unsigned int _ohci_readl (const struct ohci_hcd *ohci,
 					__hc32 __iomem * regs)
 {
-#ifdef CONFIG_USB_OHCI_BIG_ENDIAN_MMIO
-	return big_endian_mmio(ohci) ?
-		readl_be (regs) :
-		readl (regs);
-#else
 	return readl (regs);
-#endif
 }
 
 static inline void _ohci_writel (const struct ohci_hcd *ohci,
 				 const unsigned int val, __hc32 __iomem *regs)
 {
-#ifdef CONFIG_USB_OHCI_BIG_ENDIAN_MMIO
-	big_endian_mmio(ohci) ?
-		writel_be (val, regs) :
 		writel (val, regs);
-#else
-		writel (val, regs);
-#endif
 }
 
 #define ohci_readl(o,r)		_ohci_readl(o,r)

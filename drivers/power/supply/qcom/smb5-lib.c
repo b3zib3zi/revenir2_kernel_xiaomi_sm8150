@@ -52,9 +52,6 @@
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 static bool off_charge_flag;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static bool first_boot_flag;
-#endif
 
 bool smblib_rsbux_low(struct smb_charger *chg, int r_thr);
 static int smblib_get_prop_typec_mode(struct smb_charger *chg);
@@ -122,7 +119,7 @@ int smblib_get_iio_channel(struct smb_charger *chg, const char *propname,
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 static void smblib_wireless_set_enable(struct smb_charger *chg, int enable)
 {
 	int rc = 0;
@@ -523,9 +520,6 @@ enum {
 	FLOAT,
 	HVDCP2,
 	HVDCP3,
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	HVDCP3P5,
-#endif
 	MAX_TYPES
 };
 
@@ -570,12 +564,6 @@ static const struct apsd_result smblib_apsd_results[] = {
 		.bit	= DCP_CHARGER_BIT | QC_3P0_BIT,
 		.pst	= POWER_SUPPLY_TYPE_USB_HVDCP_3,
 	},
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	[HVDCP3P5] = {
-		.name	= "HVDCP3P5",
-		.pst	= POWER_SUPPLY_TYPE_USB_HVDCP_3P5,
-	},
-#endif
 };
 
 static const struct apsd_result *smblib_get_apsd_result(struct smb_charger *chg)
@@ -608,24 +596,9 @@ static const struct apsd_result *smblib_get_apsd_result(struct smb_charger *chg)
 	}
 
 	if (apsd_stat & QC_CHARGER_BIT) {
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		if (chg->qc3p5_supported) {
-			if (result == &smblib_apsd_results[HVDCP3]
-					&& chg->qc3p5_authenticated) {
-				result = &smblib_apsd_results[HVDCP3P5];
-			} else if ((result != &smblib_apsd_results[HVDCP3P5])
-					&& (result != &smblib_apsd_results[HVDCP3])) {
-				/* If not QC3 or QC3.5, return QC2 */
-				result = &smblib_apsd_results[HVDCP2];
-			}
-		} else {
-#endif
 		/* since its a qc_charger, either return HVDCP3 or HVDCP2 */
 		if (result != &smblib_apsd_results[HVDCP3])
 			result = &smblib_apsd_results[HVDCP2];
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		}
-#endif
 	}
 
 	return result;
@@ -816,253 +789,6 @@ int smblib_set_dc_suspend(struct smb_charger *chg, bool suspend)
 
 	return rc;
 }
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-int smblib_get_fastcharge_mode(struct smb_charger *chg)
-{
-	union power_supply_propval pval = {0,};
-	int rc = 0;
-
-	if (!chg->bms_psy)
-		return 0;
-
-	rc = power_supply_get_property(chg->bms_psy,
-		POWER_SUPPLY_PROP_FASTCHARGE_MODE, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't read fastcharge mode:%d\n", rc);
-		return rc;
-	}
-
-	return pval.intval;
-}
-
-static int smb5_config_sys_iterm(struct smb_charger *chg, bool ffc_enable)
-{
-	union power_supply_propval pval = {0,};
-	int rc;
-
-	pval.intval = ffc_enable;
-
-	rc = power_supply_set_property(chg->bms_psy,
-			POWER_SUPPLY_PROP_SYS_TERMINATION_CURRENT, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't set ffc termination current:%d\n", rc);
-		return rc;
-	}
-	rc = power_supply_set_property(chg->bms_psy,
-			POWER_SUPPLY_PROP_VBATT_FULL_VOL, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't set ffc vabtt full:%d\n", rc);
-		return rc;
-	}
-
-	rc = power_supply_set_property(chg->bms_psy,
-			POWER_SUPPLY_PROP_KI_COEFF_CURRENT, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't set ffc ki_coefet:%d\n", rc);
-		return rc;
-	}
-	return rc;
-}
-
-int smb5_config_iterm(struct smb_charger *chg, int hi_thresh, int low_thresh)
-{
-	s16 raw_hi_thresh, raw_lo_thresh;
-	u8 *buf;
-	int rc = 0;
-
-	rc = smblib_masked_write(chg, CHGR_ADC_TERM_CFG_REG,
-			TERM_BASED_ON_SYNC_CONV_OR_SAMPLE_CNT,
-			TERM_BASED_ON_SAMPLE_CNT);
-	if (rc < 0) {
-		dev_err(chg->dev, "Couldn't configure ADC_ITERM_CFG rc=%d\n",
-				rc);
-		return rc;
-	}
-
-	/*
-	 * Conversion:
-	 *	raw (A) = (scaled_mA * ADC_CHG_TERM_MASK) / (10 * 1000)
-	 * Note: raw needs to be converted to big-endian format.
-	 */
-
-	if (hi_thresh) {
-		raw_hi_thresh = ((hi_thresh * ADC_CHG_ITERM_MASK) / 10000);
-		raw_hi_thresh = sign_extend32(raw_hi_thresh, 15);
-		buf = (u8 *)&raw_hi_thresh;
-		rc = smblib_write(chg, CHGR_ADC_ITERM_UP_THD_MSB_REG,
-							buf[1]);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't set term MSB rc=%d\n",
-				rc);
-			return rc;
-		}
-		rc = smblib_write(chg, CHGR_ADC_ITERM_UP_THD_LSB_REG,
-							buf[0]);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't set term LSB rc=%d\n",
-				rc);
-			return rc;
-		}
-	}
-
-	if (low_thresh) {
-		raw_lo_thresh = ((low_thresh * ADC_CHG_ITERM_MASK) / 10000);
-		raw_lo_thresh = sign_extend32(raw_lo_thresh, 15);
-		buf = (u8 *)&raw_lo_thresh;
-		raw_lo_thresh = buf[1] | (buf[0] << 8);
-
-		rc = smblib_batch_write(chg, CHGR_ADC_ITERM_LO_THD_MSB_REG,
-				(u8 *)&raw_lo_thresh, 2);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't configure ITERM threshold LOW rc=%d\n",
-				rc);
-			return rc;
-		}
-	}
-
-	return 0;
-}
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-static int set_ln8000_fv(struct smb_charger *chg) {
-	int rc;
-	union power_supply_propval val;
-	if (!chg->cp_psy) {
-		chg->cp_psy = power_supply_get_by_name("bq2597x-standalone");
-		if (!chg->cp_psy){
-			chg->cp_psy = power_supply_get_by_name("ln8000");
-			if (!chg->cp_psy){
-				pr_err("cp_psy not found\n");
-				return 0;
-			}
-		}
-	}
-
-	rc = power_supply_get_property(chg->cp_psy,
-				POWER_SUPPLY_PROP_MODEL_NAME, &val);
-	if (rc < 0) {
-		pr_err("Error in getting charge IC name, rc=%d\n", rc);
-		return 0;
-	}
-
-	if (strcmp(val.strval, "ln8000") == 0) {
-		vote(chg->fv_votable, BATT_LN8000_VOTER, true, 4470000);
-	}
-	return 0;
-}
-#endif
-
-int smblib_set_fastcharge_mode(struct smb_charger *chg, bool enable)
-{
-	union power_supply_propval pval = {0,};
-	int rc = 0;
-	int termi = -220, batt_temp;
-
-	if (!chg->bms_psy)
-		return 0;
-
-	rc = power_supply_get_property(chg->bms_psy,
-				POWER_SUPPLY_PROP_AUTHENTIC, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't get battery authentic:%d\n", rc);
-		return rc;
-	}
-	if (!pval.intval)
-		enable = false;
-
-	/*if soc > 95 do not set fastcharge flag*/
-	rc = power_supply_get_property(chg->bms_psy,
-				POWER_SUPPLY_PROP_CAPACITY, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't get bms capacity:%d\n", rc);
-		return rc;
-	}
-	if (enable && pval.intval >= 95) {
-		smblib_dbg(chg, PR_MISC, "soc:%d is more than 95"
-				"do not setfastcharge mode\n", pval.intval);
-		enable = false;
-	}
-	/*if temp > 450 or temp < 150 do not set fastcharge flag*/
-	rc = power_supply_get_property(chg->bms_psy,
-					POWER_SUPPLY_PROP_TEMP, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't get bms capacity:%d\n", rc);
-		goto set_term;
-	}
-	batt_temp = pval.intval;
-	if (enable && (pval.intval >= chg->ffc_high_tbat || pval.intval <= chg->ffc_low_tbat)) {
-		pr_info("tbat out of range, don't enable ffc\n");
-		enable = false;
-	}
-
-	pval.intval = enable;
-	rc = power_supply_set_property(chg->bms_psy,
-				POWER_SUPPLY_PROP_FASTCHARGE_MODE, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't write fastcharge mode:%d\n", rc);
-		goto set_term;
-	}
-
-	if (enable) {
-		/* ffc need clear non_fcc_vfloat_voter first */
-		vote(chg->fv_votable, NON_FFC_VFLOAT_VOTER, false, 0);
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		set_ln8000_fv(chg);
-#endif
-		rc = power_supply_get_property(chg->bms_psy,
-				POWER_SUPPLY_PROP_FFC_TERMINATION_CURRENT, &pval);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't ffc termination current:%d\n", rc);
-			goto set_term;
-		}
-		termi = pval.intval;
-
-	} else {
-		/* when disable fast charge mode, need set vfloat back to 4.4V */
-		vote(chg->fv_votable, NON_FFC_VFLOAT_VOTER,
-				true, NON_FFC_VFLOAT_UV);
-		termi = chg->chg_term_current_thresh_hi_from_dts;
-	}
-	smb5_config_sys_iterm(chg, enable);
-set_term:
-	smb5_config_iterm(chg, termi, 50);
-
-	rc = vote(chg->fcc_votable, PD_VERIFED_VOTER,
-			!enable, PD_UNVERIFED_CURRENT);
-
-	rc = vote(chg->fv_votable, PD_VERIFED_VOTER,
-			!enable, PD_UNVERIFED_VOLTAGE);
-
-	pr_info("fastcharge mode:%d termi:%d\n", enable, termi);
-
-	return 0;
-}
-
-static void smblib_check_batt_authentic(struct smb_charger *chg)
-{
-	int rc = 0;
-	int authen_result = -1;
-	union power_supply_propval pval = {0,};
-	if (chg->batt_verify_psy && chg->bms_psy) {
-		rc = power_supply_get_property(chg->bms_psy,
-			POWER_SUPPLY_PROP_AUTHENTIC, &pval);
-		if (!rc)
-			authen_result = pval.intval;
-		pr_err("authen_result: %d\n", authen_result);
-		if (!authen_result) {
-			pval.intval = 1;
-			rc = power_supply_set_property(chg->batt_verify_psy,
-					POWER_SUPPLY_PROP_AUTHENTIC, &pval);
-			if (rc)
-				pr_err("set batt_verify authentic prop failed: %d\n",
-						rc);
-		}
-		/* notify smblib_notifier_call to reset BATT_VERIFY_VOTER fcc voter */
-		power_supply_changed(chg->bms_psy);
-	}
-}
-#endif
 
 static int smblib_usb_pd_adapter_allowance_override(struct smb_charger *chg,
 					u8 allowed_voltage)
@@ -1396,15 +1122,8 @@ static const struct apsd_result *smblib_update_usb_type(struct smb_charger *chg)
 		 * Update real charger type only if its not FLOAT
 		 * detected as as SDP
 		 */
-#ifndef CONFIG_MACH_XIAOMI_NABU
 		if (!(apsd_result->pst == POWER_SUPPLY_TYPE_USB_FLOAT &&
 			chg->real_charger_type == POWER_SUPPLY_TYPE_USB))
-#else
-		if (!(apsd_result->pst == POWER_SUPPLY_TYPE_USB_FLOAT &&
-			chg->real_charger_type == POWER_SUPPLY_TYPE_USB) &&
-			(!chg->qc3p5_supported || chg->qc3p5_auth_complete ||
-			apsd_result->pst != POWER_SUPPLY_TYPE_USB_HVDCP_3))
-#endif
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		{
 #endif
@@ -1430,15 +1149,7 @@ static int smblib_notifier_call(struct notifier_block *nb,
 		if (!chg->bms_psy)
 			chg->bms_psy = psy;
 		if (ev == PSY_EVENT_PROP_CHANGED)
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		{
-			if (!chg->batt_verified)
-				schedule_delayed_work(&chg->batt_verify_update_work, 0);
-#endif
 			schedule_work(&chg->bms_update_work);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		} // git don't pick this bracket
-#endif
 	}
 
 	if (chg->jeita_configured == JEITA_CFG_NONE)
@@ -1800,7 +1511,7 @@ int smblib_set_icl_current(struct smb_charger *chg, int icl_ua)
 			 * or below for better accuracy; in case of error,
 			 * proceed to use USB high-current mode.
 			 */
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 			if (icl_ua < USBIN_100MA) {
 #else
 			if (icl_ua <= USBIN_500MA) {
@@ -2338,33 +2049,6 @@ int smblib_vbus_regulator_is_enabled(struct regulator_dev *rdev)
 	return (cmd & OTG_EN_BIT) ? 1 : 0;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static int smblib_get_batt_voltage_now(struct smb_charger *chg,
-					union power_supply_propval *val)
-{
-	int rc;
-
-	rc = smblib_get_prop_from_bms(chg,
-			POWER_SUPPLY_PROP_VOLTAGE_NOW, val);
-
-	return rc;
-}
-
-static void smblib_get_start_vbat_before_step_charge(struct smb_charger *chg)
-{
-	int rc;
-	union power_supply_propval pval = {0, };
-
-	rc = smblib_get_batt_voltage_now(chg, &pval);
-	if (!rc)
-		chg->start_step_vbat = pval.intval;
-	else
-		pr_err("could not get vbat vol from bms\n");
-
-	pr_err("chg->start_step_vbat: %d\n", chg->start_step_vbat);
-}
-#endif
-
 /********************
  * BATT PSY GETTERS *
  ********************/
@@ -2454,11 +2138,7 @@ int smblib_get_prop_batt_capacity(struct smb_charger *chg,
 {
 	int rc = -EINVAL;
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->fake_capacity >= 0 && chg->fake_capacity <= 100) {
-#else
 	if (chg->fake_capacity >= 0) {
-#endif
 		val->intval = chg->fake_capacity;
 		return 0;
 	}
@@ -2473,67 +2153,7 @@ int smblib_get_prop_batt_capacity(struct smb_charger *chg,
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-int smblib_get_prop_batt_capacity_level(struct smb_charger *chg,
-                                  union power_supply_propval *val)
-{
-        int rc,cap;
-        union power_supply_propval capacity = {0, };
-
-        rc = smblib_get_prop_batt_capacity(chg, &capacity);
-
-        cap = capacity.intval;
-        if (cap <= 0)
-                val->intval = POWER_SUPPLY_CAPACITY_LEVEL_CRITICAL;
-        if (cap > 0 && cap <= 20)
-                val->intval = POWER_SUPPLY_CAPACITY_LEVEL_LOW;
-        if (cap > 20 && cap <= 80)
-                val->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
-        if (cap > 80 && cap <= 99)
-                val->intval = POWER_SUPPLY_CAPACITY_LEVEL_HIGH;
-        if (cap >= 100)
-                val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
-        return rc; // git
-}
-
-static bool smblib_is_jeita_warm_charging(struct smb_charger *chg)
-{
-	union power_supply_propval pval = {0, };
-	bool usb_online, dc_online;
-	int rc;
-
-	rc = smblib_get_prop_usb_online(chg, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't get usb online property rc=%d\n",
-			rc);
-		return rc; // git
-	} // git
-	usb_online = (bool)pval.intval;
-
-	rc = smblib_get_prop_dc_online(chg, &pval);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't get dc online property rc=%d\n",
-			rc);
-		return rc; // git
-	} // git
-	dc_online = (bool)pval.intval;
-
-	if (!usb_online && !dc_online)
-		return false;
-
-	rc = smblib_get_prop_batt_health(chg, &pval);
-	if (rc < 0)
-		smblib_err(chg, "Couldn't get batt health rc=%d\n", rc);
-
-	/* show charging when jeita warm if real charging status is not charging */
-	if (POWER_SUPPLY_HEALTH_WARM == pval.intval)
-		return true;
-	else
-		return false;
-}
-#endif
-
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 static bool smblib_wireless_to_usb_charging(struct smb_charger *chg,
 	bool usb_online, bool dc_online)
 {
@@ -2616,17 +2236,6 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 	bool usb_online, dc_online;
 	u8 stat;
 	int rc, suspend = 0;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	union power_supply_propval batt_capa = {0, };
-#endif
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump && (get_client_vote_locked(chg->usb_icl_votable,
-					MAIN_CHG_VOTER) == MAIN_CHARGER_STOP_ICL)) {
-		val->intval = POWER_SUPPLY_STATUS_CHARGING;
-		return 0;
-    }
-#endif
 
 	if (chg->fake_chg_status_on_debug_batt) {
 		rc = smblib_get_prop_from_bms(chg,
@@ -2711,19 +2320,8 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 	if (rc < 0)
 		smblib_err(chg, "Couldn't get batt health rc=%d\n", rc);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	rc = smblib_get_prop_from_bms(chg,
-			POWER_SUPPLY_PROP_CAPACITY, &batt_capa);
-	if (rc < 0)
-		smblib_err(chg, "Couldn't read SOC value, rc=%d\n", rc);
-#endif
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (get_client_vote_locked(chg->usb_icl_votable, JEITA_VOTER) == 0) {
-#else
 	if ((get_client_vote_locked(chg->usb_icl_votable, JEITA_VOTER) == 0) ||
 		(get_client_vote_locked(chg->dc_suspend_votable, JEITA_VOTER) == 1)) {
-#endif
 		/* show charging when JEITA_VOTER 0mA is vote to improve user experience */
 		if (pval.intval != POWER_SUPPLY_HEALTH_OVERHEAT
 					&& pval.intval != POWER_SUPPLY_HEALTH_COLD) {
@@ -2732,13 +2330,11 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 		}
 	}
 
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 	if (pval.intval == POWER_SUPPLY_HEALTH_OVERHEAT ||
 				pval.intval == POWER_SUPPLY_HEALTH_COLD) {
 		val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 		return 0;
 	}
-#endif
 #endif
 
 	switch (stat) {
@@ -2754,16 +2350,11 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 		val->intval = POWER_SUPPLY_STATUS_FULL;
 #else
 		if (POWER_SUPPLY_HEALTH_WARM == pval.intval
-#ifdef CONFIG_MACH_XIAOMI_VAYU
-			|| batt_capa.intval <= 98
-#endif
 			|| POWER_SUPPLY_HEALTH_OVERHEAT == pval.intval)
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		else {
 			val->intval = POWER_SUPPLY_STATUS_FULL;
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 			chg->last_batt_stat = val->intval;
-#endif
 		}
 #endif
 		break;
@@ -2777,9 +2368,7 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 		 * to improve user experience, we report charging at this moment.
 		 */
 		if (smblib_is_jeita_warm_charging(chg)
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 			|| smblib_wireless_to_usb_charging(chg, usb_online, dc_online)
-#endif
 		)
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		else
@@ -2791,7 +2380,7 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 		break;
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	if (!usb_online && chg->typec_mode != POWER_SUPPLY_TYPEC_SOURCE_HIGH
 			&& dc_online && chg->fake_dc_on) {
 		/*
@@ -2826,12 +2415,6 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 		return 0;
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	rc = smblib_get_prop_batt_health(chg, &pval);
-	if (rc < 0)
-		smblib_err(chg, "Couldn't get batt health rc=%d\n", rc);
-#endif
-
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	if (val->intval != POWER_SUPPLY_STATUS_CHARGING || pval.intval == POWER_SUPPLY_HEALTH_WARM)
 #else
@@ -2842,7 +2425,7 @@ int smblib_get_prop_batt_status(struct smb_charger *chg,
 	if (!usb_online && dc_online
 		&& chg->fake_batt_status == POWER_SUPPLY_STATUS_FULL) {
 		val->intval = POWER_SUPPLY_STATUS_FULL;
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 		chg->last_batt_stat = val->intval;
 #endif
 		return 0;
@@ -2897,24 +2480,6 @@ int smblib_get_prop_batt_charge_type(struct smb_charger *chg,
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static bool is_bq25970_available(struct smb_charger *chg)
-{
-	if (!chg->cp_psy)
-		chg->cp_psy = power_supply_get_by_name("bq2597x-standalone");
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	if (!chg->cp_psy)
-		chg->cp_psy = power_supply_get_by_name("ln8000");
-#endif
-
-	if (!chg->cp_psy)
-		return false;
-
-	return true;
-}
-#endif
-
 int smblib_get_prop_batt_health(struct smb_charger *chg,
 				union power_supply_propval *val)
 {
@@ -2922,9 +2487,6 @@ int smblib_get_prop_batt_health(struct smb_charger *chg,
 	int rc;
 	int effective_fv_uv;
 	u8 stat;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	int over_voltage_thr_uv;
-#endif
 
 	rc = smblib_read(chg, BATTERY_CHARGER_STATUS_2_REG, &stat);
 	if (rc < 0) {
@@ -2936,13 +2498,6 @@ int smblib_get_prop_batt_health(struct smb_charger *chg,
 		   stat);
 
 	if (stat & CHARGER_ERROR_STATUS_BAT_OV_BIT) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump && is_bq25970_available(chg)) {
-				rc = power_supply_get_property(chg->cp_psy,
-					POWER_SUPPLY_PROP_TI_BATTERY_VOLTAGE, &pval);
-				pval.intval = pval.intval * 1000;
-		} else
-#endif
 		rc = smblib_get_prop_from_bms(chg,
 				POWER_SUPPLY_PROP_VOLTAGE_NOW, &pval);
 		if (!rc) {
@@ -2950,30 +2505,12 @@ int smblib_get_prop_batt_health(struct smb_charger *chg,
 			 * If Vbatt is within 40mV above Vfloat, then don't
 			 * treat it as overvoltage.
 			 */
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			effective_fv_uv = get_effective_result_locked(chg->fv_votable);
-			/*
-			 * as six pin battery vbat is much higher than cell voltage
-			 * we should add more buffer to over voltage threshold
-			 * to report over voltage health
-			 */
-			if (chg->six_pin_step_charge_enable) {
-				if (effective_fv_uv == WARM_VFLOAT_UV)
-					over_voltage_thr_uv = effective_fv_uv + 80000;
-				else
-					over_voltage_thr_uv = chg->batt_profile_fv_uv + 50000;
-			} else {
-				over_voltage_thr_uv = effective_fv_uv + 40000;
-			}
-			if (pval.intval >= over_voltage_thr_uv) {
-#else
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 			effective_fv_uv = get_effective_result_locked(chg->fv_votable);
 #else
 			effective_fv_uv = get_effective_result(chg->fv_votable);
 #endif
 			if (pval.intval >= effective_fv_uv + 40000) {
-#endif
 				val->intval = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
 				smblib_err(chg, "battery over-voltage vbat_fg = %duV, fv = %duV\n",
 						pval.intval, effective_fv_uv);
@@ -3092,33 +2629,11 @@ int smblib_get_prop_batt_iterm(struct smb_charger *chg,
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static int smblib_set_wdog_bark_timer(struct smb_charger *chg,
-					int wdog_timer)
-{
-	u8 val = 0;
-	int rc;
-
-	val = (ilog2(wdog_timer / 16) << BARK_WDOG_TIMEOUT_SHIFT)
-			& BARK_WDOG_TIMEOUT_MASK;
-	rc = smblib_masked_write(chg, SNARL_BARK_BITE_WD_CFG_REG,
-			BARK_WDOG_TIMEOUT_MASK, val);
-	if (rc < 0) {
-		pr_err("Couldn't configue WD config rc=%d\n", rc);
-		return rc;
-	}
-	return rc;
-}
-#endif
-
 int smblib_get_prop_batt_charge_done(struct smb_charger *chg,
 					union power_supply_propval *val)
 {
 	int rc;
 	u8 stat;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	union power_supply_propval pval = {0, };
-#endif
 
 	rc = smblib_read(chg, BATTERY_CHARGER_STATUS_1_REG, &stat);
 	if (rc < 0) {
@@ -3130,23 +2645,7 @@ int smblib_get_prop_batt_charge_done(struct smb_charger *chg,
 	stat = stat & BATTERY_CHARGER_STATUS_MASK;
 	val->intval = (stat == TERMINATE_CHARGE);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	rc = smblib_get_prop_batt_capacity(chg, &pval);
-	if (rc < 0)
-		smblib_err(chg, "Couldn't get batt capacity rc=%d\n", rc);
-
-	/*  if charge is done, clear CHG_AWAKE_VOTER */
-	if (val->intval == 1  && pval.intval >= 95) {
-		/* when charge done, set bark timer to 128s to decrease wakeups */
-		smblib_set_wdog_bark_timer(chg, BARK_TIMER_LONG);
-		/*disable FFC when charge done*/
-		if (chg->support_ffc) {
-			if (smblib_get_fastcharge_mode(chg) == 1)
-				rc = smblib_set_fastcharge_mode(chg, false);
-		}
-		vote(chg->awake_votable, CHG_AWAKE_VOTER, false, 0);
-	}
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	if (val->intval == 1) {
 		vote(chg->awake_votable, CHG_AWAKE_VOTER, false, 0);
 		vote(chg->awake_votable, DC_AWAKE_VOTER, false, 0);
@@ -3214,66 +2713,6 @@ bool smblib_support_liquid_feature(struct smb_charger *chg)
 	return chg->support_liquid;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-int smblib_get_prop_battery_charging_enabled(struct smb_charger *chg,
-					union power_supply_propval *val)
-{
-	val->intval = !(get_client_vote(chg->usb_icl_votable, MAIN_CHG_VOTER)
-			== MAIN_CHARGER_STOP_ICL);
-	return 0;
-}
-
-int smblib_get_prop_battery_charging_limited(struct smb_charger *chg,
-					union power_supply_propval *val)
-{
-	if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3)
-		val->intval = (get_client_vote(chg->usb_icl_votable, MAIN_CHG_VOTER)
-				== QC3_CHARGER_ICL);
-	else if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5)
-		val->intval = (get_client_vote(chg->usb_icl_votable, MAIN_CHG_VOTER)
-				== QC3P5_CHARGER_ICL);
-	else
-		val->intval = (get_client_vote(chg->usb_icl_votable, MAIN_CHG_VOTER)
-				== MAIN_CHARGER_ICL);
-	return 0;
-}
-
-int smblib_get_prop_battery_slowly_charging(struct smb_charger *chg,
-					union power_supply_propval *val)
-{
-	val->intval = chg->slowly_charging;
-	return 0;
-}
-
-int smblib_set_prop_battery_slowly_charging(struct smb_charger *chg,
-					const union power_supply_propval *val)
-{
-	if (val->intval ^ chg->slowly_charging) {
-		if (val->intval) {
-			vote(chg->fcc_votable, SLOWLY_CHARGING_VOTER,
-							true, SLOWLY_CHARGING_CURRENT);
-		} else {
-
-			vote(chg->fcc_votable, SLOWLY_CHARGING_VOTER, false, 0);
-		}
-		chg->slowly_charging = (bool)val->intval;
-		rerun_election(chg->fcc_votable);
-		pr_info("slowly charging enabled[%d]\n", val->intval);
-	}
-
-	return 0;
-}
-
-int smblib_get_prop_battery_bq_input_suspend(struct smb_charger *chg,
-					union power_supply_propval *val)
-{
-	val->intval = chg->bq_input_suspend;
-	return 0;
-}
-
-#define HW_ER_RATIO			2
-#define RF_ADC				1875
-#endif
 #endif
 
 /***********************
@@ -3300,11 +2739,6 @@ int smblib_set_prop_input_suspend(struct smb_charger *chg,
 		return rc;
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump)
-		chg->bq_input_suspend = !!(val->intval);
-#endif
-
 	power_supply_changed(chg->batt_psy);
 	return rc;
 }
@@ -3312,22 +2746,7 @@ int smblib_set_prop_input_suspend(struct smb_charger *chg,
 int smblib_set_prop_batt_capacity(struct smb_charger *chg,
 				  const union power_supply_propval *val)
 {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	union power_supply_propval shutdown_delay_en = {0, };
-	/* only enable write reasonable soc value */
-	if (val->intval < 0)
-		chg->fake_capacity = 0;
-	else if (val->intval > 100)
-		chg->fake_capacity = 100;
-	else
-#endif
 	chg->fake_capacity = val->intval;
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	power_supply_set_property(chg->bms_psy,
-				POWER_SUPPLY_PROP_SHUTDOWN_DELAY_ENABLE,
-				&shutdown_delay_en);
-#endif
 
 	power_supply_changed(chg->batt_psy);
 
@@ -3349,51 +2768,6 @@ int smblib_set_prop_batt_status(struct smb_charger *chg,
 }
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#ifdef CONFIG_MACH_XIAOMI_NABU
-int smblib_get_prop_wireless_version(struct smb_charger *chg,
-				     union power_supply_propval *val)
-{
-	int rc;
-
-	chg->idtp_psy = power_supply_get_by_name("idt");
-	if (chg->idtp_psy) {
-		chg->wls_chip_psy = chg->idtp_psy;
-	} else {
-		chg->wip_psy = power_supply_get_by_name("rx1619");
-		if (chg->wip_psy)
-			chg->wls_chip_psy = chg->wip_psy;
-		else
-			return -EINVAL;
-	}
-
-	if (chg->wls_chip_psy)
-		rc = power_supply_get_property(chg->wls_chip_psy,
-				       POWER_SUPPLY_PROP_WIRELESS_VERSION, val);
-	return rc;
-}
-
-int smblib_get_prop_wireless_fw_version(struct smb_charger *chg,
-				     union power_supply_propval *val)
-{
-	int rc;
-
-	chg->idtp_psy = power_supply_get_by_name("idt");
-	if (chg->idtp_psy) {
-		chg->wls_chip_psy = chg->idtp_psy;
-	} else {
-		chg->wip_psy = power_supply_get_by_name("rx1619");
-		if (chg->wip_psy)
-			chg->wls_chip_psy = chg->wip_psy;
-		else
-			return -EINVAL;
-	}
-
-	if (chg->wls_chip_psy)
-		rc = power_supply_get_property(chg->wls_chip_psy,
-				       POWER_SUPPLY_PROP_WIRELESS_FW_VERSION, val);
-	return rc;
-}
-#endif
 
 #define ADAPTER_NONE 0x00
 #define ADAPTER_SDP  0x01
@@ -3406,11 +2780,6 @@ int smblib_get_prop_wireless_fw_version(struct smb_charger *chg,
 #define ADAPTER_XIAOMI_QC3    0x09
 #define ADAPTER_XIAOMI_PD     0x0a
 #define ADAPTER_ZIMI_CAR_POWER    0x0b
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-#define ADAPTER_XIAOMI_PD_40W     0x0c
-#define ADAPTER_VOICE_BOX     0x0d
-#define ADAPTER_XIAOMI_PD_50W 0x0e
-#endif
 
 static int smblib_dc_therm_charging(struct smb_charger *chg,
 					int temp_level)
@@ -3435,11 +2804,6 @@ static int smblib_dc_therm_charging(struct smb_charger *chg,
 		switch (pval.intval) {
 		case ADAPTER_XIAOMI_QC3:
 		case ADAPTER_ZIMI_CAR_POWER:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		case ADAPTER_XIAOMI_PD_40W:
-		case ADAPTER_XIAOMI_PD_50W:
-		case ADAPTER_VOICE_BOX:
-#endif
 			thermal_icl_ua = chg->thermal_mitigation_dc[temp_level];
 			break;
 		case ADAPTER_QC2:
@@ -3532,52 +2896,19 @@ static int smblib_therm_charging(struct smb_charger *chg)
 		thermal_icl_ua = chg->thermal_mitigation_qc2[chg->system_temp_level];
 		break;
 	case POWER_SUPPLY_TYPE_USB_HVDCP_3:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump) {
-			thermal_fcc_ua =
-				chg->thermal_fcc_qc3_cp[chg->system_temp_level];
-		} else {
-#endif
 			if (chg->cp_reason == POWER_SUPPLY_CP_HVDCP3) {
 				if (chg->is_qc_class_a)
 					thermal_fcc_ua =
 						chg->thermal_fcc_qc3_cp[chg->system_temp_level];
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-				else if (chg->temp_27W_enable)
-					thermal_fcc_ua =
-						chg->thermal_fcc_qc3_classb_cp[chg->system_temp_level];
-#endif
 				else
 					thermal_fcc_ua =
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-						chg->thermal_fcc_qc3_cp[chg->system_temp_level];
-#else
 						chg->thermal_fcc_qc3_classb_cp[chg->system_temp_level];
-#endif
 			} else {
 				thermal_fcc_ua =
 					chg->thermal_fcc_qc3_normal[chg->system_temp_level];
 			}
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		}
-#endif
 		break;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	case POWER_SUPPLY_TYPE_USB_HVDCP_3P5:
-		thermal_fcc_ua =
-				chg->thermal_fcc_qc3_cp[chg->system_temp_level];
-		break;
-#endif
 	case POWER_SUPPLY_TYPE_USB_PD:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump) {
-			if (chg->pps_thermal_level < 0)
-					chg->pps_thermal_level = chg->system_temp_level;
-			pr_err("chg->pps_thermal_level=%d,chg->system_temp_level=%d\n", chg->pps_thermal_level, chg->system_temp_level);
-			thermal_fcc_ua =
-					chg->thermal_fcc_pps_cp[chg->pps_thermal_level];
-		} else {
-#endif
 			if (chg->cp_reason == POWER_SUPPLY_CP_PPS) {
 				thermal_fcc_ua =
 					chg->thermal_fcc_pps_cp[chg->system_temp_level];
@@ -3609,9 +2940,6 @@ static int smblib_therm_charging(struct smb_charger *chg)
 					thermal_icl_ua =
 							chg->thermal_mitigation_pd_base[chg->system_temp_level];
 			}
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		}
-#endif
 		break;
 	case POWER_SUPPLY_TYPE_USB_DCP:
 	default:
@@ -3635,12 +2963,7 @@ static int smblib_therm_charging(struct smb_charger *chg)
 		pr_info("thermal_fcc_ua is %d\n", thermal_fcc_ua);
 
 		if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-				|| chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5
-				|| ((chg->cp_reason == POWER_SUPPLY_CP_PPS || chg->use_bq_pump)
-#else
 				|| (chg->cp_reason == POWER_SUPPLY_CP_PPS
-#endif
 				&& chg->real_charger_type == POWER_SUPPLY_TYPE_USB_PD)) {
 			/* if use qc3 or pps charge with cp, also limit icl when high level */
 			if (chg->system_temp_level >= ICL_LIMIT_LEVEL_THR)
@@ -3684,30 +3007,6 @@ static int smblib_therm_charging(struct smb_charger *chg)
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void smblib_thermal_setting_work(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-						thermal_setting_work.work);
-
-	if (chg->pps_thermal_level > chg->system_temp_level) {
-		if (chg->pps_thermal_level - chg->system_temp_level >= 2)
-			chg->pps_thermal_level -= 2;
-		else
-			chg->pps_thermal_level -= 1;
-	} else if (chg->pps_thermal_level < chg->system_temp_level) {
-		if (chg->system_temp_level - chg->pps_thermal_level >= 2)
-			chg->pps_thermal_level += 2;
-		else
-			chg->pps_thermal_level += 1;
-	}
-
-	smblib_therm_charging(chg);
-
-	if (chg->pps_thermal_level != chg->system_temp_level)
-		schedule_delayed_work(&chg->thermal_setting_work, 3 * HZ);
-}
-#endif
 #endif
 
 int smblib_set_prop_system_temp_level(struct smb_charger *chg,
@@ -3738,19 +3037,7 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 
 	chg->system_temp_level = val->intval;
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (!chg->use_bq_pump) {
-		if (chg->system_temp_level >= (chg->thermal_levels - 1)) {
-			if (!chg->cp_disable_votable)
-				chg->cp_disable_votable = find_votable("CP_DISABLE");
-			if (chg->cp_disable_votable)
-				vote(chg->cp_disable_votable, THERMAL_DAEMON_VOTER, true, 0);
-
-			return vote(chg->chg_disable_votable,
-				THERMAL_DAEMON_VOTER, true, 0);
-		}
-	}
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	if (chg->system_temp_level >= (chg->thermal_levels - 1))
 		return vote(chg->chg_disable_votable,
 			THERMAL_DAEMON_VOTER, true, 0);
@@ -3761,20 +3048,7 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 #endif
 
 	vote(chg->chg_disable_votable, THERMAL_DAEMON_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (!chg->use_bq_pump && chg->cp_disable_votable)
-		vote(chg->cp_disable_votable, THERMAL_DAEMON_VOTER, false, 0);
-
-	if (chg->use_bq_pump
-			&& chg->real_charger_type == POWER_SUPPLY_TYPE_USB_PD) {
-		if (chg->pps_fcc_therm_work_disabled) {
-			chg->pps_thermal_level = chg->system_temp_level;
-			smblib_therm_charging(chg);
-		} else
-			schedule_delayed_work(&chg->thermal_setting_work, 3 * HZ);
-	} else
-		smblib_therm_charging(chg);
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	smblib_therm_charging(chg);
 #else
 	if (chg->system_temp_level == 0)
@@ -3980,12 +3254,6 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 	u8 stat;
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump) {
-		pr_info("dp_dm is controled by our self\n");
-		return rc;
-	}
-#endif
 
 	/* if raise_vbus work is running, ignore dp_dm pulses */
 	if (chg->raise_vbus_to_detect)
@@ -4095,9 +3363,6 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		break;
 	case POWER_SUPPLY_DP_DM_FORCE_5V:
 		rc = smblib_force_vbus_voltage(chg, FORCE_5V_BIT);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		chg->pulse_cnt = 0;
-#endif
 		if (rc < 0)
 			pr_err("Failed to force 5V\n");
 		break;
@@ -4187,140 +3452,6 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 	return rc;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-int smblib_dp_dm_bq(struct smb_charger *chg, int val)
-{
-	int rc = 0;
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	int qc3p5_dp_cnt = 0;
-#endif
-
-	/* if raise_vbus work is running, ignore dp_dm pulses */
-	if (chg->raise_vbus_to_detect)
-		return rc;
-
-	switch (val) {
-	case POWER_SUPPLY_DP_DM_DP_PULSE:
-		/*
-		 * if hvdcp_opti wrongly send more than 30 dp pulse(11V) to smb5,
-		 * ignore them to allow maxium vbus as 11V, as charge pump do not
-		 * need the vin more than 11V, and protect the device.
-		 */
-		if (chg->pulse_cnt > MAX_PLUSE_COUNT_ALLOWED
-#ifdef CONFIG_MACH_XIAOMI_NABU
-			&& chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3
-#endif
-		) {
-			return rc;
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		} else if (chg->qc3p5_supported
-				&& chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5) {
-			if (chg->pulse_cnt > MAX_QC3P5_PLUSE_COUNT_ALLOWED)
-				return rc;
-			else if (chg->pulse_cnt >= QC3P5_DP_RAPIDLY_TUNE_ALLOWED)
-				chg->qc3p5_dp_tune_rapidly = false;
-			else
-				chg->qc3p5_dp_tune_rapidly = true;
-#endif
-		}
-
-		/*
-		 * Pre-emptively increment pulse count to enable the setting
-		 * of FSW prior to increasing voltage.
-		 */
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		if (chg->qc3p5_dp_tune_rapidly)
-			chg->pulse_cnt += QC3P5_DP_RAPIDLY_TUNE_PULSE;
-		else
-			chg->pulse_cnt++;
-#else
-		chg->pulse_cnt++;
-#endif
-
-		rc = smblib_hvdcp3_set_fsw(chg);
-		if (rc < 0)
-			smblib_err(chg, "Couldn't set QC3.0 Fsw rc=%d\n", rc);
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		if (chg->qc3p5_dp_tune_rapidly) {
-			for (qc3p5_dp_cnt = 1; qc3p5_dp_cnt <= QC3P5_DP_RAPIDLY_TUNE_PULSE; qc3p5_dp_cnt++) {
-				rc = smblib_dp_pulse(chg);
-				if (rc < 0) {
-					smblib_err(chg, "Couldn't increase pulse count rc=%d\n", rc);
-					chg->pulse_cnt--;
-				}
-				smblib_dbg(chg, PR_PARALLEL, "DP_DM_DP_PULSE rapidly rc=%d cnt=%d\n",
-						rc, chg->pulse_cnt - QC3P5_DP_RAPIDLY_TUNE_PULSE + qc3p5_dp_cnt);
-				usleep_range(8000, 8010);	// delay 8ms
-			}
-		} else {
-#endif
-		rc = smblib_dp_pulse(chg);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't increase pulse count rc=%d\n",
-				rc);
-			/*
-			 * Increment pulse count failed;
-			 * reset to former value.
-			 */
-			chg->pulse_cnt--;
-		}
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		}
-#endif
-
-		smblib_dbg(chg, PR_PARALLEL, "DP_DM_DP_PULSE rc=%d cnt=%d\n",
-				rc, chg->pulse_cnt);
-		/*
-		 * if use class_a qc, and slave ic is charge pump, should limit
-		 * maxium icl to 1.9A, as VBUS will raise to about 9V to 9.8V,
-		 * so we set icl to 1.9A when vbus raise above 7.4V
-		 */
-		if (chg->is_qc_class_a && chg->sec_cp_present) {
-			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR
-					 && !chg->high_vbus_detected) {
-				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, true,
-					HVDCP_CLASS_A_FOR_CP_UA);
-				chg->high_vbus_detected = true;
-			}
-		}
-		break;
-
-	case POWER_SUPPLY_DP_DM_DM_PULSE:
-		rc = smblib_dm_pulse(chg);
-		if (!rc && chg->pulse_cnt)
-			chg->pulse_cnt--;
-		smblib_dbg(chg, PR_PARALLEL, "DP_DM_DM_PULSE rc=%d cnt=%d\n",
-				rc, chg->pulse_cnt);
-		/*
-		 * if use class_a qc, and slave ic is charge pump, should restore
-		 * icl to 2.4A when charge pump is not working for class_a qc
-		 */
-		if (chg->is_qc_class_a && chg->use_bq_pump) {
-			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR
-					 && chg->high_vbus_detected) {
-				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false,
-					0);
-				chg->high_vbus_detected = false;
-			}
-		}
-		break;
-
-	case POWER_SUPPLY_DP_DM_FORCE_5V:
-		rc = smblib_force_vbus_voltage(chg, FORCE_5V_BIT);
-		chg->pulse_cnt = 0;
-		if (rc < 0)
-			pr_err("Failed to force 5V\n");
-		break;
-
-	default:
-		break;
-	}
-
-	return rc;
-}
-#endif
-
 int smblib_disable_hw_jeita(struct smb_charger *chg, bool disable)
 {
 	int rc;
@@ -4344,7 +3475,7 @@ int smblib_disable_hw_jeita(struct smb_charger *chg, bool disable)
 	return 0;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 int smblib_get_prop_wireless_version(struct smb_charger *chg,
 				     union power_supply_propval *val)
 {
@@ -4502,22 +3633,6 @@ static int smblib_update_thermal_readings(struct smb_charger *chg)
 #define THERM_REG_RECHECK_DELAY_1S	1000	/* 1 sec */
 #define THERM_REG_RECHECK_DELAY_8S	8000	/* 8 sec */
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void smblib_report_soc_decimal_work(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-						report_soc_decimal_work.work);
-	int quick_charge_type;
-
-	quick_charge_type = smblib_get_quick_charge_type(chg);
-
-	if (QUICK_CHARGE_TURBE == quick_charge_type) {
-		pr_info("report bms uevent when enter turbe charge!\n ");
-		power_supply_changed(chg->bms_psy);
-	}
-}
-#endif
-
 static int smblib_process_thermal_readings(struct smb_charger *chg)
 {
 	int rc = 0, wdog_timeout = SNARL_WDOG_TMOUT_8S;
@@ -4621,10 +3736,6 @@ out:
 		 */
 		if (chg->thermal_status == TEMP_SHUT_DOWN_SMB)
 			goto exit;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump)
-			chg->bq_input_suspend = !!suspend_input;
-#endif
 
 		/* Suspend input if SHDN threshold reached */
 		vote(chg->dc_suspend_votable, SW_THERM_REGULATION_VOTER,
@@ -4760,10 +3871,8 @@ int smblib_get_prop_dc_online(struct smb_charger *chg,
 			rc);
 		return rc;
 	}
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 	smblib_dbg(chg, PR_REGISTER, "POWER_PATH_STATUS = 0x%02x\n",
 		   stat);
-#endif
 
 	val->intval = (stat & USE_DCIN_BIT) &&
 		      (stat & VALID_INPUT_POWER_SOURCE_STS_BIT);
@@ -4865,11 +3974,7 @@ int smblib_set_prop_voltage_wls_output(struct smb_charger *chg,
 				POWER_SUPPLY_PROP_TX_ADAPTER,
 				&pval);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (pval.intval == 9 || pval.intval == 11 || pval.intval == 12 || pval.intval == 13 || pval.intval == 14) {
-#else
 	if (pval.intval == 9 || pval.intval == 11 || pval.intval == 12) {
-#endif
 		if (val->intval >= 9200000 && val->intval < 9500000)
 			vote(chg->dc_icl_votable, DCIN_LIMIT_VOTER, true, 2000000);
 		else if (val->intval > 9500000)
@@ -4964,23 +4069,6 @@ int smblib_set_prop_dc_reset(struct smb_charger *chg)
 	return rc;
 }
 
-#ifdef CONFIG_MACH_XIAOMI_NABU
-void smblib_set_prop_pen_mac(struct smb_charger *chg,
-				const union power_supply_propval *val)
-{
-	smblib_dbg(chg, PR_WLS, "pen mac raw %llx\n", val->int64val);
-	chg->pen_bt_mac = val->int64val;
-	if (!chg->wls_psy) {
-		chg->wls_psy = power_supply_get_by_name("wireless");
-		if (!chg->wls_psy) {
-			smblib_err(chg, "no wireless power supply, return\n");
-			return;
-		}
-	}
-	power_supply_changed(chg->wls_psy);
-}
-#endif
-
 /*******************
  * USB PSY GETTERS *
  *******************/
@@ -5030,24 +4118,7 @@ int smblib_get_prop_usb_online(struct smb_charger *chg,
 		return rc;
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump) {
-		rc = smblib_get_prop_usb_present(chg, &pval);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't get usb present rc = %d\n", rc);
-			return rc;
-		}
-
-		usb_present = pval.intval;
-
-		if (usb_present && chg->use_bq_pump
-					&& (get_client_vote_locked(chg->usb_icl_votable,
-							MAIN_CHG_VOTER) == MAIN_CHARGER_STOP_ICL)) {
-			val->intval = true;
-			return rc;
-		}
-	}
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	rc = smblib_get_prop_usb_present(chg, &pval);
 	if (rc < 0) {
 		smblib_err(chg, "Couldn't get usb present rc = %d\n", rc);
@@ -5508,11 +4579,7 @@ static int smblib_get_prop_ufp_mode(struct smb_charger *chg)
 	case SNK_DAM_500MA_BIT:
 	case SNK_DAM_1500MA_BIT:
 	case SNK_DAM_3000MA_BIT:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		return POWER_SUPPLY_TYPEC_SOURCE_DEFAULT;
-#else
 		return POWER_SUPPLY_TYPEC_SINK_DEBUG_ACCESSORY;
-#endif
 	default:
 		break;
 	}
@@ -5556,9 +4623,7 @@ static int smblib_get_prop_dfp_mode(struct smb_charger *chg)
 				rc);
 		return POWER_SUPPLY_TYPEC_NONE;
 	}
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 	smblib_dbg(chg, PR_REGISTER, "TYPE_C_SRC_STATUS_REG = 0x%02x\n", stat);
-#endif
 
 	switch (stat & DETECTED_SNK_TYPE_MASK) {
 	case AUDIO_ACCESS_RA_RA_BIT:
@@ -5997,7 +5062,6 @@ int smblib_get_prop_connector_health(struct smb_charger *chg)
 	return POWER_SUPPLY_HEALTH_COOL;
 }
 
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 static int get_rp_based_dcp_current(struct smb_charger *chg, int typec_mode)
 {
 	int rp_ua;
@@ -6015,7 +5079,6 @@ static int get_rp_based_dcp_current(struct smb_charger *chg, int typec_mode)
 
 	return rp_ua;
 }
-#endif
 
 /*******************
  * USB PSY SETTERS *
@@ -6045,11 +5108,7 @@ int smblib_set_prop_pd_current_max(struct smb_charger *chg,
 static int smblib_handle_usb_current(struct smb_charger *chg,
 					int usb_current)
 {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	int rc = 0, typec_mode;
-#else
 	int rc = 0, rp_ua, typec_mode;
-#endif
 	union power_supply_propval val = {0, };
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	bool is_float = false;
@@ -6095,20 +5154,14 @@ static int smblib_handle_usb_current(struct smb_charger *chg,
 				 * based of Rp.
 				 */
 				typec_mode = smblib_get_prop_typec_mode(chg);
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 				rp_ua = get_rp_based_dcp_current(chg,
 								typec_mode);
-#endif
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 				if (rp_ua == DCP_CURRENT_UA)
 					rp_ua = FLOAT_CHARGER_UA;
 #endif
 				rc = vote(chg->usb_icl_votable,
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-						SW_ICL_MAX_VOTER, true, FLOAT_CHARGER_UA);
-#else
 						SW_ICL_MAX_VOTER, true, rp_ua);
-#endif
 				if (rc < 0)
 					return rc;
 			} else {
@@ -6472,16 +5525,6 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 
 	smblib_apsd_enable(chg, !chg->pd_active);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (!chg->pd && chg->use_bq_pump) {
-		chg->pd = devm_usbpd_get_by_phandle(chg->dev,
-				"qcom,usbpd-phandle");
-		if (IS_ERR_OR_NULL(chg->pd))
-			pr_err("Failed to get pd handle %ld\n",
-					PTR_ERR(chg->pd));
-	}
-#endif
-
 	update_sw_icl_max(chg, apsd->pst);
 
 	if (chg->pd_active) {
@@ -6502,11 +5545,7 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		/*set the icl to PD_UNVERIFED_CURRENT when pd is not verifed*/
 		if (!chg->pd_verifed) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			rc = vote(chg->fcc_votable, PD_VERIFED_VOTER, true, PD_UNVERIFED_CURRENT);
-#else
 			rc = vote(chg->usb_icl_votable, PD_VERIFED_VOTER, true, PD_UNVERIFED_CURRENT);
-#endif
 			if (rc < 0)
 				smblib_err(chg, "Couldn't unvote PD_VERIFED_VOTER, rc=%d\n", rc);
 		}
@@ -6524,21 +5563,7 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 			if (rc < 0)
 				dev_err(chg->dev, "Couldn't enable secondary charger rc=%d\n",
 					rc);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			else
-				chg->cp_reason = POWER_SUPPLY_CP_PPS;
-#endif
 		}
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->pd_active == POWER_SUPPLY_PD_PPS_ACTIVE
-						&& chg->six_pin_step_charge_enable) {
-			/* start six pin battery step charge monitor work */
-			schedule_delayed_work(&chg->six_pin_batt_step_chg_work,
-					msecs_to_jiffies(STEP_CHG_DELAYED_START_MS));
-		}
-
-		smblib_therm_charging(chg);
-#endif
 	} else {
 		vote(chg->usb_icl_votable, PD_VOTER, false, 0);
 		vote(chg->limited_irq_disable_votable, CHARGER_TYPE_VOTER,
@@ -6566,14 +5591,14 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 	smblib_usb_pd_adapter_allowance_override(chg,
 			!!chg->pd_active ? FORCE_5V : FORCE_NULL);
 
-#if !(defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)))
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 	smblib_update_usb_type(chg);
 #else
 	if (!chg->fake_usb_insertion)
 		smblib_update_usb_type(chg);
 #endif
 
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	smblib_therm_charging(chg);
 #endif
 
@@ -6812,16 +5837,6 @@ int smblib_get_charge_current(struct smb_charger *chg,
 	}
 
 	typec_source_rd = smblib_get_prop_ufp_mode(chg);
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	/* QC 3.5 adapter */
-	if (chg->qc3p5_supported &&
-			(apsd_result->pst == POWER_SUPPLY_TYPE_USB_HVDCP_3P5) &&
-			(chg->qc3p5_power_limit_w == 40)) {
-		*total_current_ua = HVDCP3P5_40W_CURRENT_UA;
-		return 0;
-	}
-#endif
 
 	/* QC 2.0/3.0 adapter */
 #ifdef CONFIG_MACH_XIAOMI_SM8150
@@ -7371,189 +6386,6 @@ static void smblib_cc_un_compliant_charge_work(struct work_struct *work)
 	}
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void smb_check_init_boot(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-					check_init_boot.work);
-	first_boot_flag = true;
-	if (chg->usb_psy)
-		power_supply_changed(chg->usb_psy);
-}
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-static int fv_over_limit_times;
-#define OVER_FV_MAX_TIMES	10
-static void smblib_check_vbat_work(struct work_struct *work)
-{
-	int rc;
-	int effective_fv_uv;
-	union power_supply_propval val;
-
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-			check_vbat_work.work);
-	if (!chg->cp_psy) {
-		chg->cp_psy = power_supply_get_by_name("bq2597x-standalone");
-		if (!chg->cp_psy){
-			chg->cp_psy = power_supply_get_by_name("ln8000");
-			if (!chg->cp_psy){
-				pr_err("cp_psy not found\n");
-				return;
-			}
-		}
-	}
-
-	rc = power_supply_get_property(chg->cp_psy,
-				POWER_SUPPLY_PROP_MODEL_NAME, &val);
-	if (rc < 0) {
-		pr_err("Error in getting charge IC name, rc=%d\n", rc);
-		return;
-	}
-
-	if (strcmp(val.strval, "bq2597x-standalone") == 0) {
-		rc = power_supply_get_property(chg->cp_psy,
-				POWER_SUPPLY_PROP_TI_BATTERY_VOLTAGE, &val);
-		pr_err("getting ti battery voltage = %d\n", val.intval);
-		if (rc < 0) {
-			pr_err("Error in getting ti battery voltage, rc=%d\n", rc);
-			return;
-		}
-		if (val.intval > 4800) {
-			if (fv_over_limit_times++  > OVER_FV_MAX_TIMES) {
-				fv_over_limit_times = 0;
-				effective_fv_uv = get_effective_result_locked(chg->fv_votable);
-				vote(chg->fv_votable, BATT_BQ2597X_VOTER, true, effective_fv_uv - 10000);
-			}
-		}
-	}
-	schedule_delayed_work(&chg->check_vbat_work, msecs_to_jiffies(200));
-
-}
-#endif
-
-#define REDUCED_CURRENT		500000
-static int smblib_get_effective_fcc_val(struct smb_charger *chg)
-{
-	int effective_fcc_val = 0;
-
-	effective_fcc_val = get_effective_result(chg->fcc_votable);
-	return effective_fcc_val;
-}
-
-static int check_reduce_fcc_condition(struct smb_charger *chg)
-{
-	union power_supply_propval val = {0, };
-	int rc, ibat = 0;
-	int effective_fcc = 0;
-
-	if (!chg->cp_psy) {
-		chg->cp_psy = power_supply_get_by_name("bq2597x-standalone");
-	}
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	if (!chg->cp_psy){
-		chg->cp_psy = power_supply_get_by_name("ln8000");
-	}
-#endif
-
-	if (!chg->cp_psy) {
-		pr_err("cp_psy not found\n");
-		return 0;
-	}
-
-	rc = power_supply_get_property(chg->cp_psy,
-				POWER_SUPPLY_PROP_CHARGING_ENABLED, &val);
-	if (rc < 0) {
-		pr_err("Error in getting cp charge enable, rc=%d\n", rc);
-		return 0;
-	}
-	chg->cp_charge_enabled = !!val.intval;
-
-	rc = power_supply_get_property(chg->batt_psy, POWER_SUPPLY_PROP_STATUS,
-						&val);
-	if (rc < 0) {
-		pr_err("Error in getting charging status, rc=%d\n", rc);
-		return 0;
-	}
-	chg->charge_status = val.intval;
-
-	rc = power_supply_get_property(chg->batt_psy,
-					POWER_SUPPLY_PROP_CHARGE_TYPE, &val);
-	if (rc < 0) {
-		pr_err("Error in getting charge type, rc=%d\n", rc);
-		return 0;
-	}
-	chg->charge_type = val.intval;
-
-	rc = power_supply_get_property(chg->batt_psy, POWER_SUPPLY_PROP_HEALTH,
-						&val);
-	if (rc < 0) {
-		pr_err("Error in getting charging status, rc=%d\n", rc);
-		return 0;
-	}
-	chg->batt_health = val.intval;
-
-	pr_info("cp_charge_enabled(%d), charge_status(%d), charge_type(%d), batt_health(%d)\n",
-			chg->cp_charge_enabled, chg->charge_status, chg->charge_type, chg->batt_health);
-
-	/* should add battery health later */
-	if (!chg->cp_charge_enabled ||
-		(chg->charge_status != POWER_SUPPLY_STATUS_CHARGING) ||
-		(chg->charge_type != POWER_SUPPLY_CHARGE_TYPE_FAST) ||
-		(chg->batt_health != POWER_SUPPLY_HEALTH_GOOD))
-		return 0;
-
-	rc = smblib_get_prop_from_bms(chg,
-				POWER_SUPPLY_PROP_CURRENT_NOW, &val);
-	if (rc < 0)
-		return 0;
-
-	ibat = val.intval/1000;
-	if (ibat > -450) {
-		pr_info("Skip CHG ESR, Fails IBAT ibat(%d)\n", ibat);
-		return 0;
-	}
-
-	effective_fcc = smblib_get_effective_fcc_val(chg);
-	if (effective_fcc < 0)
-		return 0;
-
-	return effective_fcc;
-}
-
-/* In order to calculate battery esr */
-static void reduce_fcc_work(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-							reduce_fcc_work.work);
-	int effective_fcc;
-	int esr_work_time = ESR_WORK_TIME_180S;
-	bool reduce_fcc = false;
-
-	effective_fcc = check_reduce_fcc_condition(chg);
-	if (effective_fcc > 0) {
-		if (chg->esr_work_status == ESR_CHECK_FCC_NOLIMIT) {
-			effective_fcc -= REDUCED_CURRENT;
-			chg->esr_work_status = ESR_CHECK_FCC_LIMITED;
-			reduce_fcc = true;
-			esr_work_time = ESR_WORK_TIME_2S;
-		} else {
-			chg->esr_work_status = ESR_CHECK_FCC_NOLIMIT;
-			reduce_fcc = false;
-			esr_work_time = ESR_WORK_TIME_180S;
-		}
-	} else {
-		chg->esr_work_status = ESR_CHECK_FCC_NOLIMIT;
-		reduce_fcc = false;
-		esr_work_time = ESR_WORK_TIME_180S;
-		pr_info("calculate esr condition not satisfy.\n");
-	}
-
-	vote(chg->fcc_votable, ESR_WORK_VOTER, reduce_fcc, effective_fcc);
-	schedule_delayed_work(&chg->reduce_fcc_work,
-				msecs_to_jiffies(esr_work_time));
-}
-#endif
 #endif
 
 static void smblib_micro_usb_plugin(struct smb_charger *chg, bool vbus_rising)
@@ -7565,9 +6397,6 @@ static void smblib_micro_usb_plugin(struct smb_charger *chg, bool vbus_rising)
 	}
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void typec_src_removal(struct smb_charger *chg);
-#endif
 void smblib_usb_plugin_hard_reset_locked(struct smb_charger *chg)
 {
 	int rc;
@@ -7592,10 +6421,6 @@ void smblib_usb_plugin_hard_reset_locked(struct smb_charger *chg)
 		/* Remove FCC_STEPPER 1.5A init vote to allow FCC ramp up */
 		if (chg->fcc_stepper_enable)
 			vote(chg->fcc_votable, FCC_STEPPER_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->six_pin_step_charge_enable)
-			smblib_get_start_vbat_before_step_charge(chg);
-#endif
 	} else {
 		if (chg->wa_flags & BOOST_BACK_WA) {
 			data = chg->irq_info[SWITCHER_POWER_OK_IRQ].irq_data;
@@ -7612,19 +6437,10 @@ void smblib_usb_plugin_hard_reset_locked(struct smb_charger *chg)
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		cancel_delayed_work_sync(&chg->charger_type_recheck);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		chg->hvdcp_recheck_status = false;
-#endif
 		chg->recheck_charger = false;
 		chg->precheck_charger_type = POWER_SUPPLY_TYPE_UNKNOWN;
 		if (chg->cc_un_compliant_detected) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			/* disable apsd if cc_un_compliant detected after plug out */
-			//smblib_apsd_enable(chg, false);
-			typec_src_removal(chg);
-#else
 			smblib_hvdcp_detect_enable(chg, false);
-#endif
 			chg->cc_un_compliant_detected = false;
 		}
 
@@ -7665,12 +6481,6 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 	if (vbus_rising) {
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		/* when vbus present, enable batt_temp irq wakeup */
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->irq_info[BAT_TEMP_IRQ].irq && !chg->batt_temp_irq_enabled) {
-			enable_irq_wake(chg->irq_info[BAT_TEMP_IRQ].irq);
-			chg->batt_temp_irq_enabled = true;
-		}
-#endif
 		if (smblib_get_prop_dfp_mode(chg) != POWER_SUPPLY_TYPEC_NONE
 				&& smblib_get_prop_dfp_mode(chg)
 					!= POWER_SUPPLY_TYPEC_SINK_AUDIO_ADAPTER) {
@@ -7687,10 +6497,6 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 		if (rc < 0)
 			smblib_err(chg, "Couldn't to enable DPDM rc=%d\n", rc);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		smblib_check_batt_authentic(chg);
-#endif
-
 		/* Enable SW Thermal regulation */
 		rc = smblib_set_sw_thermal_regulation(chg, true);
 		if (rc < 0)
@@ -7701,17 +6507,8 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 		if (chg->fcc_stepper_enable)
 			vote(chg->fcc_votable, FCC_STEPPER_VOTER, false, 0);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->six_pin_step_charge_enable)
-			smblib_get_start_vbat_before_step_charge(chg);
-#endif
-
 		/* Schedule work to enable parallel charger */
 		vote(chg->awake_votable, PL_DELAY_VOTER, true, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (!first_boot_flag)
-			schedule_delayed_work(&chg->check_init_boot, msecs_to_jiffies(18000));
-#endif
 		schedule_delayed_work(&chg->pl_enable_work,
 					msecs_to_jiffies(PL_DELAY_MS));
 #ifdef CONFIG_MACH_XIAOMI_SM8150
@@ -7719,24 +6516,9 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 					msecs_to_jiffies(CHARGER_RECHECK_DELAY_MS));
 		schedule_delayed_work(&chg->cc_un_compliant_charge_work,
 					msecs_to_jiffies(CC_UN_COMPLIANT_START_DELAY_MS));
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		schedule_delayed_work(&chg->check_vbat_work, msecs_to_jiffies(200));
-#endif
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump)
-			schedule_delayed_work(&chg->reduce_fcc_work,
-						msecs_to_jiffies(ESR_WORK_TIME_180S));
-#endif
 #endif
 	} else {
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		/* when vbus absent, disable batt_temp irq wakeup */
-		if (chg->irq_info[BAT_TEMP_IRQ].irq && chg->batt_temp_irq_enabled) {
-			disable_irq_wake(chg->irq_info[BAT_TEMP_IRQ].irq);
-			chg->batt_temp_irq_enabled = false;
-		}
-#endif
 
 		if (chg->fake_usb_insertion) {
 			chg->fake_usb_insertion = false;
@@ -7744,12 +6526,6 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 		}
 
 		cancel_delayed_work_sync(&chg->charger_type_recheck);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->use_bq_pump) {
-			cancel_delayed_work_sync(&chg->reduce_fcc_work);
-			vote(chg->fcc_votable, ESR_WORK_VOTER, false, 0);
-		}
-#endif
 #endif
 
 		/* Disable SW Thermal Regulation */
@@ -7809,19 +6585,10 @@ void smblib_usb_plugin_locked(struct smb_charger *chg)
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 		if (chg->cc_un_compliant_detected) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			/* disable apsd if cc_un_compliant detected after plug out */
-			//smblib_apsd_enable(chg, false);
-			typec_src_removal(chg);
-#else
 			smblib_hvdcp_detect_enable(chg, false);
-#endif
 			chg->cc_un_compliant_detected = false;
 		}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		chg->hvdcp_recheck_status = false;
-#endif
 		chg->recheck_charger = false;
 		chg->precheck_charger_type = POWER_SUPPLY_TYPE_UNKNOWN;
 		/* clear chg_awake wakeup source when charger is absent */
@@ -7870,188 +6637,8 @@ static void smblib_handle_sdp_enumeration_done(struct smb_charger *chg,
 		   rising ? "rising" : "falling");
 }
 
-#ifdef CONFIG_MACH_XIAOMI_NABU
-static bool qc3p5_vbus_timeout_check(struct smb_charger *chg,
-		int timeout_ms, int vbus_lo_bound,
-		int vbus_hi_bound, int *vbus_uv)
-{
-		union power_supply_propval pval;
-		ktime_t start_kt, delta_kt;
-		int rc = 0;
-
-		rc = power_supply_get_property(chg->usb_psy,
-				POWER_SUPPLY_PROP_VOLTAGE_NOW, &pval);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't get VBUS voltage rc=%d\n", rc);
-			return false;
-		}
-
-		start_kt = ktime_get_boottime();
-		delta_kt = ktime_sub(ktime_get_boottime(), start_kt);
-		while (((pval.intval <= vbus_lo_bound) || (pval.intval >= vbus_hi_bound))
-				&& (ktime_to_ms(delta_kt) < timeout_ms)) {
-			rc = power_supply_get_property(chg->usb_psy,
-					POWER_SUPPLY_PROP_VOLTAGE_NOW, &pval);
-			if (rc < 0) {
-				smblib_err(chg, "Couldn't get VBUS voltage rc=%d\n", rc);
-				return false;
-			}
-			delta_kt = ktime_sub(ktime_get_boottime(), start_kt);
-		}
-
-		if ((pval.intval <= vbus_lo_bound)
-				|| (pval.intval >= vbus_hi_bound)
-				|| (ktime_to_ms(delta_kt) > timeout_ms)) {
-			smblib_err(chg, "QC3.5: VBUS failed to settle\n");
-			return false;
-		}
-
-		*vbus_uv = (int)pval.intval;
-		smblib_err(chg, "QC3.5: VBUS successfully settled\n");
-
-		return true;
-}
-
-#define	QC3P5_T_TA_DETECTION_TIMEOUT_PMIC_MS	200
-#define	QC3P5_T_TA_CAP_TIMEOUT_PMIC_MS			250
-#define	VBUS_5P5_V_UV							5500000
-#define	VBUS_6P4_V_UV							6400000
-#define	VBUS_6P65_V_UV							6650000
-#define	VBUS_7P35_V_UV							7350000
-#define	VBUS_7P6_V_UV							7600000
-#define	VBUS_8P4_V_UV							8400000
-/*Use 8.55V and 9.8V to account for +10% and -5% spec on 9V for QC2/3 */
-#define	VBUS_8P55_V_UV							8550000
-#define	VBUS_9P8_V_UV							9800000
-
-static int qc3p5_authenticate(struct smb_charger *chg)
-{
-	int i, vbus_uv, rc = 0;
-
-	chg->qc3p5_authenticated = false;
-	chg->qc3p5_authentication_started = true;
-	chg->qc3p5_power_limit_w = 18;//Default to lowest power limit of 18W
-
-	/* Set ICL to 500mA during QC3.5 Authentication */
-	vote(chg->usb_icl_votable, QC3P5_VOTER, true, USBIN_500MA);
-
-	/*
-	 *	 * Fall back to QC3.0 Mode if VBUS doesn't settle between
-	 *		 * 5.5V and 6.4V in 200ms
-	 *			 */
-	if (!qc3p5_vbus_timeout_check(chg, QC3P5_T_TA_DETECTION_TIMEOUT_PMIC_MS,
-				VBUS_5P5_V_UV, VBUS_6P4_V_UV, &vbus_uv)) {
-		smblib_err(chg, "VBUS doesn't reach 6V vbus=%d\n", vbus_uv);
-		return -ENODEV;
-	}
-
-	smblib_err(chg, "QC3P5 AUTH: After QC3.0 Auth VBUS = %d\n", vbus_uv);
-
-	/* Issue +-+-+- to request SRC CAP */
-	for (i = 0; i < 3; i++) {
-		rc = smblib_dp_pulse(chg);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't issue D+ pulse rc=%d\n", rc);
-			return rc;
-		}
-		usleep_range(5000, 5010);
-
-		rc = smblib_dm_pulse(chg);
-		if (rc < 0) {
-			smblib_err(chg, "Couldn't issue D- pulse rc=%d\n", rc);
-			return rc;
-		}
-		usleep_range(5000, 5010);
-	}
-
-	/* Return to QC3.0 Mode if VBUS doesn't reach 7V in 200ms 50ms buffer */
-	if (!qc3p5_vbus_timeout_check(chg, QC3P5_T_TA_CAP_TIMEOUT_PMIC_MS,
-				VBUS_6P65_V_UV, VBUS_9P8_V_UV, &vbus_uv)) {
-		smblib_err(chg, "VBUS doesn't reach 7V vbus=%d\n", vbus_uv);
-		return -ENODEV;
-	}
-	smblib_err(chg, "QC3P5 AUTH: SRC_CAP receieved\n");
-
-	/* Issue ++-- to confirm transition to QC3.5 */
-	rc = smblib_dp_pulse(chg);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't issue D+ pulse rc=%d\n", rc);
-		return rc;
-	}
-	usleep_range(5000, 5010);
-
-	rc = smblib_dp_pulse(chg);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't issue D+ pulse rc=%d\n", rc);
-		return rc;
-	}
-	usleep_range(5000, 5010);
-
-	rc = smblib_dm_pulse(chg);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't issue D- pulse rc=%d\n", rc);
-		return rc;
-	}
-	usleep_range(5000, 5010);
-
-	rc = smblib_dm_pulse(chg);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't issue D- pulse rc=%d\n", rc);
-		return rc;
-	}
-
-	/* SRC CAP 7V for 18W */
-	if ((vbus_uv >= VBUS_6P65_V_UV) && (vbus_uv <= VBUS_7P35_V_UV)) {
-		chg->qc3p5_power_limit_w = 18;
-		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, QC3P5_CHARGER_ICL);
-	/* SRC CAP 8V for 27W */
-	} else if ((vbus_uv >= VBUS_7P6_V_UV) && (vbus_uv <= VBUS_8P4_V_UV)) {
-		chg->qc3p5_power_limit_w = 27;
-		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, QC3P5_CHARGER_ICL);
-	/* SRC CAP 9V for 40W */
-	} else if ((vbus_uv >= VBUS_8P55_V_UV) && (vbus_uv <= VBUS_9P8_V_UV)) {
-		chg->qc3p5_power_limit_w = 40;
-		// QC3.5 40W adapter's icl limited to 4A
-		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, HVDCP3P5_40W_CURRENT_UA);
-	} else {
-		smblib_err(chg, "not supported SRC CAP, vbus=%d\n", vbus_uv);
-		return -ENODEV;
-	}
-
-	chg->qc3p5_authenticated = true;
-	vote(chg->fcc_votable, FCC_MAX_QC3P5_VOTER, true, HVDCP3P5_40W_CURRENT_UA);
-
-	if (chg->support_ffc && !smblib_get_fastcharge_mode(chg))
-	smblib_set_fastcharge_mode(chg, true);
-
-	smblib_err(chg, "QC3P5 AUTH: QC3.5 Authenticated\n");
-	smblib_err(chg, "QC3P5 AUTH: Power Limit = %d\n",
-			chg->qc3p5_power_limit_w);
-
-	return rc;
-}
-#endif
-
 #define APSD_EXTENDED_TIMEOUT_MS	400
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static int smblib_hvdcp3_raise_fsw(struct smb_charger *chg, int pulse_count)
-{
-	if (pulse_count < QC3_PULSES_FOR_6V)
-		smblib_set_opt_switcher_freq(chg,
-				chg->chg_freq.freq_5V);
-	else if (pulse_count < QC3_PULSES_FOR_9V)
-		smblib_set_opt_switcher_freq(chg,
-				chg->chg_freq.freq_6V_8V);
-	else if (pulse_count < QC3_PULSES_FOR_12V)
-		smblib_set_opt_switcher_freq(chg,
-				chg->chg_freq.freq_9V);
-	else
-		smblib_set_opt_switcher_freq(chg,
-				chg->chg_freq.freq_12V);
-	return 0;
-}
-#endif
 
 static void smblib_raise_qc3_vbus_work(struct work_struct *work)
 {
@@ -8070,34 +6657,12 @@ static void smblib_raise_qc3_vbus_work(struct work_struct *work)
 
 	usb_present = val.intval;
 	if (usb_present) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->pd_hard_reset) {
-			if (chg->detect_low_power_qc3_charger)
-				chg->detect_low_power_qc3_charger = false;
-			if (chg->use_bq_pump)
-				vote(chg->usb_icl_votable, HVDCP3_START_ICL_VOTER, false, 0);
-			pr_info("pd hard reset, no need to raise vbus now\n");
-			return;
-		}
-#endif
-
 		chg->raise_vbus_to_detect = true;
 		for (i = 0; i < MAX_PULSE; i++) {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			smblib_hvdcp3_raise_fsw(chg, i);
-#endif
 			rc = smblib_dp_pulse(chg);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			msleep(40);
-#else
 			msleep(30);
-#endif
 		}
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		msleep(200);
-#else
 		msleep(100);
-#endif
 		rc = smblib_get_prop_usb_present(chg, &val);
 		if (rc < 0) {
 			smblib_err(chg, "Couldn't get usb present rc = %d\n", rc);
@@ -8126,12 +6691,7 @@ static void smblib_raise_qc3_vbus_work(struct work_struct *work)
 		else
 			vol_qc_ab_thr = VOL_THR_FOR_QC_CLASS_AB;
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (vbus_now <= vol_qc_ab_thr
-				|| chg->batt_profile_fcc_ua <= QC_CLASS_A_CURRENT_UA) {
-#else
 		if (vbus_now <= vol_qc_ab_thr) {	
-#endif
 			pr_info("qc_class_a charger is detected, batt_profile_fcc=%d\n", chg->batt_profile_fcc_ua);
 			chg->is_qc_class_a = true;
 			vote(chg->fcc_votable,
@@ -8146,44 +6706,20 @@ static void smblib_raise_qc3_vbus_work(struct work_struct *work)
 		if (rc < 0)
 			pr_err("Failed to force 5V\n");
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		msleep(100);
-
-		rc = smblib_dp_pulse(chg);
-#endif
-
 		if (chg->is_qc_class_a) {
 			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
 					HVDCP_CLASS_A_MAX_UA);
 		} else {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
-				HVDCP_CLASS_B_CURRENT_UA);
-			if (chg->support_ffc) {
-				if (!smblib_get_fastcharge_mode(chg))
-					smblib_set_fastcharge_mode(chg, true);
-			}
-#else
 			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
 				HVDCP_CURRENT_UA);
-#endif
 		}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump)
-		vote(chg->usb_icl_votable, HVDCP3_START_ICL_VOTER, false, 0);
-
-	if (!chg->use_bq_pump) {
-#endif
 		/* select charge pump as second charger */
 		rc = smblib_select_sec_charger(chg, POWER_SUPPLY_CHARGER_SEC_CP,
 						POWER_SUPPLY_CP_HVDCP3, false);
 		if (rc < 0)
 			dev_err(chg->dev,
 				"Couldn't enable secondary chargers  rc=%d\n", rc);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	}
-#endif
 
 #ifdef CONFIG_THERMAL
 		if (chg->cp_reason == POWER_SUPPLY_CP_HVDCP3)
@@ -8202,9 +6738,6 @@ struct quick_charge adapter_cap[] = {
 	{ POWER_SUPPLY_TYPE_USB_PD,       QUICK_CHARGE_FAST },
 	{ POWER_SUPPLY_TYPE_USB_HVDCP,    QUICK_CHARGE_FAST },
 	{ POWER_SUPPLY_TYPE_USB_HVDCP_3,  QUICK_CHARGE_FAST },
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	{ POWER_SUPPLY_TYPE_USB_HVDCP_3P5,  QUICK_CHARGE_FLASH },
-#endif
 	{ POWER_SUPPLY_TYPE_WIRELESS,     QUICK_CHARGE_FAST },
 	{0, 0},
 };
@@ -8219,27 +6752,6 @@ int smblib_get_quick_charge_type(struct smb_charger *chg)
 		return -EINVAL;
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	rc = smblib_get_prop_batt_health(chg, &pval);
-	if (rc < 0)
-		smblib_err(chg, "Couldn't get batt health rc=%d\n", rc);
-
-	if ((pval.intval == POWER_SUPPLY_HEALTH_COLD)
-			|| (pval.intval == POWER_SUPPLY_HEALTH_OVERHEAT))
-		return 0;
-
-	/* davinic do not need to report this type */
-	if ((chg->real_charger_type == POWER_SUPPLY_TYPE_USB_PD)
-				&& chg->pd_verifed && chg->qc_class_ab) {
-		return QUICK_CHARGE_TURBE;
-	}
-
-	if (chg->is_qc_class_b || chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5)
-		return QUICK_CHARGE_FLASH;
-
-	if ((chg->real_charger_type == POWER_SUPPLY_TYPE_USB_DCP) && chg->hvdcp_recheck_status)
-		return QUICK_CHARGE_FAST;
-#else
 	rc = smblib_get_prop_batt_status(chg, &pval);
 	if (rc < 0)
 		return -EINVAL;
@@ -8253,7 +6765,6 @@ int smblib_get_quick_charge_type(struct smb_charger *chg)
 
 	if (chg->is_qc_class_b)
 		return QUICK_CHARGE_FLASH;
-#endif
 
 	while (adapter_cap[i].adap_type != 0) {
 		if (chg->real_charger_type == adapter_cap[i].adap_type) {
@@ -8276,72 +6787,13 @@ static void smblib_handle_hvdcp_3p0_auth_done(struct smb_charger *chg,
 	if (!rising)
 		return;
 
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	if (chg->qc3p5_supported) {
-		/* Run QC3P5 Authentication */
-		if (!chg->qc3p5_authentication_started) {
-			rc = qc3p5_authenticate(chg);
-			if (rc < 0) {
-				chg->qc3p5_authenticated = false;
-				dev_err(chg->dev, "QC3.5 Authentication Failed, rc=%d\n", rc);
-			}
-			chg->qc3p5_auth_complete = true;
-			/* Release 500mA QC3.5 Authentication vote */
-			vote(chg->usb_icl_votable, QC3P5_VOTER, false, 0);
-		}
-		smblib_update_usb_type(chg);
-	}
-#endif
-
 	if (chg->mode == PARALLEL_MASTER)
 		vote(chg->pl_enable_votable_indirect, USBIN_V_VOTER, true, 0);
 
 	/* the APSD done handler will set the USB supply type */
 	apsd_result = smblib_get_apsd_result(chg);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	/* for QC3, switch to CP if present */
-	if ((apsd_result->bit & QC_3P0_BIT)
-			&& (chg->sec_cp_present || chg->use_bq_pump)) {
-		if (!chg->qc_class_ab) {
-			rc = smblib_select_sec_charger(chg, POWER_SUPPLY_CHARGER_SEC_CP,
-						POWER_SUPPLY_CP_HVDCP3, false);
-			if (rc < 0)
-				dev_err(chg->dev,
-					"Couldn't enable secondary chargers  rc=%d\n", rc);
-		} else {
-			if (!chg->detect_low_power_qc3_charger &&
-					(!chg->qc3p5_supported || !chg->qc3p5_authenticated)) {
-				if (!chg->use_bq_pump)
-					vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
-							HVDCP_START_CURRENT_UA);
-				else {
-					vote(chg->usb_icl_votable, HVDCP3_START_ICL_VOTER, true,
-							HVDCP_START_CURRENT_UA_FOR_BQ);
-				}
-				schedule_delayed_work(&chg->raise_qc3_vbus_work, 0);
-				chg->detect_low_power_qc3_charger = true;
-			}
-		}
-		/* start six pin battery step charge monitor work */
-		if (chg->six_pin_step_charge_enable) {
-			if (!chg->already_start_step_charge_work) {
-				schedule_delayed_work(&chg->six_pin_batt_step_chg_work,
-						msecs_to_jiffies(STEP_CHG_DELAYED_START_MS));
-				chg->already_start_step_charge_work = true;
-			}
-		}
-	} else if ((apsd_result->bit & QC_2P0_BIT)
-			&& (!chg->qc2_unsupported)) {
-		pr_info("force 9V for QC2 charger\n");
-		rc = smblib_force_vbus_voltage(chg, FORCE_9V_BIT);
-		if (rc < 0)
-			pr_err("Failed to force 9V\n");
-
-		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
-				HVDCP2_CURRENT_UA);
-	}
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 	/* for QC3, switch to CP if present */
 	if ((apsd_result->bit & QC_3P0_BIT) && chg->sec_cp_present) {
 		if (!chg->qc_class_ab) {
@@ -8409,25 +6861,7 @@ static void smblib_handle_hvdcp_check_timeout(struct smb_charger *chg,
 					CHARGER_TYPE_VOTER, false, 0);
 			vote(chg->hdc_irq_disable_votable,
 					CHARGER_TYPE_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			if (!chg->raise_vbus_to_detect
-					&& chg->real_charger_type != POWER_SUPPLY_TYPE_USB_HVDCP_3P5) {
-				if (chg->is_qc_class_a) {
-					vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, // git
-						HVDCP_CLASS_A_MAX_UA);
-				} else if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP) {
-					vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, // git
-						HVDCP2_CURRENT_UA);
-				} else {
-					if (chg->six_pin_step_charge_enable || chg->use_bq_pump)
-						vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, // git
-							HVDCP_CLASS_B_CURRENT_UA);
-					else
-						vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, // git
-							HVDCP_CLASS_A_FOR_CP_UA);
-				}
-			}
-#elif defined(CONFIG_MACH_XIAOMI_SM8150)
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 			if (!chg->raise_vbus_to_detect) {
 				if (chg->is_qc_class_a)
 					vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, // git
@@ -8464,12 +6898,8 @@ static void smblib_handle_hvdcp_detect_done(struct smb_charger *chg,
 
 static void update_sw_icl_max(struct smb_charger *chg, int pst)
 {
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	union power_supply_propval val = {0, };
-#else
 	int typec_mode;
 	int rp_ua;
-#endif
 
 	/* while PD is active it should have complete ICL control */
 	if (chg->pd_active)
@@ -8484,13 +6914,9 @@ static void update_sw_icl_max(struct smb_charger *chg, int pst)
 	 * HVDCP 2/3, handled separately
 	 */
 	if (pst == POWER_SUPPLY_TYPE_USB_HVDCP
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			|| pst == POWER_SUPPLY_TYPE_USB_HVDCP_3P5
-#endif
 			|| pst == POWER_SUPPLY_TYPE_USB_HVDCP_3)
 		return;
 
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 	/* TypeC rp med or high, use rp value */
 	typec_mode = smblib_get_prop_typec_mode(chg);
 	if (typec_rp_med_high(chg, typec_mode)) {
@@ -8498,14 +6924,10 @@ static void update_sw_icl_max(struct smb_charger *chg, int pst)
 		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, rp_ua);
 		return;
 	}
-#endif
 
 	/* rp-std or legacy, USB BC 1.2 */
 	switch (pst) {
 	case POWER_SUPPLY_TYPE_USB:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		smblib_get_prop_usb_present(chg, &val);
-#endif
 		/*
 		 * USB_PSY will vote to increase the current to 500/900mA once
 		 * enumeration is done.
@@ -8524,26 +6946,16 @@ static void update_sw_icl_max(struct smb_charger *chg, int pst)
 						DCP_CURRENT_UA);
 			else
 				/* if flash is active force 500mA */
-#if !defined(CONFIG_MACH_XIAOMI_SM8150) || defined(CONFIG_MACH_XIAOMI_VAYU)
+#ifndef CONFIG_MACH_XIAOMI_SM8150
 				vote(chg->usb_icl_votable, USB_PSY_VOTER, true,
 						is_flash_active(chg) ?
 						SDP_CURRENT_UA : SDP_100_MA);
-#elif defined(CONFIG_MACH_XIAOMI_NABU)
-				vote(chg->usb_icl_votable, USB_PSY_VOTER, true, SDP_CURRENT_UA);
 #else
 				vote(chg->usb_icl_votable, USB_PSY_VOTER, true,
 						is_flash_active(chg) ?
 						SDP_CURRENT_UA : USBIN_500MA);
 #endif
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, false, 0);
-#endif
 		}
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		else if ((chg->typec_mode == POWER_SUPPLY_TYPEC_NONE) && (val.intval == true))
-			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, SDP_CURRENT_UA);
-		else
-#endif
 		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, false, 0);
 		break;
 	case POWER_SUPPLY_TYPE_USB_CDP:
@@ -8556,17 +6968,13 @@ static void update_sw_icl_max(struct smb_charger *chg, int pst)
 					CDP_CURRENT_UA);
 		break;
 	case POWER_SUPPLY_TYPE_USB_DCP:
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, DCP_CURRENT_UA);
-#else
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 		if (is_client_vote_enabled(chg->usb_icl_votable,
 							USB_PSY_VOTER))
 			vote(chg->usb_icl_votable, USB_PSY_VOTER, false, 0);
 #endif
 		rp_ua = get_rp_based_dcp_current(chg, typec_mode);
 		vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true, rp_ua);
-#endif
 		break;
 	case POWER_SUPPLY_TYPE_USB_FLOAT:
 #ifdef CONFIG_MACH_XIAOMI_SM8150
@@ -8991,15 +7399,6 @@ static void typec_src_removal(struct smb_charger *chg)
 		dev_err(chg->dev,
 			"Couldn't disable secondary charger rc=%d\n", rc);
 
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	/* Reset QC3.5 Flag and power limit*/
-	chg->qc3p5_authenticated = false;
-	chg->qc3p5_auth_complete = false;
-	chg->qc3p5_authentication_started = false;
-	chg->qc3p5_dp_tune_rapidly = false;
-	chg->qc3p5_power_limit_w = 18;
-#endif
-
 	chg->qc3p5_detected = false;
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	chg->snk_debug_acc_detected = false;
@@ -9023,12 +7422,6 @@ static void typec_src_removal(struct smb_charger *chg)
 	cancel_delayed_work_sync(&chg->pl_enable_work);
 #ifdef CONFIG_MACH_XIAOMI_SM8150
 	cancel_delayed_work_sync(&chg->raise_qc3_vbus_work);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	cancel_delayed_work_sync(&chg->check_init_boot);
-#endif
-#endif
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	cancel_delayed_work_sync(&chg->check_vbat_work);
 #endif
 
 	/* reset input current limit voters */
@@ -9038,16 +7431,10 @@ static void typec_src_removal(struct smb_charger *chg)
 	vote(chg->usb_icl_votable, USB_PSY_VOTER, false, 0);
 	vote(chg->usb_icl_votable, DCP_VOTER, false, 0);
 	vote(chg->usb_icl_votable, SW_QC3_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	vote(chg->usb_icl_votable, OTG_VOTER, false, 0);
-#endif
 	vote(chg->usb_icl_votable, CTM_VOTER, false, 0);
 	vote(chg->usb_icl_votable, HVDCP2_ICL_VOTER, false, 0);
 	vote(chg->usb_icl_votable, CHG_TERMINATION_VOTER, false, 0);
 	vote(chg->usb_icl_votable, THERMAL_THROTTLE_VOTER, false, 0);
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	vote(chg->usb_icl_votable, QC3P5_VOTER, false, 0);
-#endif
 
 	/* reset usb irq voters */
 	vote(chg->limited_irq_disable_votable, CHARGER_TYPE_VOTER,
@@ -9066,22 +7453,9 @@ static void typec_src_removal(struct smb_charger *chg)
 	/* clear chg_awake wakeup source when typec removal */
 	vote(chg->awake_votable, CHG_AWAKE_VOTER, false, 0);
 	vote(chg->fcc_votable, CLASSA_QC_FCC_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	vote(chg->fcc_votable, PD_REMOVE_COMP_VOTER, false, 0);
-	vote(chg->fcc_votable, PD_VERIFED_VOTER, true, PD_UNVERIFED_CURRENT);
-#endif
 	vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false, 0);
 	vote(chg->usb_icl_votable, QC2_UNSUPPORTED_VOTER, false, 0);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump) {
-		vote(chg->usb_icl_votable, HVDCP3_START_ICL_VOTER, false, 0);
-		vote(chg->usb_icl_votable, MAIN_CHG_VOTER, false, 0);
-		vote(chg->fcc_votable, SLOWLY_CHARGING_VOTER, false, 0);
-	}
-#endif
-#if !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
 	vote(chg->usb_icl_votable, PD_VERIFED_VOTER, false, 0);
-#endif
 #endif
 
 	/* Remove SW thermal regulation WA votes */
@@ -9104,26 +7478,8 @@ static void typec_src_removal(struct smb_charger *chg)
 	chg->usbin_forced_max_uv = 0;
 	chg->chg_param.forced_main_fcc = 0;
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->six_pin_step_charge_enable) {
-		chg->init_start_vbat_checked = false;
-		chg->already_start_step_charge_work = false;
-		chg->trigger_taper_count = 0;
-		chg->index_vfloat = 0;
-		vote(chg->fv_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
-		vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
-		cancel_delayed_work_sync(&chg->six_pin_batt_step_chg_work);
-	}
-#endif
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	vote(chg->fv_votable, BATT_BQ2597X_VOTER, false, 0);
-#endif
-
 	/* Reset CC mode votes */
 	vote(chg->fcc_main_votable, MAIN_FCC_VOTER, false, 0);
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	vote(chg->fcc_votable, FCC_MAX_QC3P5_VOTER, false, 0);
-#endif
 	chg->adapter_cc_mode = 0;
 	chg->thermal_overheat = 0;
 	vote_override(chg->fcc_votable, CC_MODE_VOTER, false, 0);
@@ -9137,13 +7493,6 @@ static void typec_src_removal(struct smb_charger *chg)
 	if (rc < 0)
 		smblib_err(chg, "Couldn't write float charger options rc=%d\n",
 			rc);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->qc_class_ab) {
-		rc = smblib_force_vbus_voltage(chg, FORCE_5V_BIT);
-		if (rc < 0)
-			pr_err("Failed to force 5V\n");
-	}
-#endif
 
 	if (!chg->pr_swap_in_progress) {
 		rc = smblib_usb_pd_adapter_allowance_override(chg, FORCE_NULL);
@@ -9182,19 +7531,6 @@ static void typec_src_removal(struct smb_charger *chg)
 	if (chg->use_extcon)
 		smblib_notify_device_mode(chg, false);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->support_ffc) {
-		if (smblib_get_fastcharge_mode(chg) == 1)
-			smblib_set_fastcharge_mode(chg, false);
-		/* if support ffc, default vfloat set back to 4.4V when typec removal */
-		vote(chg->fv_votable, NON_FFC_VFLOAT_VOTER,
-				true, NON_FFC_VFLOAT_UV);
-	}
-
-	/* when src removal, set bark timer back to default 16s */
-	smblib_set_wdog_bark_timer(chg, BARK_TIMER_NORMAL);
-#endif
-
 	chg->typec_legacy = false;
 
 	del_timer_sync(&chg->apsd_timer);
@@ -9209,22 +7545,9 @@ static void typec_src_removal(struct smb_charger *chg)
 	chg->cc_un_compliant_detected = false;
 	chg->recheck_charger = false;
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	chg->slowly_charging = false;
-	chg->pps_thermal_level = -EINVAL;
-#endif
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	fv_over_limit_times = 0;
-#endif
 	pr_err("%s:", __func__);
 	if (chg->pd_verifed) {
 		chg->pd_verifed = false;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		if (chg->support_ffc) {
-			if (smblib_get_fastcharge_mode(chg) == true)
-				smblib_set_fastcharge_mode(chg, false);
-		}
-#endif
 	}
 #endif
 }
@@ -9433,7 +7756,7 @@ irqreturn_t typec_attach_detach_irq_handler(int irq, void *data)
 		} else {
 			chg->sink_src_mode = SINK_MODE;
 			typec_src_insertion(chg);
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 			smblib_wireless_set_enable(chg, false);
 #endif
 		}
@@ -9453,7 +7776,7 @@ irqreturn_t typec_attach_detach_irq_handler(int irq, void *data)
 		case SINK_MODE:
 		case AUDIO_ACCESS_MODE:
 			typec_src_removal(chg);
-#if defined(CONFIG_MACH_XIAOMI_SM8150) && !(defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU))
+#ifdef CONFIG_MACH_XIAOMI_SM8150
 			smblib_wireless_set_enable(chg, true);
 #endif
 			break;
@@ -9499,72 +7822,6 @@ irqreturn_t typec_attach_detach_irq_handler(int irq, void *data)
 
 	return IRQ_HANDLED;
 }
-
-#ifdef CONFIG_MACH_XIAOMI_NABU
-/*add for wireless reverse charge to disable dc*/
-int smblib_set_sw_disable_dc_en(struct smb_charger *chg,
-				const union power_supply_propval *val)
-{
-	int rc = 0;
-
-	if (val->intval) {
-		/* step1: enter dc suspend */
-		rc = vote(chg->dc_suspend_votable, SW_DISABLE_DC_VOTER,
-			true, 0);
-
-		/* step2: force dcin_en low */
-		rc = smblib_masked_write(chg, DCIN_CMD_IL_REG,
-						 DCIN_EN_OVERRIDE_BIT | DCIN_EN_BIT,
-						 DCIN_EN_OVERRIDE_BIT);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't configure dc_en override rc=%d\n", rc);
-			return rc;
-		}
-
-		/* step3: enable pull-down on dcin_pon and mid_chg */
-		rc = smblib_masked_write(chg, DCIN_CMD_PULLDOWN_REG,
-						 DCIN_PULLDOWN_EN_BIT | DCIN_MID_PULLDOWN_BIT,
-						 DCIN_PULLDOWN_EN_BIT | DCIN_MID_PULLDOWN_BIT);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't enable dcin_pulldown rc=%d\n", rc);
-			return rc;
-		}
-		/* wait 10ms to pull mid_chg lower than Vsys+Vrevi */
-		msleep(10);
-
-		/* step4: exit dc suspend */
-		rc = vote(chg->dc_suspend_votable, SW_DISABLE_DC_VOTER,
-			false, 0);
-	} else {
-		/* step1: enter dc suspend */
-		rc = vote(chg->dc_suspend_votable, SW_DISABLE_DC_VOTER,
-			true, 0);
-
-		/* step2: force dcin_en low */
-		rc = smblib_masked_write(chg, DCIN_CMD_IL_REG,
-						 DCIN_EN_OVERRIDE_BIT, 0);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't configure dc_en override rc=%d\n", rc);
-			return rc;
-		}
-
-		/* step3: enable pull-down on dcin_pon and mid_chg */
-		rc = smblib_masked_write(chg, DCIN_CMD_PULLDOWN_REG,
-						 DCIN_PULLDOWN_EN_BIT | DCIN_MID_PULLDOWN_BIT, 0);
-		if (rc < 0) {
-			dev_err(chg->dev, "Couldn't disable dcin_pulldown rc=%d\n", rc);
-			return rc;
-		}
-		/* wait 10ms to pull mid_chg lower than Vsys+Vrevi */
-		msleep(10);
-		/* step4: exit dc suspend */
-		rc = vote(chg->dc_suspend_votable, SW_DISABLE_DC_VOTER,
-			false, 0);
-	}
-
-	return 0;
-}
-#endif
 
 static void dcin_aicl(struct smb_charger *chg)
 {
@@ -9954,68 +8211,6 @@ irqreturn_t dc_plugin_irq_handler(int irq, void *data)
 
 		chg->last_wls_vout = 0;
 	}
-#elif defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (dcin_present) {
-		if (!vbus_present && chg->sec_cp_present) {
-			chg->flag_dc_present = 1;
-			vote(chg->awake_votable, DC_AWAKE_VOTER, true, 0);
-			if (chg->idtp_psy) {
-				pval.intval = true;
-				power_supply_set_property(chg->idtp_psy,
-					POWER_SUPPLY_PROP_PRESENT, &pval);
-			}
-			/* when dc_in plug in, enable batt_temp irq wakeup */
-			if (chg->irq_info[BAT_TEMP_IRQ].irq && !chg->batt_temp_irq_enabled) {
-				enable_irq_wake(chg->irq_info[BAT_TEMP_IRQ].irq);
-				chg->batt_temp_irq_enabled = true;
-			}
-		}
-
-		schedule_work(&chg->dcin_aicl_work);
-	} else {
-		/* when dc_in plug out, disable batt_temp irq wakeup */
-		if (chg->irq_info[BAT_TEMP_IRQ].irq && chg->batt_temp_irq_enabled) {
-			disable_irq_wake(chg->irq_info[BAT_TEMP_IRQ].irq);
-			chg->batt_temp_irq_enabled = false;
-		}
-		/* when dc plug out, set bark timer back to default 16s */
-		smblib_set_wdog_bark_timer(chg, BARK_TIMER_NORMAL);
-		vote(chg->awake_votable, DC_AWAKE_VOTER, false, 0);
-		vote(chg->dc_icl_votable, DCIN_ADAPTER_VOTER, true, 100000);
-		chg->flag_dc_present = 0;
-		chg->cp_reason = POWER_SUPPLY_CP_NONE;
-		sec_charger = chg->sec_pl_present ?
-					POWER_SUPPLY_CHARGER_SEC_PL :
-					POWER_SUPPLY_CHARGER_SEC_NONE;
-			rc = smblib_select_sec_charger(chg, sec_charger,
-					POWER_SUPPLY_CP_NONE, false);
-
-		if (rc < 0)
-			dev_err(chg->dev,
-				"Couldn't disable secondary charger rc=%d\n",
-						rc);
-
-		if (chg->idtp_psy) {
-			pval.intval = false;
-			power_supply_set_property(chg->idtp_psy,
-						POWER_SUPPLY_PROP_PRESENT, &pval);
-		}
-
-		if (chg->cp_reason == POWER_SUPPLY_CP_WIRELESS) {
-			sec_charger = chg->sec_pl_present ?
-					POWER_SUPPLY_CHARGER_SEC_PL :
-					POWER_SUPPLY_CHARGER_SEC_NONE;
-			rc = smblib_select_sec_charger(chg, sec_charger,
-					POWER_SUPPLY_CP_NONE, false);
-			if (rc < 0)
-				dev_err(chg->dev, "Couldn't disable secondary charger rc=%d\n",
-					rc);
-		}
-
-		vote(chg->dc_suspend_votable, CHG_TERMINATION_VOTER, false, 0);
-
-		chg->last_wls_vout = 0;
-	}
 #else
 	if (dcin_present) {
 		if (!vbus_present && chg->sec_cp_present) {
@@ -10242,102 +8437,6 @@ static void smblib_usbov_dbc_work(struct work_struct *work)
 	chg->dbc_usbov = false;
 	vote(chg->awake_votable, USBOV_DBC_VOTER, false, 0);
 }
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static int smblib_get_step_vfloat_index(struct smb_charger *chg,
-				int val)
-{
-	int i;
-
-	/* select correct index by compare start_vbat and range vfloat threshold */
-	for (i = 0; i <= ARRAY_SIZE(chg->six_pin_step_cfg) - 1; i++) {
-		if (val < (chg->six_pin_step_cfg[i].vfloat_step_uv - VBAT_FOR_STEP_HYS_UV))
-			break;
-	}
-
-	if (i >= ARRAY_SIZE(chg->six_pin_step_cfg) - 1)
-		return ARRAY_SIZE(chg->six_pin_step_cfg) - 1;
-
-	return i;
-}
-
-static void smblib_six_pin_batt_step_chg_work(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-						six_pin_batt_step_chg_work.work);
-
-	int rc = 0;
-	int input_present;
-	int main_charge_type;
-	int interval_ms = STEP_CHG_DELAYED_MONITOR_MS;
-	union power_supply_propval pval = {0, };
-
-	rc = smblib_is_input_present(chg, &input_present);
-	if (rc < 0)
-		return;
-
-	pr_err("input_present: %d\n", input_present);
-	if (input_present == INPUT_NOT_PRESENT) {
-		if (is_client_vote_enabled(chg->fv_votable,
-						SIX_PIN_VFLOAT_VOTER))
-			vote(chg->fv_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
-		if (is_client_vote_enabled(chg->fcc_votable,
-						SIX_PIN_VFLOAT_VOTER))
-			vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
-		return;
-	}
-
-	if (chg->start_step_vbat >= VBAT_FOR_STEP_MIN_UV) {
-		pr_err("start step vbat is too high, no need do step charge\n");
-		return;
-	}
-
-	/* set init start vfloat according to chg->start_step_vbat */
-	if (!chg->init_start_vbat_checked) {
-		chg->index_vfloat =
-				smblib_get_step_vfloat_index(chg, chg->start_step_vbat);
-		vote(chg->fv_votable, SIX_PIN_VFLOAT_VOTER,
-				true, chg->six_pin_step_cfg[chg->index_vfloat].vfloat_step_uv);
-		vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER,
-				true, chg->six_pin_step_cfg[chg->index_vfloat].fcc_step_ua);
-		chg->init_start_vbat_checked = true;
-	}
-
-	rc = smblib_get_prop_batt_charge_type(chg, &pval);
-	if (rc < 0) {
-		pr_err("Couldn't get batt charge type rc=%d\n", rc);
-		return;
-	}
-	main_charge_type = pval.intval;
-	pr_err("main_charge_type: %d\n", main_charge_type);
-
-	if (main_charge_type == POWER_SUPPLY_CHARGE_TYPE_TAPER)
-		chg->trigger_taper_count++;
-	else
-		chg->trigger_taper_count = 0;
-
-	if (chg->trigger_taper_count >= MAX_COUNT_OF_IBAT_STEP) {
-		chg->index_vfloat++;
-		chg->trigger_taper_count = 0;
-		if (chg->index_vfloat < MAX_STEP_ENTRIES) {
-			vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER,
-					true, chg->six_pin_step_cfg[chg->index_vfloat].fcc_step_ua);
-			vote(chg->fv_votable, SIX_PIN_VFLOAT_VOTER,
-					true, chg->six_pin_step_cfg[chg->index_vfloat].vfloat_step_uv);
-		}
-		if (chg->index_vfloat >= MAX_STEP_ENTRIES)
-			chg->index_vfloat = MAX_STEP_ENTRIES - 1;
-	}
-
-	if (main_charge_type == POWER_SUPPLY_CHARGE_TYPE_TAPER)
-		interval_ms = STEP_CHG_DELAYED_QUICK_MONITOR_MS;
-	else
-		interval_ms = STEP_CHG_DELAYED_MONITOR_MS;
-
-	schedule_delayed_work(&chg->six_pin_batt_step_chg_work,
-				msecs_to_jiffies(interval_ms));
-}
-#endif
 
 #define USB_OV_DBC_PERIOD_MS		1000
 irqreturn_t usbin_ov_irq_handler(int irq, void *data)
@@ -11282,9 +9381,6 @@ static void smblib_charger_type_recheck(struct work_struct *work)
 	last_charger_type = chg->real_charger_type;
 
 	if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3 ||
-#ifdef CONFIG_MACH_XIAOMI_NABU
-			chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5 ||
-#endif
 			chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP ||
 			chg->pd_active || (check_count >= TYPE_RECHECK_COUNT) ||
 			((chg->real_charger_type == POWER_SUPPLY_TYPE_USB_FLOAT) &&
@@ -11410,39 +9506,6 @@ static void smblib_dual_role_check_work(struct work_struct *work)
 	mutex_unlock(&chg->dr_lock);
 	vote(chg->awake_votable, DR_SWAP_VOTER, false, 0);
 }
-
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void smblib_batt_verify_update_work(struct work_struct *work)
-{
-	struct smb_charger *chg = container_of(work, struct smb_charger,
-			batt_verify_update_work.work);
-	int rc;
-	union power_supply_propval pval = {0,};
-	static int count;
-
-	rc = power_supply_get_property(chg->bms_psy,
-					POWER_SUPPLY_PROP_AUTHENTIC, &pval);
-	if (rc < 0) {
-		pr_err("Couldn't get batt verify status rc=%d\n", rc);
-	}
-	chg->batt_verified = pval.intval;
-	pr_err("batt_verified =%d\n", chg->batt_verified);
-	if (chg->batt_verified) {
-		vote(chg->fcc_votable, BATT_VERIFY_VOTER, false, 0);
-		count = 0;
-		return;
-	}
-	if (count < 3) {
-		count ++;
-		pr_err("battery verify failed, we will recheck it!\n");
-		schedule_delayed_work(&chg->batt_verify_update_work,
-			msecs_to_jiffies(3000));
-	} else {
-		count = 0;
-	}
-
-}
-#endif
 
 static int smblib_create_votables(struct smb_charger *chg)
 {
@@ -11642,15 +9705,8 @@ int smblib_init(struct smb_charger *chg)
 	INIT_DELAYED_WORK(&chg->lpd_ra_open_work, smblib_lpd_ra_open_work);
 	INIT_DELAYED_WORK(&chg->lpd_detach_work, smblib_lpd_detach_work);
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	INIT_DELAYED_WORK(&chg->batt_verify_update_work, smblib_batt_verify_update_work);
-#endif
 	INIT_DELAYED_WORK(&chg->raise_qc3_vbus_work, smblib_raise_qc3_vbus_work);
 	INIT_DELAYED_WORK(&chg->charger_type_recheck, smblib_charger_type_recheck);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	INIT_DELAYED_WORK(&chg->six_pin_batt_step_chg_work,
-					smblib_six_pin_batt_step_chg_work);
-#endif
 	INIT_DELAYED_WORK(&chg->cc_un_compliant_charge_work,
 			smblib_cc_un_compliant_charge_work);
 #endif
@@ -11664,15 +9720,6 @@ int smblib_init(struct smb_charger *chg)
 					smblib_dual_role_check_work);
 	INIT_DELAYED_WORK(&chg->pr_swap_detach_work,
 					smblib_pr_swap_detach_work);
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	INIT_DELAYED_WORK(&chg->check_vbat_work, smblib_check_vbat_work);
-#endif
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	if (chg->use_bq_pump) {
-		INIT_DELAYED_WORK(&chg->reduce_fcc_work, reduce_fcc_work);
-		INIT_DELAYED_WORK(&chg->thermal_setting_work, smblib_thermal_setting_work);
-	}
-#endif
 	INIT_DELAYED_WORK(&chg->pr_lock_clear_work,
 					smblib_pr_lock_clear_work);
 	if (chg->dcin_uusb_over_gpio_en)
@@ -11681,10 +9728,6 @@ int smblib_init(struct smb_charger *chg)
 
 	setup_timer(&chg->apsd_timer, apsd_timer_cb, (unsigned long)chg);
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	INIT_DELAYED_WORK(&chg->report_soc_decimal_work, smblib_report_soc_decimal_work);
-	INIT_DELAYED_WORK(&chg->check_init_boot, smb_check_init_boot);
-#endif
 	if (chg->wa_flags & CHG_TERMINATION_WA) {
 		INIT_WORK(&chg->chg_termination_work,
 					smblib_chg_termination_work);
@@ -11711,10 +9754,6 @@ int smblib_init(struct smb_charger *chg)
 		}
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	chg->pps_thermal_level = -EINVAL;
-#endif
-
 	if (alarmtimer_get_rtcdev()) {
 		alarm_init(&chg->dcin_aicl_alarm, ALARM_REALTIME,
 				dcin_aicl_alarm_cb);
@@ -11735,10 +9774,6 @@ int smblib_init(struct smb_charger *chg)
 	chg->batt_temp_irq_enabled = false;
 #endif
 	chg->dr_mode = DUAL_ROLE_PROP_MODE_NONE;
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	chg->esr_work_status = ESR_CHECK_FCC_NOLIMIT;
-	chg->hvdcp_recheck_status = false;
-#endif
 	chg->typec_irq_en = true;
 
 	switch (chg->mode) {
@@ -11767,9 +9802,6 @@ int smblib_init(struct smb_charger *chg)
 
 		chg->bms_psy = power_supply_get_by_name("bms");
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		chg->batt_verify_psy = power_supply_get_by_name("batt_verify");
-#endif
 		if (chg->sec_pl_present) {
 			chg->pl.psy = power_supply_get_by_name("parallel");
 			if (chg->pl.psy) {
@@ -11848,27 +9880,14 @@ int smblib_deinit(struct smb_charger *chg)
 		cancel_delayed_work_sync(&chg->lpd_ra_open_work);
 		cancel_delayed_work_sync(&chg->lpd_detach_work);
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		cancel_delayed_work_sync(&chg->batt_verify_update_work);
-#endif
 		cancel_delayed_work_sync(&chg->raise_qc3_vbus_work);
 		cancel_delayed_work_sync(&chg->charger_type_recheck);
 		cancel_delayed_work_sync(&chg->cc_un_compliant_charge_work);
 #endif
 		cancel_delayed_work_sync(&chg->thermal_regulation_work);
 		cancel_delayed_work_sync(&chg->usbov_dbc_work);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		cancel_delayed_work_sync(&chg->six_pin_batt_step_chg_work);
-#endif
 		cancel_delayed_work_sync(&chg->role_reversal_check);
 		cancel_delayed_work_sync(&chg->pr_swap_detach_work);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-		cancel_delayed_work_sync(&chg->report_soc_decimal_work);
-		cancel_delayed_work_sync(&chg->check_init_boot);
-#endif
-#ifdef CONFIG_MACH_XIAOMI_NABU
-		cancel_delayed_work_sync(&chg->check_vbat_work);
-#endif
 		power_supply_unreg_notifier(&chg->nb);
 		smblib_destroy_votables(chg);
 		qcom_step_chg_deinit();

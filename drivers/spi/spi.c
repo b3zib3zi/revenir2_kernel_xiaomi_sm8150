@@ -758,13 +758,7 @@ static int spi_map_buf(struct spi_controller *ctlr, struct device *dev,
 {
 	const bool vmalloced_buf = is_vmalloc_addr(buf);
 	unsigned int max_seg_size = dma_get_max_seg_size(dev);
-#ifdef CONFIG_HIGHMEM
-	const bool kmap_buf = ((unsigned long)buf >= PKMAP_BASE &&
-				(unsigned long)buf < (PKMAP_BASE +
-					(LAST_PKMAP * PAGE_SIZE)));
-#else
 	const bool kmap_buf = false;
-#endif
 	int desc_len;
 	int sgs;
 	struct page *vm_page;
@@ -1722,164 +1716,7 @@ static void of_register_spi_devices(struct spi_controller *ctlr)
 static void of_register_spi_devices(struct spi_controller *ctlr) { }
 #endif
 
-#ifdef CONFIG_ACPI
-static void acpi_spi_parse_apple_properties(struct spi_device *spi)
-{
-	struct acpi_device *dev = ACPI_COMPANION(&spi->dev);
-	const union acpi_object *obj;
-
-	if (!x86_apple_machine)
-		return;
-
-	if (!acpi_dev_get_property(dev, "spiSclkPeriod", ACPI_TYPE_BUFFER, &obj)
-	    && obj->buffer.length >= 4)
-		spi->max_speed_hz  = NSEC_PER_SEC / *(u32 *)obj->buffer.pointer;
-
-	if (!acpi_dev_get_property(dev, "spiWordSize", ACPI_TYPE_BUFFER, &obj)
-	    && obj->buffer.length == 8)
-		spi->bits_per_word = *(u64 *)obj->buffer.pointer;
-
-	if (!acpi_dev_get_property(dev, "spiBitOrder", ACPI_TYPE_BUFFER, &obj)
-	    && obj->buffer.length == 8 && !*(u64 *)obj->buffer.pointer)
-		spi->mode |= SPI_LSB_FIRST;
-
-	if (!acpi_dev_get_property(dev, "spiSPO", ACPI_TYPE_BUFFER, &obj)
-	    && obj->buffer.length == 8 &&  *(u64 *)obj->buffer.pointer)
-		spi->mode |= SPI_CPOL;
-
-	if (!acpi_dev_get_property(dev, "spiSPH", ACPI_TYPE_BUFFER, &obj)
-	    && obj->buffer.length == 8 &&  *(u64 *)obj->buffer.pointer)
-		spi->mode |= SPI_CPHA;
-}
-
-static int acpi_spi_add_resource(struct acpi_resource *ares, void *data)
-{
-	struct spi_device *spi = data;
-	struct spi_controller *ctlr = spi->controller;
-
-	if (ares->type == ACPI_RESOURCE_TYPE_SERIAL_BUS) {
-		struct acpi_resource_spi_serialbus *sb;
-
-		sb = &ares->data.spi_serial_bus;
-		if (sb->type == ACPI_RESOURCE_SERIAL_TYPE_SPI) {
-			/*
-			 * ACPI DeviceSelection numbering is handled by the
-			 * host controller driver in Windows and can vary
-			 * from driver to driver. In Linux we always expect
-			 * 0 .. max - 1 so we need to ask the driver to
-			 * translate between the two schemes.
-			 */
-			if (ctlr->fw_translate_cs) {
-				int cs = ctlr->fw_translate_cs(ctlr,
-						sb->device_selection);
-				if (cs < 0)
-					return cs;
-				spi->chip_select = cs;
-			} else {
-				spi->chip_select = sb->device_selection;
-			}
-
-			spi->max_speed_hz = sb->connection_speed;
-
-			if (sb->clock_phase == ACPI_SPI_SECOND_PHASE)
-				spi->mode |= SPI_CPHA;
-			if (sb->clock_polarity == ACPI_SPI_START_HIGH)
-				spi->mode |= SPI_CPOL;
-			if (sb->device_polarity == ACPI_SPI_ACTIVE_HIGH)
-				spi->mode |= SPI_CS_HIGH;
-		}
-	} else if (spi->irq < 0) {
-		struct resource r;
-
-		if (acpi_dev_resource_interrupt(ares, 0, &r))
-			spi->irq = r.start;
-	}
-
-	/* Always tell the ACPI core to skip this resource */
-	return 1;
-}
-
-static acpi_status acpi_register_spi_device(struct spi_controller *ctlr,
-					    struct acpi_device *adev)
-{
-	struct list_head resource_list;
-	struct spi_device *spi;
-	int ret;
-
-	if (acpi_bus_get_status(adev) || !adev->status.present ||
-	    acpi_device_enumerated(adev))
-		return AE_OK;
-
-	spi = spi_alloc_device(ctlr);
-	if (!spi) {
-		dev_err(&ctlr->dev, "failed to allocate SPI device for %s\n",
-			dev_name(&adev->dev));
-		return AE_NO_MEMORY;
-	}
-
-	ACPI_COMPANION_SET(&spi->dev, adev);
-	spi->irq = -1;
-
-	INIT_LIST_HEAD(&resource_list);
-	ret = acpi_dev_get_resources(adev, &resource_list,
-				     acpi_spi_add_resource, spi);
-	acpi_dev_free_resource_list(&resource_list);
-
-	acpi_spi_parse_apple_properties(spi);
-
-	if (ret < 0 || !spi->max_speed_hz) {
-		spi_dev_put(spi);
-		return AE_OK;
-	}
-
-	acpi_set_modalias(adev, acpi_device_hid(adev), spi->modalias,
-			  sizeof(spi->modalias));
-
-	if (spi->irq < 0)
-		spi->irq = acpi_dev_gpio_irq_get(adev, 0);
-
-	acpi_device_set_enumerated(adev);
-
-	adev->power.flags.ignore_parent = true;
-	if (spi_add_device(spi)) {
-		adev->power.flags.ignore_parent = false;
-		dev_err(&ctlr->dev, "failed to add SPI device %s from ACPI\n",
-			dev_name(&adev->dev));
-		spi_dev_put(spi);
-	}
-
-	return AE_OK;
-}
-
-static acpi_status acpi_spi_add_device(acpi_handle handle, u32 level,
-				       void *data, void **return_value)
-{
-	struct spi_controller *ctlr = data;
-	struct acpi_device *adev;
-
-	if (acpi_bus_get_device(handle, &adev))
-		return AE_OK;
-
-	return acpi_register_spi_device(ctlr, adev);
-}
-
-static void acpi_register_spi_devices(struct spi_controller *ctlr)
-{
-	acpi_status status;
-	acpi_handle handle;
-
-	handle = ACPI_HANDLE(ctlr->dev.parent);
-	if (!handle)
-		return;
-
-	status = acpi_walk_namespace(ACPI_TYPE_DEVICE, handle, 1,
-				     acpi_spi_add_device, NULL, ctlr, NULL);
-	if (ACPI_FAILURE(status))
-		dev_warn(&ctlr->dev, "failed to enumerate SPI slaves\n");
-}
-#else
 static inline void acpi_register_spi_devices(struct spi_controller *ctlr) {}
-#endif /* CONFIG_ACPI */
 
 static void spi_controller_release(struct device *dev)
 {
@@ -3507,79 +3344,7 @@ static struct notifier_block spi_of_notifier = {
 extern struct notifier_block spi_of_notifier;
 #endif /* IS_ENABLED(CONFIG_OF_DYNAMIC) */
 
-#if IS_ENABLED(CONFIG_ACPI)
-static int spi_acpi_controller_match(struct device *dev, const void *data)
-{
-	return ACPI_COMPANION(dev->parent) == data;
-}
-
-static int spi_acpi_device_match(struct device *dev, void *data)
-{
-	return ACPI_COMPANION(dev) == data;
-}
-
-static struct spi_controller *acpi_spi_find_controller_by_adev(struct acpi_device *adev)
-{
-	struct device *dev;
-
-	dev = class_find_device(&spi_master_class, NULL, adev,
-				spi_acpi_controller_match);
-	if (!dev && IS_ENABLED(CONFIG_SPI_SLAVE))
-		dev = class_find_device(&spi_slave_class, NULL, adev,
-					spi_acpi_controller_match);
-	if (!dev)
-		return NULL;
-
-	return container_of(dev, struct spi_controller, dev);
-}
-
-static struct spi_device *acpi_spi_find_device_by_adev(struct acpi_device *adev)
-{
-	struct device *dev;
-
-	dev = bus_find_device(&spi_bus_type, NULL, adev, spi_acpi_device_match);
-
-	return dev ? to_spi_device(dev) : NULL;
-}
-
-static int acpi_spi_notify(struct notifier_block *nb, unsigned long value,
-			   void *arg)
-{
-	struct acpi_device *adev = arg;
-	struct spi_controller *ctlr;
-	struct spi_device *spi;
-
-	switch (value) {
-	case ACPI_RECONFIG_DEVICE_ADD:
-		ctlr = acpi_spi_find_controller_by_adev(adev->parent);
-		if (!ctlr)
-			break;
-
-		acpi_register_spi_device(ctlr, adev);
-		put_device(&ctlr->dev);
-		break;
-	case ACPI_RECONFIG_DEVICE_REMOVE:
-		if (!acpi_device_enumerated(adev))
-			break;
-
-		spi = acpi_spi_find_device_by_adev(adev);
-		if (!spi)
-			break;
-
-		spi_unregister_device(spi);
-		put_device(&spi->dev);
-		break;
-	}
-
-	return NOTIFY_OK;
-}
-
-static struct notifier_block spi_acpi_notifier = {
-	.notifier_call = acpi_spi_notify,
-};
-#else
 extern struct notifier_block spi_acpi_notifier;
-#endif
 
 static int __init spi_init(void)
 {
@@ -3607,8 +3372,6 @@ static int __init spi_init(void)
 
 	if (IS_ENABLED(CONFIG_OF_DYNAMIC))
 		WARN_ON(of_reconfig_notifier_register(&spi_of_notifier));
-	if (IS_ENABLED(CONFIG_ACPI))
-		WARN_ON(acpi_reconfig_notifier_register(&spi_acpi_notifier));
 
 	return 0;
 

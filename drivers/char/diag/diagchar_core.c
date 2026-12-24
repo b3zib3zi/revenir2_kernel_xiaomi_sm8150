@@ -42,8 +42,6 @@
 #include "diag_mux.h"
 #include "diag_ipc_logging.h"
 #include "diagfwd_peripheral.h"
-#include "diagfwd_mhi.h"
-#include "diagfwd_hsic.h"
 #include "diag_pcie.h"
 
 #include <linux/coresight-stm.h>
@@ -98,48 +96,6 @@ module_param(poolsize_usb_apps, uint, 0000);
 /* Used for DCI client buffers. Don't expose itemsize as it is constant. */
 static unsigned int poolsize_dci = 10;
 module_param(poolsize_dci, uint, 0000);
-
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-/* Used for reading data from the remote device. */
-static unsigned int itemsize_mdm = DIAG_MDM_BUF_SIZE;
-static unsigned int poolsize_mdm = 18;
-module_param(itemsize_mdm, uint, 0000);
-module_param(poolsize_mdm, uint, 0000);
-
-/*
- * Used for reading DCI data from the remote device.
- * Don't expose poolsize for DCI data. There is only one read buffer
- */
-static unsigned int itemsize_mdm_dci = DIAG_MDM_BUF_SIZE;
-static unsigned int poolsize_mdm_dci = 1;
-module_param(itemsize_mdm_dci, uint, 0000);
-
-/*
- * Used for USB structues associated with a remote device.
- * Don't expose the itemsize since it is constant.
- */
-static unsigned int itemsize_mdm_usb = sizeof(struct diag_request);
-static unsigned int poolsize_mdm_usb = 18;
-module_param(poolsize_mdm_usb, uint, 0000);
-
-/*
- * Used for writing read DCI data to remote peripherals. Don't
- * expose poolsize for DCI data. There is only one read
- * buffer. Add 6 bytes for DCI header information: Start (1),
- * Version (1), Length (2), Tag (2)
- */
-static unsigned int itemsize_mdm_dci_write = DIAG_MDM_DCI_BUF_SIZE;
-static unsigned int poolsize_mdm_dci_write = 1;
-module_param(itemsize_mdm_dci_write, uint, 0000);
-
-/*
- * Used for USB structures associated with a remote SMUX
- * device Don't expose the itemsize since it is constant
- */
-static unsigned int itemsize_qsc_usb = sizeof(struct diag_request);
-static unsigned int poolsize_qsc_usb = 8;
-module_param(poolsize_qsc_usb, uint, 0000);
-#endif
 
 /* This is the max number of user-space clients supported at initialization*/
 static unsigned int max_clients = 15;
@@ -1032,173 +988,6 @@ exit:
 	return exit_stat;
 }
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-int diag_remote_init(void)
-{
-	diagmem_setsize(POOL_TYPE_MDM, itemsize_mdm, poolsize_mdm);
-	diagmem_setsize(POOL_TYPE_MDM2, itemsize_mdm, poolsize_mdm);
-	diagmem_setsize(POOL_TYPE_MDM_DCI, itemsize_mdm_dci, poolsize_mdm_dci);
-	diagmem_setsize(POOL_TYPE_MDM2_DCI, itemsize_mdm_dci,
-			poolsize_mdm_dci);
-	diagmem_setsize(POOL_TYPE_MDM_MUX, itemsize_mdm_usb, poolsize_mdm_usb);
-	diagmem_setsize(POOL_TYPE_MDM2_MUX, itemsize_mdm_usb, poolsize_mdm_usb);
-	diagmem_setsize(POOL_TYPE_MDM_DCI_WRITE, itemsize_mdm_dci_write,
-			poolsize_mdm_dci_write);
-	diagmem_setsize(POOL_TYPE_MDM2_DCI_WRITE, itemsize_mdm_dci_write,
-			poolsize_mdm_dci_write);
-	diagmem_setsize(POOL_TYPE_QSC_MUX, itemsize_qsc_usb,
-			poolsize_qsc_usb);
-	diag_md_mdm_init();
-	if (diag_dci_init_remote())
-		return -ENOMEM;
-	driver->hdlc_encode_buf = kzalloc(DIAG_MAX_HDLC_BUF_SIZE, GFP_KERNEL);
-	if (!driver->hdlc_encode_buf)
-		return -ENOMEM;
-	driver->hdlc_encode_buf_len = 0;
-	return 0;
-}
-
-void diag_remote_exit(void)
-{
-	kfree(driver->hdlc_encode_buf);
-}
-
-static int diag_send_raw_data_remote(int proc, void *buf, int len,
-				    uint8_t hdlc_flag)
-{
-	int err = 0;
-	int max_len = 0;
-	uint8_t retry_count = 0;
-	uint8_t max_retries = 50;
-	uint16_t payload = 0;
-	struct diag_send_desc_type send = { NULL, NULL, DIAG_STATE_START, 0 };
-	struct diag_hdlc_dest_type enc = { NULL, NULL, 0 };
-	int bridge_index = proc - 1;
-	uint8_t hdlc_disabled = 0;
-
-	if (!buf)
-		return -EINVAL;
-
-	if (len <= 0) {
-		pr_err("diag: In %s, invalid len: %d", __func__, len);
-		return -EBADMSG;
-	}
-
-	if (bridge_index < 0 || bridge_index > NUM_REMOTE_DEV) {
-		pr_err("diag: In %s, invalid bridge index: %d\n", __func__,
-			bridge_index);
-		return -EINVAL;
-	}
-
-	do {
-		if (driver->hdlc_encode_buf_len == 0)
-			break;
-		usleep_range(10000, 10100);
-		retry_count++;
-	} while (retry_count < max_retries);
-
-	if (driver->hdlc_encode_buf_len != 0)
-		return -EAGAIN;
-	mutex_lock(&driver->hdlc_disable_mutex);
-	hdlc_disabled = driver->p_hdlc_disabled[APPS_DATA];
-	mutex_unlock(&driver->hdlc_disable_mutex);
-	if (hdlc_disabled) {
-		if (len < 4) {
-			pr_err("diag: In %s, invalid len: %d of non_hdlc pkt",
-			__func__, len);
-			return -EBADMSG;
-		}
-		payload = *(uint16_t *)(buf + 2);
-		if (payload > DIAG_MAX_HDLC_BUF_SIZE) {
-			pr_err("diag: Dropping packet, payload size is %d\n",
-				payload);
-			return -EBADMSG;
-		}
-		driver->hdlc_encode_buf_len = payload;
-		/*
-		 * Adding 5 bytes for start (1 byte), version (1 byte),
-		 * payload (2 bytes) and end (1 byte)
-		 */
-		if (len == (payload + 5)) {
-			/*
-			 * Adding 4 bytes for start (1 byte), version (1 byte)
-			 * and payload (2 bytes)
-			 */
-			memcpy(driver->hdlc_encode_buf, buf + 4, payload);
-			goto send_data;
-		} else {
-			pr_err("diag: In %s, invalid len: %d of non_hdlc pkt",
-			__func__, len);
-			return -EBADMSG;
-		}
-	}
-
-	if (hdlc_flag) {
-		if (len > DIAG_MAX_HDLC_BUF_SIZE) {
-			pr_err("diag: Dropping packet, HDLC encoded packet payload size crosses buffer limit. Current payload size %d\n",
-			       len);
-			return -EBADMSG;
-		}
-		driver->hdlc_encode_buf_len = len;
-		memcpy(driver->hdlc_encode_buf, buf, len);
-		goto send_data;
-	}
-
-	/*
-	 * The worst case length will be twice as the incoming packet length.
-	 * Add 3 bytes for CRC bytes (2 bytes) and delimiter (1 byte)
-	 */
-	max_len = (2 * len) + 3;
-	if (max_len > DIAG_MAX_HDLC_BUF_SIZE) {
-		pr_err("diag: Dropping packet, HDLC encoded packet payload size crosses buffer limit. Current payload size %d\n",
-		       max_len);
-		return -EBADMSG;
-	}
-
-	/* Perform HDLC encoding on incoming data */
-	send.state = DIAG_STATE_START;
-	send.pkt = (void *)(buf);
-	send.last = (void *)(buf + len - 1);
-	send.terminate = 1;
-
-	enc.dest = driver->hdlc_encode_buf;
-	enc.dest_last = (void *)(driver->hdlc_encode_buf + max_len - 1);
-	diag_hdlc_encode(&send, &enc);
-	driver->hdlc_encode_buf_len = (int)(enc.dest -
-					(void *)driver->hdlc_encode_buf);
-
-send_data:
-	err = diagfwd_bridge_write(bridge_index, driver->hdlc_encode_buf,
-				   driver->hdlc_encode_buf_len);
-	if (err) {
-		pr_err_ratelimited("diag: Error writing Callback packet to proc: %d, err: %d\n",
-				   proc, err);
-		driver->hdlc_encode_buf_len = 0;
-	}
-
-	return err;
-}
-
-static int diag_process_userspace_remote(int proc, void *buf, int len)
-{
-	int bridge_index = proc - 1;
-
-	if (!buf || len < 0) {
-		pr_err("diag: Invalid input in %s, buf: %pK, len: %d\n",
-		       __func__, buf, len);
-		return -EINVAL;
-	}
-
-	if (bridge_index < 0 || bridge_index > NUM_REMOTE_DEV) {
-		pr_err("diag: In %s, invalid bridge index: %d\n", __func__,
-		       bridge_index);
-		return -EINVAL;
-	}
-
-	driver->user_space_data_busy = 1;
-	return diagfwd_bridge_write(bridge_index, buf, len);
-}
-#else
 uint16_t diag_get_remote_device_mask(void)
 {
 	return 0;
@@ -1214,7 +1003,6 @@ static int diag_process_userspace_remote(int proc, void *buf, int len)
 {
 	return 0;
 }
-#endif
 
 static int mask_request_validate(unsigned char mask_buf[], int len)
 {
@@ -4388,26 +4176,6 @@ static int diagchar_cleanup(void)
 	return 0;
 }
 
-#ifdef CONFIG_DIAG_OVER_PCIE
-static void diag_init_transport(void)
-{
-	int proc;
-
-	driver->transport_set = DIAG_ROUTE_TO_PCIE;
-	driver->pcie_transport_def = DIAG_ROUTE_TO_PCIE;
-	for (proc = 0; proc < NUM_DIAG_MD_DEV; proc++)
-		driver->logging_mode[proc] = DIAG_PCIE_MODE;
-	/*
-	 * POOL_TYPE_MUX_APPS is for the buffers in the Diag MUX layer.
-	 * The number of buffers encompasses Diag data generated on
-	 * the Apss processor + 1 for the responses generated
-	 * exclusively on the Apps processor + data from data channels
-	 *(4 channels per peripheral) + data from command channels (2)
-	 */
-	diagmem_setsize(POOL_TYPE_MUX_APPS, itemsize_pcie_apps,
-		poolsize_pcie_apps + 1 + (NUM_PERIPHERALS * 6));
-}
-#else
 static void diag_init_transport(void)
 {
 	int proc;
@@ -4426,7 +4194,6 @@ static void diag_init_transport(void)
 	diagmem_setsize(POOL_TYPE_MUX_APPS, itemsize_usb_apps,
 		poolsize_usb_apps + 1 + (NUM_PERIPHERALS * 6));
 }
-#endif
 static int __init diagchar_init(void)
 {
 	dev_t dev;
@@ -4558,8 +4325,6 @@ static int __init diagchar_init(void)
 	INIT_LIST_HEAD(&driver->diag_id_list);
 	diag_add_diag_id_to_list(DIAG_ID_APPS, "APPS", APPS_DATA, APPS_DATA);
 	pr_debug("diagchar initialized now");
-	if (IS_ENABLED(CONFIG_DIAGFWD_BRIDGE_CODE))
-		diag_register_with_bridge();
 	return 0;
 
 fail:
@@ -4587,8 +4352,6 @@ static void diagchar_exit(void)
 	diag_dci_exit();
 	diag_masks_exit();
 	diag_md_session_exit();
-	if (IS_ENABLED(CONFIG_DIAGFWD_BRIDGE_CODE))
-		diag_unregister_bridge();
 	diag_debugfs_cleanup();
 	diagchar_cleanup();
 	pr_info("done diagchar exit\n");

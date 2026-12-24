@@ -50,50 +50,6 @@ struct diag_usb_info diag_usb[NUM_DIAG_USB_DEV] = {
 		.write_cnt = 0,
 		.max_size = DIAG_USB_MAX_SIZE,
 	},
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-	{
-		.id = DIAG_USB_MDM,
-		.name = DIAG_MDM,
-		.enabled = 0,
-		.mempool = POOL_TYPE_MDM_MUX,
-		.hdl = NULL,
-		.ops = NULL,
-		.read_buf = NULL,
-		.read_ptr = NULL,
-		.usb_wq = NULL,
-		.read_cnt = 0,
-		.write_cnt = 0,
-		.max_size = DIAG_USB_MAX_SIZE,
-	},
-	{
-		.id = DIAG_USB_MDM2,
-		.name = DIAG_MDM2,
-		.enabled = 0,
-		.mempool = POOL_TYPE_MDM2_MUX,
-		.hdl = NULL,
-		.ops = NULL,
-		.read_buf = NULL,
-		.read_ptr = NULL,
-		.usb_wq = NULL,
-		.read_cnt = 0,
-		.write_cnt = 0,
-		.max_size = DIAG_USB_MAX_SIZE,
-	},
-	{
-		.id = DIAG_USB_QSC,
-		.name = DIAG_QSC,
-		.enabled = 0,
-		.mempool = POOL_TYPE_QSC_MUX,
-		.hdl = NULL,
-		.ops = NULL,
-		.read_buf = NULL,
-		.read_ptr = NULL,
-		.usb_wq = NULL,
-		.read_cnt = 0,
-		.write_cnt = 0,
-		.max_size = DIAG_USB_MAX_SIZE,
-	}
-#endif
 };
 static int diag_usb_event_add(struct diag_usb_info *usb_info, int data)
 {

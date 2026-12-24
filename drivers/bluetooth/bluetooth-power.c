@@ -28,10 +28,6 @@
 #include <linux/regulator/consumer.h>
 #include <linux/clk.h>
 
-#if defined(CONFIG_CNSS_PCI)
-#include <net/cnss.h>
-#endif
-
 #ifdef CONFIG_BTFM_SLIM
 #include "btfm_slim.h"
 #endif
@@ -44,9 +40,6 @@
 
 
 static const struct of_device_id bt_power_match_table[] = {
-	{	.compatible = "qca,ar3002" },
-	{	.compatible = "qca,qca6174" },
-	{	.compatible = "qca,qca6390" },
 	{	.compatible = "qca,wcn3990" },
 	{}
 };
@@ -412,30 +405,11 @@ static const struct rfkill_ops bluetooth_power_rfkill_ops = {
 	.set_block = bluetooth_toggle_radio,
 };
 
-#if defined(CONFIG_CNSS_PCI)
-static ssize_t enable_extldo(struct device *dev, struct device_attribute *attr,
-			char *buf)
-{
-	int ret;
-	bool enable = false;
-	struct cnss_platform_cap cap;
-
-	ret = cnss_get_platform_cap(&cap);
-	if (ret) {
-		BT_PWR_ERR("Platform capability info from CNSS not available!");
-		enable = false;
-	} else if (!ret && (cap.cap_flag & CNSS_HAS_EXTERNAL_SWREG)) {
-		enable = true;
-	}
-	return snprintf(buf, 6, "%s", (enable ? "true" : "false"));
-}
-#else
 static ssize_t enable_extldo(struct device *dev, struct device_attribute *attr,
 			char *buf)
 {
 	return snprintf(buf, 6, "%s", "false");
 }
-#endif
 
 static DEVICE_ATTR(extldo, 0444, enable_extldo, NULL);
 

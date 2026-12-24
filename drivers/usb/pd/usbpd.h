@@ -120,9 +120,6 @@ enum uvdm_state {
 	USBPD_UVDM_SESSION_SEED,
 	USBPD_UVDM_AUTHENTICATION,
 	USBPD_UVDM_VERIFIED,
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	USBPD_UVDM_REMOVE_COMPENSATION,
-#endif
 	USBPD_UVDM_CONNECT,
 	USBPD_UVDM_NAN_ACK,
 };
@@ -148,22 +145,6 @@ struct usbpd_vdm_data {
 	unsigned long digest[USBPD_UVDM_SS_LEN];
 };
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-#define USBPD_WEAK_PPS_POWER		18000000
-#define USBPD_WAKK_PPS_CURR_LIMIT	1500000
-
-struct usbpd_pdo {
-	bool pps;
-	int type;
-	int max_volt_mv;
-	int min_volt_mv;
-	int curr_ma;
-	int pos;
-};
-
-int usbpd_get_pps_status(struct usbpd *pd, u32 *status);
-int usbpd_fetch_pdo(struct usbpd *pd, struct usbpd_pdo *pdos);
-#endif
 #endif
 
 #endif /* _USBPD_H */

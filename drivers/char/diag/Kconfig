@@ -24,14 +24,4 @@ config DIAG_OVER_USB
 	  traffic over USB. This allows for host side tools to parse and display
 	  Diag traffic from the USB endpoint.
 
-config DIAGFWD_BRIDGE_CODE
-	bool "Enable remote DIAG traffic over MHI/HSIC"
-	depends on DIAG_CHAR
-	depends on USB_QTI_DIAG_BRIDGE
-	default y
-	help
-	  MHI/HSIC Transport Layer for DIAG Router. When the MHI/HSIC endpoints
-	  become available, this bridge driver enables DIAG traffic over MHI
-	  and HSIC.
-
 endmenu

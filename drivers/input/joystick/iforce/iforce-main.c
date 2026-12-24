@@ -245,11 +245,6 @@ static void iforce_close(struct input_dev *dev)
 		usb_kill_urb(iforce->ctrl);
 		break;
 #endif
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-	case IFORCE_232:
-		//TODO: Wait for the last packets to be sent
-		break;
-#endif
 	}
 }
 
@@ -280,12 +275,6 @@ int iforce_init_device(struct iforce *iforce)
 	case IFORCE_USB:
 		input_dev->id.bustype = BUS_USB;
 		input_dev->dev.parent = &iforce->usbdev->dev;
-		break;
-#endif
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-	case IFORCE_232:
-		input_dev->id.bustype = BUS_RS232;
-		input_dev->dev.parent = &iforce->serio->dev;
 		break;
 #endif
 	}
@@ -465,13 +454,6 @@ static int __init iforce_init(void)
 	if (err)
 		return err;
 #endif
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-	err = serio_register_driver(&iforce_serio_drv);
-#ifdef CONFIG_JOYSTICK_IFORCE_USB
-	if (err)
-		usb_deregister(&iforce_usb_driver);
-#endif
-#endif
 	return err;
 }
 
@@ -479,9 +461,6 @@ static void __exit iforce_exit(void)
 {
 #ifdef CONFIG_JOYSTICK_IFORCE_USB
 	usb_deregister(&iforce_usb_driver);
-#endif
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-	serio_unregister_driver(&iforce_serio_drv);
 #endif
 }
 

@@ -2077,8 +2077,6 @@ static void qti_haptics_shutdown(struct platform_device *pdev)
 
 static const struct of_device_id haptics_match_table[] = {
 	{ .compatible = "qcom,haptics" },
-	{ .compatible = "qcom,pm660-haptics" },
-	{ .compatible = "qcom,pm8150b-haptics" },
 	{},
 };
 
