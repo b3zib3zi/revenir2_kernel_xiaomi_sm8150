@@ -160,31 +160,6 @@ config RC_ATI_REMOTE
 	   To compile this driver as a module, choose M here: the module will be
 	   called ati_remote.
 
-config IR_ENE
-	tristate "ENE eHome Receiver/Transceiver (pnp id: ENE0100/ENE02xxx)"
-	depends on COMPILE_TEST
-	depends on RC_CORE
-	---help---
-	   Say Y here to enable support for integrated infrared receiver
-	   /transceiver made by ENE.
-
-	   You can see if you have it by looking at lspnp output.
-	   Output should include ENE0100 ENE0200 or something similar.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called ene_ir.
-
-config IR_HIX5HD2
-	tristate "Hisilicon hix5hd2 IR remote control"
-	depends on RC_CORE
-	depends on OF || COMPILE_TEST
-	help
-	   Say Y here if you want to use hisilicon hix5hd2 remote control.
-	   To compile this driver as a module, choose M here: the module will be
-	   called ir-hix5hd2.
-
-	   If you're not sure, select N here
-
 config IR_IMON
 	tristate "SoundGraph iMON Receiver and Display"
 	depends on USB_ARCH_HAS_HCD
@@ -221,66 +196,6 @@ config IR_MCEUSB
 	   To compile this driver as a module, choose M here: the
 	   module will be called mceusb.
 
-config IR_ITE_CIR
-	tristate "ITE Tech Inc. IT8712/IT8512 Consumer Infrared Transceiver"
-	depends on COMPILE_TEST
-	depends on RC_CORE
-	---help---
-	   Say Y here to enable support for integrated infrared receivers
-	   /transceivers made by ITE Tech Inc. These are found in
-	   several ASUS devices, like the ASUS Digimatrix or the ASUS
-	   EEEBox 1501U.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called ite-cir.
-
-config IR_FINTEK
-	tristate "Fintek Consumer Infrared Transceiver"
-	depends on COMPILE_TEST
-	depends on RC_CORE
-	---help---
-	   Say Y here to enable support for integrated infrared receiver
-	   /transciever made by Fintek. This chip is found on assorted
-	   Jetway motherboards (and of course, possibly others).
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called fintek-cir.
-
-config IR_MESON
-	tristate "Amlogic Meson IR remote receiver"
-	depends on RC_CORE
-	depends on ARCH_MESON || COMPILE_TEST
-	---help---
-	   Say Y if you want to use the IR remote receiver available
-	   on Amlogic Meson SoCs.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called meson-ir.
-
-config IR_MTK
-	tristate "Mediatek IR remote receiver"
-	depends on RC_CORE
-	depends on ARCH_MEDIATEK || COMPILE_TEST
-	---help---
-	   Say Y if you want to use the IR remote receiver available
-	   on Mediatek SoCs.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called mtk-cir.
-
-config IR_NUVOTON
-	tristate "Nuvoton w836x7hg Consumer Infrared Transceiver"
-	depends on COMPILE_TEST
-	depends on RC_CORE
-	---help---
-	   Say Y here to enable support for integrated infrared receiver
-	   /transciever made by Nuvoton (formerly Winbond). This chip is
-	   found in the ASRock ION 330HT, as well as assorted Intel
-	   DP55-series motherboards (and of course, possibly others).
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called nuvoton-cir.
-
 config IR_REDRAT3
 	tristate "RedRat3 IR Transceiver"
 	depends on USB_ARCH_HAS_HCD
@@ -315,22 +230,6 @@ config IR_STREAMZAP
 
 	   To compile this driver as a module, choose M here: the
 	   module will be called streamzap.
-
-config IR_WINBOND_CIR
-	tristate "Winbond IR remote control"
-	depends on COMPILE_TEST
-	depends on RC_CORE
-	select NEW_LEDS
-	select LEDS_CLASS
-	select BITREVERSE
-	---help---
-	   Say Y here if you want to use the IR remote functionality found
-	   in some Winbond SuperI/O chips. Currently only the WPCD376I
-	   chip is supported (included in some Intel Media series
-	   motherboards).
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called winbond_cir.
 
 config IR_IGORPLUGUSB
 	tristate "IgorPlug-USB IR Receiver"
@@ -377,18 +276,6 @@ config IR_TTUSBIR
 	   To compile this driver as a module, choose M here: the module will
 	   be called ttusbir.
 
-config IR_RX51
-	tristate "Nokia N900 IR transmitter diode"
-	depends on COMPILE_TEST && RC_CORE
-	---help---
-	   Say Y or M here if you want to enable support for the IR
-	   transmitter diode built in the Nokia N900 (RX51) device.
-
-	   The driver uses omap DM timers for generating the carrier
-	   wave and pulses.
-
-source "drivers/media/rc/img-ir/Kconfig"
-
 config RC_LOOPBACK
 	tristate "Remote Control Loopback Driver"
 	depends on RC_CORE
@@ -402,119 +289,6 @@ config RC_LOOPBACK
 	   To compile this driver as a module, choose M here: the module will
 	   be called rc_loopback.
 
-config IR_GPIO_CIR
-	tristate "GPIO IR remote control"
-	depends on RC_CORE
-	depends on (OF && GPIOLIB) || COMPILE_TEST
-	---help---
-	   Say Y if you want to use GPIO based IR Receiver.
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called gpio-ir-recv.
-
-config IR_GPIO_TX
-	tristate "GPIO IR Bit Banging Transmitter"
-	depends on RC_CORE
-	depends on LIRC
-	depends on (OF && GPIOLIB) || COMPILE_TEST
-	---help---
-	   Say Y if you want to a GPIO based IR transmitter. This is a
-	   bit banging driver.
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called gpio-ir-tx.
-
-config IR_PWM_TX
-	tristate "PWM IR transmitter"
-	depends on RC_CORE
-	depends on LIRC
-	depends on PWM
-	depends on OF || COMPILE_TEST
-	---help---
-	   Say Y if you want to use a PWM based IR transmitter. This is
-	   more power efficient than the bit banging gpio driver.
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called pwm-ir-tx.
-
-config RC_ST
-	tristate "ST remote control receiver"
-	depends on RC_CORE
-	depends on COMPILE_TEST
-	---help---
-	   Say Y here if you want support for ST remote control driver
-	   which allows both IR and UHF RX.
-	   The driver passes raw pulse and space information to the LIRC decoder.
-
-	   If you're not sure, select N here.
-
-config IR_SUNXI
-	tristate "SUNXI IR remote control"
-	depends on RC_CORE
-	depends on ARCH_SUNXI || COMPILE_TEST
-	---help---
-	   Say Y if you want to use sunXi internal IR Controller
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called sunxi-ir.
-
-config IR_SERIAL
-	tristate "Homebrew Serial Port Receiver"
-	depends on RC_CORE
-	---help---
-	   Say Y if you want to use Homebrew Serial Port Receivers and
-	   Transceivers.
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called serial-ir.
-
-config IR_SERIAL_TRANSMITTER
-	bool "Serial Port Transmitter"
-	depends on IR_SERIAL
-	---help---
-	   Serial Port Transmitter support
-
-config IR_SIR
-	tristate "Built-in SIR IrDA port"
-	depends on RC_CORE
-	---help---
-	   Say Y if you want to use a IrDA SIR port Transceivers.
-
-	   To compile this driver as a module, choose M here: the module will
-	   be called sir-ir.
-
-config IR_TANGO
-	tristate "Sigma Designs SMP86xx IR decoder"
-	depends on RC_CORE
-	depends on COMPILE_TEST
-	---help---
-	   Adds support for the HW IR decoder embedded on Sigma Designs
-	   Tango-based systems (SMP86xx, SMP87xx).
-	   The HW decoder supports NEC, RC-5, RC-6 IR protocols.
-	   When compiled as a module, look for tango-ir.
-
-config IR_ZX
-	tristate "ZTE ZX IR remote control"
-	depends on RC_CORE
-	depends on ARCH_ZX || COMPILE_TEST
-	---help---
-	   Say Y if you want to use the IR remote control available
-	   on ZTE ZX family SoCs.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called zx-irdec.
-
 endif #RC_DEVICES
-
-config IR_MSM_GENI
-	tristate "MSM GENI IR Controller"
-	depends on RC_CORE
-	default m
-	---help---
-	   Say Y here to enable support for integrated infrared module
-	   for MSM family processors.
-
-	   To compile this driver as a module, choose M here: the
-	   module will be called msm-geni-ir.
 
 endif #RC_CORE

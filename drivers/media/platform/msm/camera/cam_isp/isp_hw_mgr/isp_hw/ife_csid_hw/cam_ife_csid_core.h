@@ -16,7 +16,6 @@
 #include "cam_hw.h"
 #include "cam_ife_csid_hw_intf.h"
 #include "cam_ife_csid_soc.h"
-#include "cam_csid_ppi_core.h"
 
 #define CAM_IFE_CSID_HW_RES_MAX      4
 #define CAM_IFE_CSID_CID_RES_MAX     4
@@ -524,8 +523,6 @@ struct cam_ife_csid_path_cfg {
  *                            frame drop
  * @prev_boot_timestamp       first bootime stamp at the start
  * @prev_qtimer_ts            stores csid timestamp
- * @ppi_hw_intf               interface to ppi hardware
- * @ppi_enabled               flag to specify if the hardware has ppi bridge
  *                            or not
  * @fatal_err_detected        flag to indicate fatal errror is reported
  * @ctx                       Hw manager context
@@ -570,8 +567,6 @@ struct cam_ife_csid_hw {
 	uint32_t                         res_sof_cnt[CAM_IFE_PIX_PATH_RES_MAX];
 	uint64_t                         prev_boot_timestamp;
 	uint64_t                         prev_qtimer_ts;
-	struct cam_hw_intf              *ppi_hw_intf[CAM_CSID_PPI_HW_MAX];
-	bool                             ppi_enable;
 	bool                             fatal_err_detected;
 	void                            *ctx;
 	struct cam_req_mgr_core_workq   *work;

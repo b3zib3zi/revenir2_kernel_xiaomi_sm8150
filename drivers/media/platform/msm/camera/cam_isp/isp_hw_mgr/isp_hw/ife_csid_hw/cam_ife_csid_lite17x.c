@@ -23,10 +23,6 @@ static struct cam_ife_csid_hw_info cam_ife_csid_lite_hw_info = {
 
 static const struct of_device_id cam_ife_csid_lite_dt_match[] = {
 	{
-		.compatible = "qcom,csid-lite170",
-		.data = &cam_ife_csid_lite_hw_info,
-	},
-	{
 		.compatible = "qcom,csid-lite175",
 		.data = &cam_ife_csid_lite_hw_info,
 	},

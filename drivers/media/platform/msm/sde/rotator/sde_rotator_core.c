@@ -36,7 +36,6 @@
 #include "sde_rotator_util.h"
 #include "sde_rotator_io_util.h"
 #include "sde_rotator_smmu.h"
-#include "sde_rotator_r1.h"
 #include "sde_rotator_r3.h"
 #include "sde_rotator_trace.h"
 #include "sde_rotator_debug.h"
@@ -3175,54 +3174,17 @@ int sde_rotator_core_init(struct sde_rot_mgr **pmgr,
 	mdata->mdss_version = SDE_REG_READ(mdata, SDE_REG_HW_VERSION);
 	SDEROT_DBG("mdss revision %x\n", mdata->mdss_version);
 
-	if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_107)) {
-		mgr->ops_hw_init = sde_rotator_r1_init;
-	} else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_300) ||
-		IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_320) ||
-		IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_400) ||
-		IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_410) ||
-		IS_SDE_MAJOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_500) ||
-		IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_620)) {
-		mgr->ops_hw_init = sde_rotator_r3_init;
-		mgr->min_rot_clk = ROT_MIN_ROT_CLK;
-
-		if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_500) ||
-		IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_620))
-			mgr->max_rot_clk = 460000000UL;
-		else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-					SDE_MDP_HW_REV_520))
-			mgr->max_rot_clk = 430000000UL;
-		else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_530) ||
-			IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_540))
-			mgr->max_rot_clk = 307200000UL;
-
-		if (!(IS_SDE_MAJOR_SAME(mdata->mdss_version,
-					SDE_MDP_HW_REV_500) ||
-			IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-			SDE_MDP_HW_REV_620)) &&
-				!sde_rotator_get_clk(mgr,
-					SDE_ROTATOR_CLK_MDSS_AXI)) {
-			SDEROT_ERR("unable to get mdss_axi_clk\n");
-			ret = -EINVAL;
-			goto error_map_hw_ops;
-		}
-	} else {
+	if (!IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
+			SDE_MDP_HW_REV_500)) {
 		ret = -ENODEV;
 		SDEROT_ERR("unsupported sde version %x\n",
 				mdata->mdss_version);
 		goto error_map_hw_ops;
 	}
+
+	mgr->ops_hw_init = sde_rotator_r3_init;
+	mgr->min_rot_clk = ROT_MIN_ROT_CLK;
+	mgr->max_rot_clk = 460000000UL;
 
 	ret = mgr->ops_hw_init(mgr);
 	if (ret) {

@@ -319,22 +319,11 @@ static int cam_vfe_bus_ver2_get_intra_client_mask(
 
 	*intra_client_mask = 0;
 
-
 	if (dual_slave_core == current_core) {
 		CAM_ERR(CAM_ISP,
 			"Invalid params. Same core as Master and Slave");
 		return -EINVAL;
 	}
-
-	switch (camera_hw_version) {
-	case CAM_CPAS_TITAN_170_V100:
-		version_based_intra_client_mask = 0x3;
-		break;
-	default:
-		version_based_intra_client_mask = 0x1;
-		break;
-	}
-
 
 	switch (current_core) {
 	case CAM_VFE_BUS_VER2_VFE_CORE_0:
@@ -1185,23 +1174,8 @@ static int cam_vfe_bus_start_wm(struct cam_isp_resource_node *wm_res)
 	/* enable ubwc if needed*/
 	if (rsrc_data->en_ubwc) {
 		camera_hw_version = rsrc_data->common_data->camera_hw_version;
-		if ((camera_hw_version > CAM_CPAS_TITAN_NONE) &&
-			(camera_hw_version < CAM_CPAS_TITAN_175_V100)) {
-			struct cam_vfe_bus_ver2_reg_offset_ubwc_client
-				*ubwc_regs;
-
-			ubwc_regs =
-				(struct
-				cam_vfe_bus_ver2_reg_offset_ubwc_client *)
-				rsrc_data->hw_regs->ubwc_regs;
-			val = cam_io_r_mb(common_data->mem_base +
-				ubwc_regs->mode_cfg_0);
-			val |= 0x1;
-			cam_io_w_mb(val, common_data->mem_base +
-				ubwc_regs->mode_cfg_0);
-		} else if ((camera_hw_version == CAM_CPAS_TITAN_175_V100) ||
-			(camera_hw_version == CAM_CPAS_TITAN_175_V101) ||
-			(camera_hw_version == CAM_CPAS_TITAN_175_V120)) {
+		if ((camera_hw_version == CAM_CPAS_TITAN_175_V100) ||
+				(camera_hw_version == CAM_CPAS_TITAN_175_V101)) {
 			struct cam_vfe_bus_ver2_reg_offset_ubwc_3_client
 				*ubwc_regs;
 
@@ -2728,7 +2702,6 @@ static void cam_vfe_bus_update_ubwc_meta_addr(
 	uint64_t  image_buf,
 	uint32_t  camera_hw_version)
 {
-	struct cam_vfe_bus_ver2_reg_offset_ubwc_client *ubwc_regs;
 	struct cam_vfe_bus_ver2_reg_offset_ubwc_3_client *ubwc_3_regs;
 	int rc = 0;
 
@@ -2738,26 +2711,16 @@ static void cam_vfe_bus_update_ubwc_meta_addr(
 		goto end;
 	}
 
-	if ((camera_hw_version < CAM_CPAS_TITAN_170_V100) ||
-		(camera_hw_version > CAM_CPAS_TITAN_175_V120)) {
+	if ((camera_hw_version < CAM_CPAS_TITAN_175_V100) ||
+		(camera_hw_version > CAM_CPAS_TITAN_175_V101)) {
 		CAM_ERR(CAM_ISP, "Invalid HW version: %d",
 			camera_hw_version);
 		goto end;
 	}
 
 	switch (camera_hw_version) {
-	case CAM_CPAS_TITAN_170_V100:
-	case CAM_CPAS_TITAN_170_V110:
-	case CAM_CPAS_TITAN_170_V120:
-		ubwc_regs =
-			(struct cam_vfe_bus_ver2_reg_offset_ubwc_client *)regs;
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->meta_addr,
-			image_buf);
-		break;
 	case CAM_CPAS_TITAN_175_V100:
 	case CAM_CPAS_TITAN_175_V101:
-	case CAM_CPAS_TITAN_175_V120:
 		ubwc_3_regs =
 			(struct cam_vfe_bus_ver2_reg_offset_ubwc_3_client *)
 			regs;
@@ -2777,9 +2740,7 @@ static int cam_vfe_bus_update_ubwc_3_regs(
 	uint32_t *reg_val_pair,	uint32_t i, uint32_t *j)
 {
 	struct cam_vfe_bus_ver2_reg_offset_ubwc_3_client *ubwc_regs;
-	struct cam_vfe_bus_ver2_reg_data           *reg_data;
 	uint32_t ubwc_bw_limit = 0;
-	uint32_t camera_hw_version = 0;
 	int rc = 0;
 
 	if (!wm_data || !reg_val_pair || !j) {
@@ -2790,7 +2751,6 @@ static int cam_vfe_bus_update_ubwc_3_regs(
 
 	ubwc_regs = (struct cam_vfe_bus_ver2_reg_offset_ubwc_3_client *)
 		wm_data->hw_regs->ubwc_regs;
-	reg_data = wm_data->common_data->reg_data;
 
 	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
 		wm_data->hw_regs->packer_cfg, wm_data->packer_cfg);
@@ -2861,127 +2821,6 @@ static int cam_vfe_bus_update_ubwc_3_regs(
 			wm_data->index, ubwc_bw_limit);
 	}
 
-	camera_hw_version = wm_data->common_data->camera_hw_version;
-	if (camera_hw_version == CAM_CPAS_TITAN_175_V120) {
-		switch (wm_data->format) {
-		case CAM_FORMAT_UBWC_TP10:
-		case CAM_FORMAT_UBWC_P010:
-			CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-				ubwc_regs->threshlod_lossy_0,
-				reg_data->ubwc_10bit_threshold_lossy_0);
-			CAM_DBG(CAM_ISP, "WM %d threshlod_lossy_0 0x%x",
-				wm_data->index, reg_val_pair[*j-1]);
-
-			CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-				ubwc_regs->threshlod_lossy_1,
-				reg_data->ubwc_10bit_threshold_lossy_1);
-			CAM_DBG(CAM_ISP, "WM %d threshlod_lossy_1 0x%x",
-				wm_data->index, reg_val_pair[*j-1]);
-			break;
-		default:
-			CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-				ubwc_regs->threshlod_lossy_0,
-				reg_data->ubwc_8bit_threshold_lossy_0);
-			CAM_DBG(CAM_ISP, "WM %d threshlod_lossy_0 0x%x",
-				wm_data->index, reg_val_pair[*j-1]);
-
-			CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-				ubwc_regs->threshlod_lossy_1,
-				reg_data->ubwc_8bit_threshold_lossy_1);
-			CAM_DBG(CAM_ISP, "WM %d threshlod_lossy_1 0x%x",
-				wm_data->index, reg_val_pair[*j-1]);
-			break;
-		}
-	}
-
-end:
-	return rc;
-}
-
-static int cam_vfe_bus_update_ubwc_legacy_regs(
-	struct cam_vfe_bus_ver2_wm_resource_data *wm_data,
-	uint32_t camera_hw_version, uint32_t *reg_val_pair,
-	uint32_t i, uint32_t *j)
-{
-	struct cam_vfe_bus_ver2_reg_offset_ubwc_client *ubwc_regs;
-	uint32_t ubwc_bw_limit = 0;
-	int rc = 0;
-
-	if (!wm_data || !reg_val_pair || !j) {
-		CAM_ERR(CAM_ISP, "Invalid args");
-		rc = -EINVAL;
-		goto end;
-	}
-
-	ubwc_regs = (struct cam_vfe_bus_ver2_reg_offset_ubwc_client *)
-		wm_data->hw_regs->ubwc_regs;
-
-	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-		wm_data->hw_regs->packer_cfg, wm_data->packer_cfg);
-	CAM_DBG(CAM_ISP, "WM %d packer cfg 0x%x",
-		wm_data->index, reg_val_pair[*j-1]);
-
-	if (wm_data->is_dual) {
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->tile_cfg, wm_data->tile_cfg);
-	} else {
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->tile_cfg, wm_data->tile_cfg);
-		CAM_DBG(CAM_ISP, "WM %d tile cfg 0x%x",
-			wm_data->index, reg_val_pair[*j-1]);
-	}
-
-	if (wm_data->is_dual) {
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->h_init, wm_data->offset);
-	} else {
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->h_init, wm_data->h_init);
-		CAM_DBG(CAM_ISP, "WM %d h_init 0x%x",
-			wm_data->index, reg_val_pair[*j-1]);
-	}
-
-	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-		ubwc_regs->v_init, wm_data->v_init);
-	CAM_DBG(CAM_ISP, "WM %d v_init 0x%x",
-		wm_data->index, reg_val_pair[*j-1]);
-
-	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-		ubwc_regs->meta_stride, wm_data->ubwc_meta_stride);
-	CAM_DBG(CAM_ISP, "WM %d meta stride 0x%x",
-		wm_data->index, reg_val_pair[*j-1]);
-
-	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-		ubwc_regs->mode_cfg_0, wm_data->ubwc_mode_cfg_0);
-	CAM_DBG(CAM_ISP, "WM %d ubwc_mode_cfg_0 0x%x",
-		wm_data->index, reg_val_pair[*j-1]);
-
-	CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-		ubwc_regs->meta_offset, wm_data->ubwc_meta_offset);
-	CAM_DBG(CAM_ISP, "WM %d ubwc meta offset 0x%x",
-		wm_data->index, reg_val_pair[*j-1]);
-
-	if (camera_hw_version == CAM_CPAS_TITAN_170_V110) {
-		switch (wm_data->format) {
-		case CAM_FORMAT_UBWC_TP10:
-			ubwc_bw_limit = 0x8 | BIT(0);
-			break;
-		case CAM_FORMAT_UBWC_NV12_4R:
-			ubwc_bw_limit = 0xB | BIT(0);
-			break;
-		default:
-			ubwc_bw_limit = 0;
-			break;
-		}
-	}
-
-	if (ubwc_bw_limit) {
-		CAM_VFE_ADD_REG_VAL_PAIR(reg_val_pair, *j,
-			ubwc_regs->bw_limit, ubwc_bw_limit);
-		CAM_DBG(CAM_ISP, "WM %d ubwc bw limit 0x%x",
-			wm_data->index, ubwc_bw_limit);
-	}
-
 end:
 	return rc;
 }
@@ -3011,15 +2850,8 @@ static int cam_vfe_bus_update_ubwc_regs(
 		goto end;
 	}
 	switch (camera_hw_version) {
-	case CAM_CPAS_TITAN_170_V100:
-	case CAM_CPAS_TITAN_170_V110:
-	case CAM_CPAS_TITAN_170_V120:
-		rc = cam_vfe_bus_update_ubwc_legacy_regs(
-			wm_data, camera_hw_version, reg_val_pair, i, j);
-		break;
 	case CAM_CPAS_TITAN_175_V100:
 	case CAM_CPAS_TITAN_175_V101:
-	case CAM_CPAS_TITAN_175_V120:
 		rc = cam_vfe_bus_update_ubwc_3_regs(
 			wm_data, reg_val_pair, i, j);
 		break;

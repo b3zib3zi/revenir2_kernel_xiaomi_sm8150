@@ -53,11 +53,7 @@ struct sde_smmu_domain {
 
 int sde_smmu_set_dma_direction(int dir)
 {
-	struct sde_rot_data_type *mdata = sde_rot_get_mdata();
-
-	return ((mdata->mdss_version == MDSS_MDP_HW_REV_320) ||
-	(mdata->mdss_version == MDSS_MDP_HW_REV_330)) ?
-		DMA_BIDIRECTIONAL : dir;
+	return dir;
 }
 
 static inline bool sde_smmu_is_valid_domain_type(
