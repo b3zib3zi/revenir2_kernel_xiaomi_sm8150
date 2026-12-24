@@ -132,126 +132,6 @@
 #define SDE_ROTTOP_IN_OFFLINE_MODE(_rottop_op_mode_) \
 	(((_rottop_op_mode_) & ROTTOP_OP_MODE_ROT_OUT_MASK) == 0)
 
-static const u32 sde_hw_rotator_v3_inpixfmts[] = {
-	SDE_PIX_FMT_XRGB_8888,
-	SDE_PIX_FMT_ARGB_8888,
-	SDE_PIX_FMT_ABGR_8888,
-	SDE_PIX_FMT_RGBA_8888,
-	SDE_PIX_FMT_BGRA_8888,
-	SDE_PIX_FMT_RGBX_8888,
-	SDE_PIX_FMT_BGRX_8888,
-	SDE_PIX_FMT_XBGR_8888,
-	SDE_PIX_FMT_RGBA_5551,
-	SDE_PIX_FMT_ARGB_1555,
-	SDE_PIX_FMT_ABGR_1555,
-	SDE_PIX_FMT_BGRA_5551,
-	SDE_PIX_FMT_BGRX_5551,
-	SDE_PIX_FMT_RGBX_5551,
-	SDE_PIX_FMT_XBGR_1555,
-	SDE_PIX_FMT_XRGB_1555,
-	SDE_PIX_FMT_ARGB_4444,
-	SDE_PIX_FMT_RGBA_4444,
-	SDE_PIX_FMT_BGRA_4444,
-	SDE_PIX_FMT_ABGR_4444,
-	SDE_PIX_FMT_RGBX_4444,
-	SDE_PIX_FMT_XRGB_4444,
-	SDE_PIX_FMT_BGRX_4444,
-	SDE_PIX_FMT_XBGR_4444,
-	SDE_PIX_FMT_RGB_888,
-	SDE_PIX_FMT_BGR_888,
-	SDE_PIX_FMT_RGB_565,
-	SDE_PIX_FMT_BGR_565,
-	SDE_PIX_FMT_Y_CB_CR_H2V2,
-	SDE_PIX_FMT_Y_CR_CB_H2V2,
-	SDE_PIX_FMT_Y_CR_CB_GH2V2,
-	SDE_PIX_FMT_Y_CBCR_H2V2,
-	SDE_PIX_FMT_Y_CRCB_H2V2,
-	SDE_PIX_FMT_Y_CBCR_H1V2,
-	SDE_PIX_FMT_Y_CRCB_H1V2,
-	SDE_PIX_FMT_Y_CBCR_H2V1,
-	SDE_PIX_FMT_Y_CRCB_H2V1,
-	SDE_PIX_FMT_YCBYCR_H2V1,
-	SDE_PIX_FMT_Y_CBCR_H2V2_VENUS,
-	SDE_PIX_FMT_Y_CRCB_H2V2_VENUS,
-	SDE_PIX_FMT_RGBA_8888_UBWC,
-	SDE_PIX_FMT_RGBX_8888_UBWC,
-	SDE_PIX_FMT_RGB_565_UBWC,
-	SDE_PIX_FMT_Y_CBCR_H2V2_UBWC,
-	SDE_PIX_FMT_RGBA_1010102,
-	SDE_PIX_FMT_RGBX_1010102,
-	SDE_PIX_FMT_ARGB_2101010,
-	SDE_PIX_FMT_XRGB_2101010,
-	SDE_PIX_FMT_BGRA_1010102,
-	SDE_PIX_FMT_BGRX_1010102,
-	SDE_PIX_FMT_ABGR_2101010,
-	SDE_PIX_FMT_XBGR_2101010,
-	SDE_PIX_FMT_RGBA_1010102_UBWC,
-	SDE_PIX_FMT_RGBX_1010102_UBWC,
-	SDE_PIX_FMT_Y_CBCR_H2V2_P010,
-	SDE_PIX_FMT_Y_CBCR_H2V2_TP10,
-	SDE_PIX_FMT_Y_CBCR_H2V2_TP10_UBWC,
-};
-
-static const u32 sde_hw_rotator_v3_outpixfmts[] = {
-	SDE_PIX_FMT_XRGB_8888,
-	SDE_PIX_FMT_ARGB_8888,
-	SDE_PIX_FMT_ABGR_8888,
-	SDE_PIX_FMT_RGBA_8888,
-	SDE_PIX_FMT_BGRA_8888,
-	SDE_PIX_FMT_RGBX_8888,
-	SDE_PIX_FMT_BGRX_8888,
-	SDE_PIX_FMT_XBGR_8888,
-	SDE_PIX_FMT_RGBA_5551,
-	SDE_PIX_FMT_ARGB_1555,
-	SDE_PIX_FMT_ABGR_1555,
-	SDE_PIX_FMT_BGRA_5551,
-	SDE_PIX_FMT_BGRX_5551,
-	SDE_PIX_FMT_RGBX_5551,
-	SDE_PIX_FMT_XBGR_1555,
-	SDE_PIX_FMT_XRGB_1555,
-	SDE_PIX_FMT_ARGB_4444,
-	SDE_PIX_FMT_RGBA_4444,
-	SDE_PIX_FMT_BGRA_4444,
-	SDE_PIX_FMT_ABGR_4444,
-	SDE_PIX_FMT_RGBX_4444,
-	SDE_PIX_FMT_XRGB_4444,
-	SDE_PIX_FMT_BGRX_4444,
-	SDE_PIX_FMT_XBGR_4444,
-	SDE_PIX_FMT_RGB_888,
-	SDE_PIX_FMT_BGR_888,
-	SDE_PIX_FMT_RGB_565,
-	SDE_PIX_FMT_BGR_565,
-	/* SDE_PIX_FMT_Y_CB_CR_H2V2 */
-	/* SDE_PIX_FMT_Y_CR_CB_H2V2 */
-	/* SDE_PIX_FMT_Y_CR_CB_GH2V2 */
-	SDE_PIX_FMT_Y_CBCR_H2V2,
-	SDE_PIX_FMT_Y_CRCB_H2V2,
-	SDE_PIX_FMT_Y_CBCR_H1V2,
-	SDE_PIX_FMT_Y_CRCB_H1V2,
-	SDE_PIX_FMT_Y_CBCR_H2V1,
-	SDE_PIX_FMT_Y_CRCB_H2V1,
-	/* SDE_PIX_FMT_YCBYCR_H2V1 */
-	SDE_PIX_FMT_Y_CBCR_H2V2_VENUS,
-	SDE_PIX_FMT_Y_CRCB_H2V2_VENUS,
-	SDE_PIX_FMT_RGBA_8888_UBWC,
-	SDE_PIX_FMT_RGBX_8888_UBWC,
-	SDE_PIX_FMT_RGB_565_UBWC,
-	SDE_PIX_FMT_Y_CBCR_H2V2_UBWC,
-	SDE_PIX_FMT_RGBA_1010102,
-	SDE_PIX_FMT_RGBX_1010102,
-	/* SDE_PIX_FMT_ARGB_2101010 */
-	/* SDE_PIX_FMT_XRGB_2101010 */
-	SDE_PIX_FMT_BGRA_1010102,
-	SDE_PIX_FMT_BGRX_1010102,
-	/* SDE_PIX_FMT_ABGR_2101010 */
-	/* SDE_PIX_FMT_XBGR_2101010 */
-	SDE_PIX_FMT_RGBA_1010102_UBWC,
-	SDE_PIX_FMT_RGBX_1010102_UBWC,
-	SDE_PIX_FMT_Y_CBCR_H2V2_P010,
-	SDE_PIX_FMT_Y_CBCR_H2V2_TP10,
-	SDE_PIX_FMT_Y_CBCR_H2V2_TP10_UBWC,
-};
-
 static const u32 sde_hw_rotator_v4_inpixfmts[] = {
 	SDE_PIX_FMT_XRGB_8888,
 	SDE_PIX_FMT_ARGB_8888,
@@ -3366,114 +3246,29 @@ static int sde_rotator_hw_rev_init(struct sde_hw_rotator *rot)
 	SDE_ROTREG_WRITE(rot->mdss_base, REGDMA_TIMESTAMP_REG, 0);
 
 	/* features exposed via mdss h/w version */
-	if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version, SDE_MDP_HW_REV_500)) {
-		SDEROT_DBG("Supporting sys cache inline rotation\n");
-		set_bit(SDE_CAPS_SBUF_1,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_UBWC_3,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_PARTIALWR,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_HW_TIMESTAMP, mdata->sde_caps_map);
-		rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_inpixfmts;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts);
-		rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_outpixfmts;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts);
-		rot->inpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_inpixfmts_sbuf;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts_sbuf);
-		rot->outpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_outpixfmts_sbuf;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts_sbuf);
-		rot->downscale_caps =
-			"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
-	} else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_530) ||
-				IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-					SDE_MDP_HW_REV_520)) {
-		SDEROT_DBG("Supporting sys cache inline rotation\n");
-		set_bit(SDE_CAPS_SBUF_1,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_UBWC_2,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_PARTIALWR,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_HW_TIMESTAMP, mdata->sde_caps_map);
-		rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_inpixfmts;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts);
-		rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_outpixfmts;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts);
-		rot->inpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_inpixfmts_sbuf;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts_sbuf);
-		rot->outpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_outpixfmts_sbuf;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts_sbuf);
-		rot->downscale_caps =
-			"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
-	} else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_540) ||
-				IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_620)) {
-		SDEROT_DBG("Sys cache inline rotation not supported\n");
-		set_bit(SDE_CAPS_UBWC_2,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_PARTIALWR,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_HW_TIMESTAMP, mdata->sde_caps_map);
-		rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_inpixfmts;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts);
-		rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_outpixfmts;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts);
-		rot->downscale_caps =
-			"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
-	} else if (IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_400) ||
-			IS_SDE_MAJOR_MINOR_SAME(mdata->mdss_version,
-				SDE_MDP_HW_REV_410)) {
-		SDEROT_DBG("Supporting sys cache inline rotation\n");
-		set_bit(SDE_CAPS_SBUF_1,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_UBWC_2,  mdata->sde_caps_map);
-		set_bit(SDE_CAPS_PARTIALWR,  mdata->sde_caps_map);
-		rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_inpixfmts;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts);
-		rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v4_outpixfmts;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts);
-		rot->inpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_inpixfmts_sbuf;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts_sbuf);
-		rot->outpixfmts[SDE_ROTATOR_MODE_SBUF] =
-				sde_hw_rotator_v4_outpixfmts_sbuf;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_SBUF] =
-				ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts_sbuf);
-		rot->downscale_caps =
-			"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
-	} else {
-		rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v3_inpixfmts;
-		rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v3_inpixfmts);
-		rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
-				sde_hw_rotator_v3_outpixfmts;
-		rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
-				ARRAY_SIZE(sde_hw_rotator_v3_outpixfmts);
-		rot->downscale_caps = (hw_version == SDE_ROT_TYPE_V1_0) ?
-			"LINEAR/2/4/8/16/32/64 TILE/2/4 TP10/2" :
-			"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
-	}
+	SDEROT_DBG("Supporting sys cache inline rotation\n");
+	set_bit(SDE_CAPS_SBUF_1,  mdata->sde_caps_map);
+	set_bit(SDE_CAPS_UBWC_3,  mdata->sde_caps_map);
+	set_bit(SDE_CAPS_PARTIALWR,  mdata->sde_caps_map);
+	set_bit(SDE_CAPS_HW_TIMESTAMP, mdata->sde_caps_map);
+	rot->inpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
+			sde_hw_rotator_v4_inpixfmts;
+	rot->num_inpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
+			ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts);
+	rot->outpixfmts[SDE_ROTATOR_MODE_OFFLINE] =
+			sde_hw_rotator_v4_outpixfmts;
+	rot->num_outpixfmt[SDE_ROTATOR_MODE_OFFLINE] =
+			ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts);
+	rot->inpixfmts[SDE_ROTATOR_MODE_SBUF] =
+			sde_hw_rotator_v4_inpixfmts_sbuf;
+	rot->num_inpixfmt[SDE_ROTATOR_MODE_SBUF] =
+			ARRAY_SIZE(sde_hw_rotator_v4_inpixfmts_sbuf);
+	rot->outpixfmts[SDE_ROTATOR_MODE_SBUF] =
+			sde_hw_rotator_v4_outpixfmts_sbuf;
+	rot->num_outpixfmt[SDE_ROTATOR_MODE_SBUF] =
+			ARRAY_SIZE(sde_hw_rotator_v4_outpixfmts_sbuf);
+	rot->downscale_caps =
+		"LINEAR/1.5/2/4/8/16/32/64 TILE/1.5/2/4 TP10/1.5/2";
 
 	return 0;
 }

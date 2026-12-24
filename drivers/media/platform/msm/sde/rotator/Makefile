@@ -10,12 +10,6 @@ obj-y := \
 		sde_rotator_smmu.o
 
 obj-y += \
-		sde_rotator_r1_wb.o \
-		sde_rotator_r1_pipe.o \
-		sde_rotator_r1_ctl.o \
-		sde_rotator_r1.o
-
-obj-y += \
 		sde_rotator_r3.o
 
 obj-$(CONFIG_SYNC_FILE) += \
@@ -23,5 +17,4 @@ obj-$(CONFIG_SYNC_FILE) += \
 
 obj-$(CONFIG_DEBUG_FS) += \
 		sde_rotator_debug.o \
-		sde_rotator_r1_debug.o \
 		sde_rotator_r3_debug.o

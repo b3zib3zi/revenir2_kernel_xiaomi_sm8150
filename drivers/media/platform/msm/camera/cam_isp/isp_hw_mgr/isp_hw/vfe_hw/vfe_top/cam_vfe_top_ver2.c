@@ -147,9 +147,7 @@ static int cam_vfe_top_set_axi_bw_vote(
 
 	for (cpashdl_type = 0; cpashdl_type < CAM_CPAS_HANDLE_MAX;
 		cpashdl_type++) {
-
-		if ((soc_private->cpas_version != CAM_CPAS_TITAN_175_V120)
-			&& cpashdl_type)
+		if (cpashdl_type)
 			continue;
 
 		sum.uncompressed_bw = sum.compressed_bw = 0;
@@ -972,13 +970,8 @@ int cam_vfe_top_ver2_init(
 			CAM_VFE_CAMIF_LITE_VER_2_0) {
 			top_priv->mux_rsrc[i].res_id =
 				CAM_ISP_HW_VFE_IN_CAMIF_LITE;
-			if (soc_private->cpas_version ==
-				CAM_CPAS_TITAN_175_V120)
-				top_priv->cpashdl_type[i] =
-					CAM_CPAS_HANDLE_RAW;
-			else
-				top_priv->cpashdl_type[i] =
-					CAM_CPAS_HANDLE_CAMIF;
+			top_priv->cpashdl_type[i] =
+				CAM_CPAS_HANDLE_CAMIF;
 
 			rc = cam_vfe_camif_lite_ver2_init(hw_intf, soc_info,
 				&ver2_hw_info->camif_lite_hw_info,
@@ -991,13 +984,8 @@ int cam_vfe_top_ver2_init(
 			/* set the RDI resource id */
 			top_priv->mux_rsrc[i].res_id =
 				CAM_ISP_HW_VFE_IN_RDI0 + j++;
-			if (soc_private->cpas_version ==
-				CAM_CPAS_TITAN_175_V120)
-				top_priv->cpashdl_type[i] =
-					CAM_CPAS_HANDLE_RAW;
-			else
-				top_priv->cpashdl_type[i] =
-					CAM_CPAS_HANDLE_CAMIF;
+			top_priv->cpashdl_type[i] =
+				CAM_CPAS_HANDLE_CAMIF;
 
 			rc = cam_vfe_rdi_ver2_init(hw_intf, soc_info,
 				&ver2_hw_info->rdi_hw_info,

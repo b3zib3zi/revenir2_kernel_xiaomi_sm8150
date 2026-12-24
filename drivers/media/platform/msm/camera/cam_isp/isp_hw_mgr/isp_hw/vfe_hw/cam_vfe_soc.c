@@ -129,43 +129,15 @@ int cam_vfe_init_soc_resources(struct cam_hw_soc_info *soc_info,
 		goto free_soc_private;
 	}
 
-	switch (soc_private->cpas_version) {
-	case CAM_CPAS_TITAN_175_V120:
-		strlcpy(cpas_register_param.identifier, "iferdi",
-			CAM_HW_IDENTIFIER_LENGTH);
-		rc = cam_cpas_register_client(&cpas_register_param);
-		if (rc) {
-			CAM_ERR(CAM_ISP, "rdi CPAS registration failed rc=%d",
-				rc);
-			goto release_soc;
-		} else {
-			soc_private->cpas_handle[0] =
-				cpas_register_param.client_handle;
-		}
-
-		strlcpy(cpas_register_param.identifier, "ifenrdi",
-			CAM_HW_IDENTIFIER_LENGTH);
-		rc = cam_cpas_register_client(&cpas_register_param);
-		if (rc) {
-			CAM_ERR(CAM_ISP, "nrdi CPAS registration failed rc=%d",
-				rc);
-			goto release_soc;
-		} else {
-			soc_private->cpas_handle[1] =
-				cpas_register_param.client_handle;
-		}
-		break;
-	default:
-		strlcpy(cpas_register_param.identifier, "ife",
-			CAM_HW_IDENTIFIER_LENGTH);
-		rc = cam_cpas_register_client(&cpas_register_param);
-		if (rc) {
-			CAM_ERR(CAM_ISP, "CPAS registration failed rc=%d", rc);
-			goto release_soc;
-		} else {
-			soc_private->cpas_handle[0] =
-				cpas_register_param.client_handle;
-		}
+	strlcpy(cpas_register_param.identifier, "ife",
+		CAM_HW_IDENTIFIER_LENGTH);
+	rc = cam_cpas_register_client(&cpas_register_param);
+	if (rc) {
+		CAM_ERR(CAM_ISP, "CPAS registration failed rc=%d", rc);
+		goto release_soc;
+	} else {
+		soc_private->cpas_handle[0] =
+			cpas_register_param.client_handle;
 	}
 	return rc;
 
@@ -195,13 +167,6 @@ int cam_vfe_deinit_soc_resources(struct cam_hw_soc_info *soc_info)
 	rc = cam_cpas_unregister_client(soc_private->cpas_handle[0]);
 	if (rc)
 		CAM_ERR(CAM_ISP, "CPAS0 unregistration failed rc=%d", rc);
-
-	if (!rc && soc_private->cpas_version == CAM_CPAS_TITAN_175_V120) {
-		rc = cam_cpas_unregister_client(soc_private->cpas_handle[1]);
-		if (rc)
-			CAM_ERR(CAM_ISP, "CPAS1 unregistration failed rc=%d",
-				rc);
-	}
 
 	rc = cam_vfe_release_platform_resource(soc_info);
 	if (rc < 0)
@@ -246,16 +211,6 @@ int cam_vfe_enable_soc_resources(struct cam_hw_soc_info *soc_info)
 		goto end;
 	}
 
-	if (!rc && soc_private->cpas_version == CAM_CPAS_TITAN_175_V120) {
-		rc = cam_cpas_start(soc_private->cpas_handle[1], &ahb_vote,
-			&axi_vote);
-		if (rc) {
-			CAM_ERR(CAM_ISP, "Error! CPAS1 start failed rc=%d", rc);
-			rc = -EFAULT;
-			goto end;
-		}
-	}
-
 	rc = cam_soc_util_enable_platform_resource(soc_info, true,
 		CAM_TURBO_VOTE, true);
 	if (rc) {
@@ -267,8 +222,6 @@ int cam_vfe_enable_soc_resources(struct cam_hw_soc_info *soc_info)
 
 stop_cpas:
 	cam_cpas_stop(soc_private->cpas_handle[0]);
-	if (soc_private->cpas_version == CAM_CPAS_TITAN_175_V120)
-		cam_cpas_stop(soc_private->cpas_handle[1]);
 end:
 	return rc;
 }
@@ -344,14 +297,6 @@ int cam_vfe_disable_soc_resources(struct cam_hw_soc_info *soc_info)
 	if (rc) {
 		CAM_ERR(CAM_ISP, "Error! CPAS stop failed rc=%d", rc);
 		return rc;
-	}
-
-	if (!rc && soc_private->cpas_version == CAM_CPAS_TITAN_175_V120) {
-		rc = cam_cpas_stop(soc_private->cpas_handle[1]);
-		if (rc) {
-			CAM_ERR(CAM_ISP, "Error! CPAS stop failed rc=%d", rc);
-			return rc;
-		}
 	}
 
 	return rc;
