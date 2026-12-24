@@ -42,22 +42,4 @@ config PWM_QTI_LPG
 	  variable duty cycle or in LUT (Look up table) mode to output PWM
 	  signal with a modulated amplitude.
 
-config PWM_TWL
-	tristate "TWL4030/6030 PWM support"
-	depends on TWL4030_CORE
-	help
-	  Generic PWM framework driver for TWL4030/6030.
-
-	  To compile this driver as a module, choose M here: the module
-	  will be called pwm-twl.
-
-config PWM_TWL_LED
-	tristate "TWL4030/6030 PWM support for LED drivers"
-	depends on TWL4030_CORE
-	help
-	  Generic PWM framework driver for TWL4030/6030 LED terminals.
-
-	  To compile this driver as a module, choose M here: the module
-	  will be called pwm-twl-led.
-
 endif

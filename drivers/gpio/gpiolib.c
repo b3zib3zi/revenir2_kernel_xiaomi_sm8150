@@ -3220,8 +3220,6 @@ int gpiod_count(struct device *dev, const char *con_id)
 
 	if (IS_ENABLED(CONFIG_OF) && dev && dev->of_node)
 		count = dt_gpio_count(dev, con_id);
-	else if (IS_ENABLED(CONFIG_ACPI) && dev && ACPI_HANDLE(dev))
-		count = acpi_gpio_count(dev, con_id);
 
 	if (count < 0)
 		count = platform_gpio_count(dev, con_id);

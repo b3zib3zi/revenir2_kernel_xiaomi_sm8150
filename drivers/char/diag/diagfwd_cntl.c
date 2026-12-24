@@ -1073,60 +1073,9 @@ void diag_update_real_time_vote(uint16_t proc, uint8_t real_time, int index)
 	mutex_unlock(&driver->real_time_mutex);
 }
 
-
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-static void diag_send_diag_mode_update_remote(int token, int real_time)
-{
-	unsigned char *buf = NULL;
-	int err = 0;
-	struct diag_dci_header_t dci_header;
-	int dci_header_size = sizeof(struct diag_dci_header_t);
-	int msg_size = sizeof(struct diag_ctrl_msg_diagmode);
-	uint32_t write_len = 0;
-
-	if (token < 0 || token >= NUM_DCI_PROC) {
-		pr_err("diag: Invalid remote device channel in %s, token: %d\n",
-							__func__, token);
-		return;
-	}
-
-	if (real_time != MODE_REALTIME && real_time != MODE_NONREALTIME) {
-		pr_err("diag: Invalid real time value in %s, type: %d\n",
-							__func__, real_time);
-		return;
-	}
-
-	buf = dci_get_buffer_from_bridge(token);
-	if (!buf) {
-		pr_err("diag: In %s, unable to get dci buffers to write data\n",
-			__func__);
-		return;
-	}
-	/* Frame the DCI header */
-	dci_header.start = CONTROL_CHAR;
-	dci_header.version = 1;
-	dci_header.length = msg_size + 1;
-	dci_header.cmd_code = DCI_CONTROL_PKT_CODE;
-
-	memcpy(buf + write_len, &dci_header, dci_header_size);
-	write_len += dci_header_size;
-	diag_create_diag_mode_ctrl_pkt(buf + write_len, 0, real_time);
-	write_len += msg_size;
-	*(buf + write_len) = CONTROL_CHAR; /* End Terminator */
-	write_len += sizeof(uint8_t);
-	err = diagfwd_bridge_write(TOKEN_TO_BRIDGE(token), buf, write_len);
-	if (err != write_len) {
-		pr_err("diag: cannot send nrt mode ctrl pkt, err: %d\n", err);
-		diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-	} else {
-		driver->real_time_mode[token + 1] = real_time;
-	}
-}
-#else
 static inline void diag_send_diag_mode_update_remote(int token, int real_time)
 {
 }
-#endif
 
 #ifdef CONFIG_DIAG_OVER_USB
 void diag_real_time_work_fn(struct work_struct *work)

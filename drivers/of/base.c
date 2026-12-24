@@ -333,16 +333,6 @@ static bool __of_find_n_match_cpu_property(struct device_node *cpun,
 bool __weak arch_find_n_match_cpu_physical_id(struct device_node *cpun,
 					      int cpu, unsigned int *thread)
 {
-	/* Check for non-standard "ibm,ppc-interrupt-server#s" property
-	 * for thread ids on PowerPC. If it doesn't exist fallback to
-	 * standard "reg" property.
-	 */
-	if (IS_ENABLED(CONFIG_PPC) &&
-	    __of_find_n_match_cpu_property(cpun,
-					   "ibm,ppc-interrupt-server#s",
-					   cpu, thread))
-		return true;
-
 	return __of_find_n_match_cpu_property(cpun, "reg", cpu, thread);
 }
 
@@ -1703,8 +1693,6 @@ void of_alias_scan(void * (*dt_alloc)(u64 size, u64 align))
 		if (of_property_read_string(of_chosen, "stdout-path", &name))
 			of_property_read_string(of_chosen, "linux,stdout-path",
 						&name);
-		if (IS_ENABLED(CONFIG_PPC) && !name)
-			of_property_read_string(of_aliases, "stdout", &name);
 		if (name)
 			of_stdout = of_find_node_opts_by_path(name, &of_stdout_options);
 	}
@@ -1836,7 +1824,7 @@ EXPORT_SYMBOL_GPL(of_console_check);
  */
 struct device_node *of_find_next_cache_node(const struct device_node *np)
 {
-	struct device_node *child, *cache_node;
+	struct device_node *cache_node;
 
 	cache_node = of_parse_phandle(np, "l2-cache", 0);
 	if (!cache_node)
@@ -1844,14 +1832,6 @@ struct device_node *of_find_next_cache_node(const struct device_node *np)
 
 	if (cache_node)
 		return cache_node;
-
-	/* OF on pmac has nodes instead of properties named "l2-cache"
-	 * beneath CPU nodes.
-	 */
-	if (IS_ENABLED(CONFIG_PPC_PMAC) && !strcmp(np->type, "cpu"))
-		for_each_child_of_node(np, child)
-			if (!strcmp(child->type, "cache"))
-				return child;
 
 	return NULL;
 }

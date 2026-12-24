@@ -1374,9 +1374,6 @@ static int usb_icl_vote_callback(struct votable *votable, void *data,
 			vote(chip->cp_ilim_votable, ICL_CHANGE_VOTER, false, 0);
 	}
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	cp_configure_ilim(chip, ICL_CHANGE_VOTER, icl_ua);
-#endif
 #endif
 
 	return 0;

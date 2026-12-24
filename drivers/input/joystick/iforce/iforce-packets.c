@@ -100,13 +100,6 @@ int iforce_send_packet(struct iforce *iforce, u16 cmd, unsigned char* data)
  * If necessary, start the transmission
  */
 	switch (iforce->bus) {
-
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-		case IFORCE_232:
-		if (empty)
-			iforce_serial_xmit(iforce);
-		break;
-#endif
 #ifdef CONFIG_JOYSTICK_IFORCE_USB
 		case IFORCE_USB:
 
@@ -164,13 +157,6 @@ void iforce_process_packet(struct iforce *iforce, u16 cmd, unsigned char *data)
 			 "re-entrant call to iforce_process %d\n", being_used);
 	being_used++;
 
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-	if (HI(iforce->expect_packet) == HI(cmd)) {
-		iforce->expect_packet = 0;
-		iforce->ecmd = cmd;
-		memcpy(iforce->edata, data, IFORCE_MAX_LENGTH);
-	}
-#endif
 	wake_up(&iforce->wait);
 
 	if (!iforce->type) {
@@ -280,21 +266,8 @@ int iforce_get_id_packet(struct iforce *iforce, char *packet)
 
 	case IFORCE_232:
 
-#ifdef CONFIG_JOYSTICK_IFORCE_232
-		iforce->expect_packet = FF_CMD_QUERY;
-		iforce_send_packet(iforce, FF_CMD_QUERY, packet);
-
-		wait_event_interruptible_timeout(iforce->wait,
-			!iforce->expect_packet, HZ);
-
-		if (iforce->expect_packet) {
-			iforce->expect_packet = 0;
-			return -1;
-		}
-#else
 		dev_err(&iforce->dev->dev,
 			"iforce_get_id_packet: iforce->bus = SERIO!\n");
-#endif
 		break;
 
 	default:

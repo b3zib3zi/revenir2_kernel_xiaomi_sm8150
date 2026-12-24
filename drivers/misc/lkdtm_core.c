@@ -43,10 +43,6 @@
 #include <scsi/scsi_cmnd.h>
 #include <linux/debugfs.h>
 
-#ifdef CONFIG_IDE
-#include <linux/ide.h>
-#endif
-
 #define DEFAULT_COUNT 10
 
 static int lkdtm_debugfs_open(struct inode *inode, struct file *file);
@@ -116,16 +112,6 @@ static int jp_scsi_dispatch_cmd(struct scsi_cmnd *cmd)
 	return 0;
 }
 
-# ifdef CONFIG_IDE
-static int jp_generic_ide_ioctl(ide_drive_t *drive, struct file *file,
-			struct block_device *bdev, unsigned int cmd,
-			unsigned long arg)
-{
-	lkdtm_handler();
-	jprobe_return();
-	return 0;
-}
-# endif
 #endif
 
 /* Crash points */
@@ -169,10 +155,6 @@ struct crashpoint crashpoints[] = {
 		   "hrtimer_start",		jp_hrtimer_start),
 	CRASHPOINT("SCSI_DISPATCH_CMD",		lkdtm_debugfs_entry,
 		   "scsi_dispatch_cmd",		jp_scsi_dispatch_cmd),
-# ifdef CONFIG_IDE
-	CRASHPOINT("IDE_CORE_CP",		lkdtm_debugfs_entry,
-		   "generic_ide_ioctl",		jp_generic_ide_ioctl),
-# endif
 #endif
 };
 

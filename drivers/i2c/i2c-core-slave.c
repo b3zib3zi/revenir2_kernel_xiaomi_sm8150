@@ -108,8 +108,6 @@ bool i2c_detect_slave_mode(struct device *dev)
 				return true;
 			}
 		}
-	} else if (IS_BUILTIN(CONFIG_ACPI) && ACPI_HANDLE(dev)) {
-		dev_dbg(dev, "ACPI slave is not supported yet\n");
 	}
 	return false;
 }

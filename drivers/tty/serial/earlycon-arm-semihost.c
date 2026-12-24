@@ -23,11 +23,7 @@
 #include <linux/init.h>
 #include <linux/serial_core.h>
 
-#ifdef CONFIG_THUMB2_KERNEL
-#define SEMIHOST_SWI	"0xab"
-#else
 #define SEMIHOST_SWI	"0x123456"
-#endif
 
 /*
  * Semihosting-based debug console

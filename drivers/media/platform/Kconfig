@@ -30,7 +30,7 @@ if V4L_MEM2MEM_DRIVERS
 
 config VIDEO_RENESAS_FCP
 	tristate "Renesas Frame Compression Processor"
-	depends on ARCH_RENESAS || COMPILE_TEST
+	depends on COMPILE_TEST
 	depends on OF
 	---help---
 	  This is a driver for the Renesas Frame Compression Processor (FCP).

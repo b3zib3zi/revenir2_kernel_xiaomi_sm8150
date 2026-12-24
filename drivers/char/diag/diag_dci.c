@@ -75,15 +75,6 @@ struct dci_ops_tbl_t dci_ops_tbl[NUM_DCI_PROC] = {
 		.peripheral_status = 0,
 		.mempool = 0,
 	},
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-	{
-		.ctx = DIAGFWD_MDM_DCI,
-		.send_log_mask = diag_send_dci_log_mask_remote,
-		.send_event_mask = diag_send_dci_event_mask_remote,
-		.peripheral_status = 0,
-		.mempool = POOL_TYPE_MDM_DCI_WRITE,
-	}
-#endif
 };
 
 struct dci_channel_status_t dci_channel_status[NUM_DCI_PROC] = {
@@ -92,13 +83,6 @@ struct dci_channel_status_t dci_channel_status[NUM_DCI_PROC] = {
 		.open = 0,
 		.retry_count = 0
 	},
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-	{
-		.id = DIAGFWD_MDM_DCI,
-		.open = 0,
-		.retry_count = 0
-	}
-#endif
 };
 
 /* Number of milliseconds anticipated to process the DCI data */
@@ -204,54 +188,6 @@ static void dci_check_drain_timer(void)
 		mod_timer(&dci_drain_timer, jiffies + msecs_to_jiffies(200));
 	}
 }
-
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-static void dci_handshake_work_fn(struct work_struct *work)
-{
-	int err = 0;
-	int max_retries = 5;
-
-	struct dci_channel_status_t *status = container_of(work,
-						struct dci_channel_status_t,
-						handshake_work);
-
-	if (status->open) {
-		pr_debug("diag: In %s, remote dci channel is open, index: %d\n",
-			 __func__, status->id);
-		return;
-	}
-
-	if (status->retry_count == max_retries) {
-		status->retry_count = 0;
-		pr_info("diag: dci channel connection handshake timed out, id: %d\n",
-			status->id);
-		err = diagfwd_bridge_close(TOKEN_TO_BRIDGE(status->id));
-		if (err) {
-			pr_err("diag: In %s, unable to close dci channel id: %d, err: %d\n",
-			       __func__, status->id, err);
-		}
-		return;
-	}
-	status->retry_count++;
-	/*
-	 * Sleep for sometime to check for the connection status again. The
-	 * value should be optimum to include a roundabout time for a small
-	 * packet to the remote processor.
-	 */
-	usleep_range(DCI_HANDSHAKE_RETRY_TIME, DCI_HANDSHAKE_RETRY_TIME + 100);
-	mod_timer(&status->wait_time,
-		  jiffies + msecs_to_jiffies(DCI_HANDSHAKE_WAIT_TIME));
-}
-
-static void dci_chk_handshake(unsigned long data)
-{
-	int index = (int)data;
-
-	if (index < 0 || index >= NUM_DCI_PROC)
-		return;
-
-}
-#endif
 
 static int diag_dci_init_buffer(struct diag_dci_buffer_t *buffer, int type)
 {
@@ -1658,184 +1594,16 @@ static int diag_send_dci_pkt(struct diag_cmd_reg_t *entry,
 	return status;
 }
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-unsigned char *dci_get_buffer_from_bridge(int token)
-{
-	uint8_t retries = 0, max_retries = 50;
-	unsigned char *buf = NULL;
-	unsigned long flags;
-
-	do {
-		spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-		buf = diagmem_alloc(driver, DIAG_MDM_BUF_SIZE,
-				    dci_ops_tbl[token].mempool);
-		spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-		if (!buf) {
-			usleep_range(5000, 5100);
-			retries++;
-		} else
-			break;
-	} while (retries < max_retries);
-
-	return buf;
-}
-
-int diag_dci_write_bridge(int token, unsigned char *buf, int len)
-{
-	return diagfwd_bridge_write(TOKEN_TO_BRIDGE(token), buf, len);
-}
-
-int diag_dci_write_done_bridge(int index, unsigned char *buf, int len)
-{
-	unsigned long flags;
-	int token = BRIDGE_TO_TOKEN(index);
-
-	if (!VALID_DCI_TOKEN(token)) {
-		pr_err("diag: Invalid DCI token %d in %s\n", token, __func__);
-		return -EINVAL;
-	}
-	spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-	diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-	spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-	return 0;
-}
-#endif
-
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-static int diag_send_dci_pkt_remote(unsigned char *data, int len, int tag,
-				    int token)
-{
-	unsigned char *buf = NULL;
-	struct diag_dci_header_t dci_header;
-	int dci_header_size = sizeof(struct diag_dci_header_t);
-	int ret = DIAG_DCI_NO_ERROR;
-	uint32_t write_len = 0;
-	unsigned long flags;
-
-	if (!data)
-		return -EIO;
-
-	buf = dci_get_buffer_from_bridge(token);
-	if (!buf) {
-		pr_err("diag: In %s, unable to get dci buffers to write data\n",
-			__func__);
-		return -EAGAIN;
-	}
-
-	dci_header.start = CONTROL_CHAR;
-	dci_header.version = 1;
-	/*
-	 * The Length of the DCI packet = length of the command + tag (int) +
-	 * the command code size (uint8_t)
-	 */
-	dci_header.length = len + sizeof(int) + sizeof(uint8_t);
-	dci_header.cmd_code = DCI_PKT_RSP_CODE;
-
-	memcpy(buf + write_len, &dci_header, dci_header_size);
-	write_len += dci_header_size;
-	*(int *)(buf + write_len) = tag;
-	write_len += sizeof(int);
-	if ((write_len + len) < DIAG_MDM_BUF_SIZE) {
-		memcpy(buf + write_len, data, len);
-	} else {
-		pr_err("diag: skip writing invalid length packet, token: %d, pkt_len: %d\n",
-			token, (write_len + len));
-		spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-		diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-		spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-		return -EAGAIN;
-	}
-	write_len += len;
-	*(buf + write_len) = CONTROL_CHAR; /* End Terminator */
-	write_len += sizeof(uint8_t);
-
-	ret = diag_dci_write_bridge(token, buf, write_len);
-	if (ret) {
-		pr_err("diag: error writing dci pkt to remote proc, token: %d, err: %d\n",
-			token, ret);
-		spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-		diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-		spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-	} else {
-		ret = DIAG_DCI_NO_ERROR;
-	}
-
-	return ret;
-}
-#else
 static int diag_send_dci_pkt_remote(unsigned char *data, int len, int tag,
 				    int token)
 {
 	return DIAG_DCI_NO_ERROR;
 }
-#endif
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-int diag_dci_send_handshake_pkt(int index)
-{
-	int err = 0;
-	int token = BRIDGE_TO_TOKEN(index);
-	int write_len = 0;
-	struct diag_ctrl_dci_handshake_pkt ctrl_pkt;
-	unsigned char *buf = NULL;
-	struct diag_dci_header_t dci_header;
-	unsigned long flags;
-
-	if (!VALID_DCI_TOKEN(token)) {
-		pr_err("diag: In %s, invalid DCI token %d\n", __func__, token);
-		return -EINVAL;
-	}
-
-	buf = dci_get_buffer_from_bridge(token);
-	if (!buf) {
-		pr_err("diag: In %s, unable to get dci buffers to write data\n",
-			__func__);
-		return -EAGAIN;
-	}
-
-	dci_header.start = CONTROL_CHAR;
-	dci_header.version = 1;
-	/* Include the cmd code (uint8_t) in the length */
-	dci_header.length = sizeof(ctrl_pkt) + sizeof(uint8_t);
-	dci_header.cmd_code = DCI_CONTROL_PKT_CODE;
-	memcpy(buf, &dci_header, sizeof(dci_header));
-	write_len += sizeof(dci_header);
-
-	ctrl_pkt.ctrl_pkt_id = DIAG_CTRL_MSG_DCI_HANDSHAKE_PKT;
-	/*
-	 *  The control packet data length accounts for the version (uint32_t)
-	 *  of the packet and the magic number (uint32_t).
-	 */
-	ctrl_pkt.ctrl_pkt_data_len = 2 * sizeof(uint32_t);
-	ctrl_pkt.version = 1;
-	ctrl_pkt.magic = DCI_MAGIC;
-	memcpy(buf + write_len, &ctrl_pkt, sizeof(ctrl_pkt));
-	write_len += sizeof(ctrl_pkt);
-
-	*(uint8_t *)(buf + write_len) = CONTROL_CHAR;
-	write_len += sizeof(uint8_t);
-
-	err = diag_dci_write_bridge(token, buf, write_len);
-	if (err) {
-		pr_err("diag: error writing ack packet to remote proc, token: %d, err: %d\n",
-		       token, err);
-		spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-		diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-		spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-		return err;
-	}
-
-	mod_timer(&(dci_channel_status[token].wait_time),
-		  jiffies + msecs_to_jiffies(DCI_HANDSHAKE_WAIT_TIME));
-
-	return 0;
-}
-#else
 int diag_dci_send_handshake_pkt(int index)
 {
 	return 0;
 }
-#endif
 
 static int diag_dci_process_apps_pkt(struct diag_pkt_header_t *pkt_header,
 				     unsigned char *req_buf, int req_len,
@@ -2482,75 +2250,6 @@ void diag_dci_invalidate_cumulative_event_mask(int token)
 	mutex_unlock(&dci_event_mask_mutex);
 }
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-int diag_send_dci_event_mask_remote(int token)
-{
-	unsigned char *buf = NULL;
-	struct diag_dci_header_t dci_header;
-	struct diag_ctrl_event_mask event_mask;
-	int dci_header_size = sizeof(struct diag_dci_header_t);
-	int event_header_size = sizeof(struct diag_ctrl_event_mask);
-	int i, ret = DIAG_DCI_NO_ERROR, err = DIAG_DCI_NO_ERROR;
-	unsigned char *event_mask_ptr = NULL;
-	uint32_t write_len = 0;
-	unsigned long flags;
-
-	mutex_lock(&dci_event_mask_mutex);
-	event_mask_ptr = dci_ops_tbl[token].event_mask_composite;
-	if (!event_mask_ptr) {
-		mutex_unlock(&dci_event_mask_mutex);
-		return -EINVAL;
-	}
-	buf = dci_get_buffer_from_bridge(token);
-	if (!buf) {
-		pr_err("diag: In %s, unable to get dci buffers to write data\n",
-			__func__);
-		mutex_unlock(&dci_event_mask_mutex);
-		return -EAGAIN;
-	}
-
-	/* Frame the DCI header */
-	dci_header.start = CONTROL_CHAR;
-	dci_header.version = 1;
-	dci_header.length = event_header_size + DCI_EVENT_MASK_SIZE + 1;
-	dci_header.cmd_code = DCI_CONTROL_PKT_CODE;
-
-	event_mask.cmd_type = DIAG_CTRL_MSG_EVENT_MASK;
-	event_mask.data_len = EVENT_MASK_CTRL_HEADER_LEN + DCI_EVENT_MASK_SIZE;
-	event_mask.stream_id = DCI_MASK_STREAM;
-	event_mask.status = DIAG_CTRL_MASK_VALID;
-	event_mask.event_config = 0; /* event config */
-	event_mask.event_mask_size = DCI_EVENT_MASK_SIZE;
-	for (i = 0; i < DCI_EVENT_MASK_SIZE; i++) {
-		if (event_mask_ptr[i] != 0) {
-			event_mask.event_config = 1;
-			break;
-		}
-	}
-	memcpy(buf + write_len, &dci_header, dci_header_size);
-	write_len += dci_header_size;
-	memcpy(buf + write_len, &event_mask, event_header_size);
-	write_len += event_header_size;
-	memcpy(buf + write_len, event_mask_ptr, DCI_EVENT_MASK_SIZE);
-	write_len += DCI_EVENT_MASK_SIZE;
-	*(buf + write_len) = CONTROL_CHAR; /* End Terminator */
-	write_len += sizeof(uint8_t);
-	err = diag_dci_write_bridge(token, buf, write_len);
-	if (err) {
-		pr_err("diag: error writing event mask to remote proc, token: %d, err: %d\n",
-		       token, err);
-		spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-		diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-		spin_unlock_irqrestore(&driver->dci_mempool_lock, flags);
-		ret = err;
-	} else {
-		ret = DIAG_DCI_NO_ERROR;
-	}
-	mutex_unlock(&dci_event_mask_mutex);
-	return ret;
-}
-#endif
-
 int diag_send_dci_event_mask(int token)
 {
 	void *buf = event_mask.update_buf;
@@ -2686,73 +2385,6 @@ static int dci_fill_log_mask(unsigned char *dest_ptr, unsigned char *src_ptr)
 	return header_len + DCI_MAX_ITEMS_PER_LOG_CODE;
 }
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-int diag_send_dci_log_mask_remote(int token)
-{
-
-	unsigned char *buf = NULL;
-	struct diag_dci_header_t dci_header;
-	int dci_header_size = sizeof(struct diag_dci_header_t);
-	int log_header_size = sizeof(struct diag_ctrl_log_mask);
-	uint8_t *log_mask_ptr = NULL;
-	int i, ret = DIAG_DCI_NO_ERROR, err = DIAG_DCI_NO_ERROR;
-	int updated;
-	uint32_t write_len = 0;
-	unsigned long flags;
-
-	mutex_lock(&dci_log_mask_mutex);
-	log_mask_ptr = dci_ops_tbl[token].log_mask_composite;
-	if (!log_mask_ptr) {
-		mutex_unlock(&dci_log_mask_mutex);
-		return -EINVAL;
-	}
-
-	/* DCI header is common to all equipment IDs */
-	dci_header.start = CONTROL_CHAR;
-	dci_header.version = 1;
-	dci_header.length = log_header_size + DCI_MAX_ITEMS_PER_LOG_CODE + 1;
-	dci_header.cmd_code = DCI_CONTROL_PKT_CODE;
-
-	for (i = 0; i < DCI_MAX_LOG_CODES; i++) {
-		updated = 1;
-		write_len = 0;
-		if (!*(log_mask_ptr + 1)) {
-			log_mask_ptr += 514;
-			continue;
-		}
-
-		buf = dci_get_buffer_from_bridge(token);
-		if (!buf) {
-			pr_err("diag: In %s, unable to get dci buffers to write data\n",
-				__func__);
-			mutex_unlock(&dci_log_mask_mutex);
-			return -EAGAIN;
-		}
-
-		memcpy(buf + write_len, &dci_header, dci_header_size);
-		write_len += dci_header_size;
-		write_len += dci_fill_log_mask(buf + write_len, log_mask_ptr);
-		*(buf + write_len) = CONTROL_CHAR; /* End Terminator */
-		write_len += sizeof(uint8_t);
-		err = diag_dci_write_bridge(token, buf, write_len);
-		if (err) {
-			pr_err("diag: error writing log mask to remote processor, equip_id: %d, token: %d, err: %d\n",
-			       i, token, err);
-			spin_lock_irqsave(&driver->dci_mempool_lock, flags);
-			diagmem_free(driver, buf, dci_ops_tbl[token].mempool);
-			spin_unlock_irqrestore(&driver->dci_mempool_lock,
-				flags);
-			updated = 0;
-		}
-		if (updated)
-			*(log_mask_ptr + 1) = 0; /* clear dirty byte */
-		log_mask_ptr += 514;
-	}
-	mutex_unlock(&dci_log_mask_mutex);
-	return ret;
-}
-#endif
-
 int diag_send_dci_log_mask(int token)
 {
 	void *buf = log_mask.update_buf;
@@ -2808,53 +2440,10 @@ static int diag_dci_init_local(void)
 	return 0;
 }
 
-#ifdef CONFIG_DIAGFWD_BRIDGE_CODE
-static void diag_dci_init_handshake_remote(void)
-{
-	int i;
-	struct dci_channel_status_t *temp = NULL;
-
-	for (i = DCI_REMOTE_BASE; i < NUM_DCI_PROC; i++) {
-		temp = &dci_channel_status[i];
-		temp->id = i;
-		INIT_WORK(&temp->handshake_work, dci_handshake_work_fn);
-		setup_timer(&temp->wait_time, dci_chk_handshake, i);
-	}
-}
-
-int diag_dci_init_remote(void)
-{
-	int i;
-	struct dci_ops_tbl_t *temp = NULL;
-
-	diagmem_init(driver, POOL_TYPE_MDM_DCI_WRITE);
-
-	for (i = DCI_REMOTE_BASE; i < DCI_REMOTE_LAST; i++) {
-		temp = &dci_ops_tbl[i];
-		create_dci_log_mask_tbl(temp->log_mask_composite,
-					DCI_LOG_MASK_CLEAN);
-		create_dci_event_mask_tbl(temp->event_mask_composite);
-	}
-
-	partial_pkt.data = vzalloc(MAX_DCI_PACKET_SZ);
-	if (!partial_pkt.data)
-		return -ENOMEM;
-
-	partial_pkt.total_len = 0;
-	partial_pkt.read_len = 0;
-	partial_pkt.remaining = 0;
-	partial_pkt.processing = 0;
-
-	diag_dci_init_handshake_remote();
-
-	return 0;
-}
-#else
 int diag_dci_init_remote(void)
 {
 	return 0;
 }
-#endif
 
 static int diag_dci_init_ops_tbl(void)
 {

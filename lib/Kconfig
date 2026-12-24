@@ -49,9 +49,6 @@ config GENERIC_IO
 	bool
 	default n
 
-config STMP_DEVICE
-	bool
-
 config ARCH_USE_CMPXCHG_LOCKREF
 	bool
 
