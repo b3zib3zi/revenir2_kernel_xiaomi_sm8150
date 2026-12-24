@@ -47,80 +47,10 @@
 #define of_board_is_skuf()	of_machine_is_compatible("qcom,skuf")
 #define of_board_is_sbc()	of_machine_is_compatible("qcom,sbc")
 
-#define machine_is_msm8974()	of_machine_is_compatible("qcom,msm8974")
-
-#define early_machine_is_msm8916()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,msm8916")
-#define early_machine_is_apq8084()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,apq8084")
-#define early_machine_is_msm8996()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,msm8996")
-#define early_machine_is_msm8996_auto()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,msm8996-cdp")
 #define early_machine_is_sm8150()	\
 	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sm8150")
 #define early_machine_is_sm8150p()	\
 	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sm8150p")
-#define early_machine_is_sa8155()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa8155")
-#define early_machine_is_sa8155p()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa8155p")
-#define early_machine_is_sdmshrike()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdmshrike")
-#define early_machine_is_sm6150()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sm6150")
-#define early_machine_is_sm6150p()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sm6150p")
-#define early_machine_is_sa8195p()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa8195p")
-#define early_machine_is_qcs405()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs405")
-#define early_machine_is_qcs403()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs403")
-#define early_machine_is_qcs401()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs401")
-#define early_machine_is_qcs404()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs404")
-#define early_machine_is_qcs407()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs407")
-#define early_machine_is_sdxprairie()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdxprairie")
-#define early_machine_is_mdm9607()      \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,mdm9607")
-#define early_machine_is_sdmmagpie()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdmmagpie")
-#define early_machine_is_sdmmagpiep()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdmmagpiep")
-#define early_machine_is_sa6155p()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa6155p")
-#define early_machine_is_sa4155p()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa4155p")
-#define early_machine_is_sa6155()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sa6155")
-#define early_machine_is_trinket()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,trinket")
-#define early_machine_is_qcs610()      \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs610")
-#define early_machine_is_qcs410()      \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,qcs410")
-#define early_machine_is_atoll()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,atoll")
-#define early_machine_is_atollp()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,atollp")
-#define early_machine_is_atoll_ab()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,atoll-ab")
-#define early_machine_is_sdm660()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdm660")
-#define early_machine_is_sda660()	\
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sda660")
-#define early_machine_is_sdm429w()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sdm429w")
-#define early_machine_is_sda429w()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,sda429w")
-#define early_machine_is_trinket_iot()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,trinket-iot")
-#define early_machine_is_trinketp_iot()       \
-	of_flat_dt_is_compatible(of_get_flat_dt_root(), "qcom,trinketp-iot")
 #else
 #define of_board_is_sim()		0
 #define of_board_is_rumi()		0
@@ -134,42 +64,8 @@
 #define of_board_is_skuf()		0
 #define of_board_is_sbc()		0
 
-#define machine_is_msm8974()		0
-
-#define early_machine_is_msm8916()	0
-#define early_machine_is_apq8084()	0
-#define early_machine_is_msm8996()	0
 #define early_machine_is_sm8150()	0
 #define early_machine_is_sm8150p()	0
-#define early_machine_is_sa8155()	0
-#define early_machine_is_sa8155p()	0
-#define early_machine_is_sdmshrike()	0
-#define early_machine_is_sm6150()	0
-#define early_machine_is_sa8195p()	0
-#define early_machine_is_sm6150p()	0
-#define early_machine_is_qcs405()	0
-#define early_machine_is_qcs403()	0
-#define early_machine_is_qcs401()	0
-#define early_machine_is_qcs404()       0
-#define early_machine_is_qcs407()       0
-#define early_machine_is_sdxprairie()	0
-#define early_machine_is_mdm9607()      0
-#define early_machine_is_sdmmagpie()	0
-#define early_machine_is_sdmmagpiep()	0
-#define early_machine_is_sa6155p()	0
-#define early_machine_is_sa4155p()	0
-#define early_machine_is_sa6155()	0
-#define early_machine_is_trinket()	0
-#define early_machine_is_qcs610()       0
-#define early_machine_is_qcs410()       0
-#define early_machine_is_atoll()	0
-#define early_machine_is_atollp()	0
-#define early_machine_is_sdm660()	0
-#define early_machine_is_sda660()	0
-#define early_machine_is_sdm429w()	0
-#define early_machine_is_sda429w()	0
-#define early_machine_is_trinket_iot()	0
-#define early_machine_is_trinketp_iot()	0
 #endif
 
 #define PLATFORM_SUBTYPE_MDM	1
@@ -183,48 +79,8 @@
 #endif
 enum msm_cpu {
 	MSM_CPU_UNKNOWN = 0,
-	MSM_CPU_8960,
-	MSM_CPU_8960AB,
-	MSM_CPU_8064,
-	MSM_CPU_8974,
-	MSM_CPU_8974PRO_AA,
-	MSM_CPU_8974PRO_AB,
-	MSM_CPU_8974PRO_AC,
-	MSM_CPU_8916,
-	MSM_CPU_8084,
-	MSM_CPU_8996,
 	MSM_CPU_SM8150,
 	MSM_CPU_SM8150P,
-	MSM_CPU_SA8155,
-	MSM_CPU_SA8155P,
-	MSM_CPU_SA8195P,
-	MSM_CPU_SDMSHRIKE,
-	MSM_CPU_SM6150,
-	MSM_CPU_SM6150P,
-	MSM_CPU_QCS405,
-	MSM_CPU_QCS403,
-	MSM_CPU_QCS401,
-	MSM_CPU_QCS404,
-	MSM_CPU_QCS407,
-	SDX_CPU_SDXPRAIRIE,
-	MSM_CPU_9607,
-	MSM_CPU_SDMMAGPIE,
-	MSM_CPU_SDMMAGPIEP,
-	MSM_CPU_SA6155P,
-	MSM_CPU_SA4155P,
-	MSM_CPU_SA6155,
-	MSM_CPU_TRINKET,
-	MSM_CPU_QCS610,
-	MSM_CPU_QCS410,
-	MSM_CPU_ATOLL,
-	MSM_CPU_ATOLLP,
-	MSM_CPU_ATOLL_AB,
-	MSM_CPU_SDM660,
-	MSM_CPU_SDA660,
-	MSM_CPU_SDM429W,
-	MSM_CPU_SDA429W,
-	MSM_CPU_TRINKET_IOT,
-	MSM_CPU_TRINKETP_IOT,
 };
 
 struct msm_soc_info {

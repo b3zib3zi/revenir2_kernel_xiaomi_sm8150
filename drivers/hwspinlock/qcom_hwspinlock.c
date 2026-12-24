@@ -79,7 +79,6 @@ static const struct hwspinlock_ops qcom_hwspinlock_ops = {
 };
 
 static const struct of_device_id qcom_hwspinlock_of_match[] = {
-	{ .compatible = "qcom,sfpb-mutex" },
 	{ .compatible = "qcom,tcsr-mutex" },
 	{ }
 };

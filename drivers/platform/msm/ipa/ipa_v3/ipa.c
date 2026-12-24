@@ -34,7 +34,6 @@
 #include <linux/time.h>
 #include <linux/hashtable.h>
 #include <linux/jhash.h>
-#include <linux/pci.h>
 #include <soc/qcom/subsystem_restart.h>
 #include <linux/soc/qcom/smem.h>
 #include <soc/qcom/scm.h>
@@ -64,13 +63,6 @@
 #include "ipa_odl.h"
 
 #define IPA_SUSPEND_BUSY_TIMEOUT (msecs_to_jiffies(10))
-
-/*
- * The following for adding code (ie. for EMULATION) not found on x86.
- */
-#if defined(CONFIG_IPA_EMULATION)
-# include "ipa_emulation_stubs.h"
-#endif
 
 #ifdef CONFIG_COMPAT
 /**
@@ -9109,170 +9101,6 @@ void ipa_pc_qmp_enable(void)
 		mbox_free_channel(mbox_data->mbox);
 		mbox_data->mbox = NULL;
 	}
-}
-
-/**************************************************************
- *            PCIe Version
- *************************************************************/
-
-int ipa3_pci_drv_probe(
-	struct pci_dev            *pci_dev,
-	struct ipa_api_controller *api_ctrl,
-	const struct of_device_id *pdrv_match)
-{
-	int result;
-	struct ipa3_plat_drv_res *ipa_drv_res;
-	u32 bar0_offset;
-	u32 mem_start;
-	u32 mem_end;
-	uint32_t bits;
-	uint32_t ipa_start, gsi_start, intctrl_start;
-	struct device *dev;
-	static struct platform_device platform_dev;
-
-	if (!pci_dev || !api_ctrl || !pdrv_match) {
-		IPAERR(
-		    "Bad arg: pci_dev (%pK) and/or api_ctrl (%pK) and/or pdrv_match (%pK)\n",
-		    pci_dev, api_ctrl, pdrv_match);
-		return -EOPNOTSUPP;
-	}
-
-	dev = &(pci_dev->dev);
-
-	IPADBG("IPA PCI driver probing started\n");
-
-	/*
-	 * Follow PCI driver flow here.
-	 * pci_enable_device:  Enables device and assigns resources
-	 * pci_request_region:  Makes BAR0 address region usable
-	 */
-	result = pci_enable_device(pci_dev);
-	if (result < 0) {
-		IPAERR("pci_enable_device() failed\n");
-		return -EOPNOTSUPP;
-	}
-
-	result = pci_request_region(pci_dev, 0, "IPA Memory");
-	if (result < 0) {
-		IPAERR("pci_request_region() failed\n");
-		pci_disable_device(pci_dev);
-		return -EOPNOTSUPP;
-	}
-
-	/*
-	 * When in the PCI/emulation environment, &platform_dev is
-	 * passed to get_ipa_dts_configuration(), but is unused, since
-	 * all usages of it in the function are replaced by CPP
-	 * relative to definitions in ipa_emulation_stubs.h.  Passing
-	 * &platform_dev makes code validity tools happy.
-	 */
-	if (get_ipa_dts_configuration(&platform_dev, &ipa3_res) != 0) {
-		IPAERR("get_ipa_dts_configuration() failed\n");
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return -EOPNOTSUPP;
-	}
-
-	ipa_drv_res = &ipa3_res;
-
-	result =
-		of_property_read_u32(NULL, "emulator-bar0-offset",
-				     &bar0_offset);
-	if (result) {
-		IPAERR(":get resource failed for emulator-bar0-offset!\n");
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return -ENODEV;
-	}
-	IPADBG(":using emulator-bar0-offset 0x%08X\n", bar0_offset);
-
-	ipa_start     = ipa_drv_res->ipa_mem_base;
-	gsi_start     = ipa_drv_res->transport_mem_base;
-	intctrl_start = ipa_drv_res->emulator_intcntrlr_mem_base;
-
-	/*
-	 * Where will we be inerrupted at?
-	 */
-	ipa_drv_res->emulator_irq = pci_dev->irq;
-	IPADBG(
-	    "EMULATION PCI_INTERRUPT_PIN(%u)\n",
-	    ipa_drv_res->emulator_irq);
-
-	/*
-	 * Set the ipa_mem_base to the PCI base address of BAR0
-	 */
-	mem_start = pci_resource_start(pci_dev, 0);
-	mem_end   = pci_resource_end(pci_dev, 0);
-
-	IPADBG("PCI START                = 0x%x\n", mem_start);
-	IPADBG("PCI END                  = 0x%x\n", mem_end);
-
-	ipa_drv_res->ipa_mem_base = mem_start + bar0_offset;
-
-	smmu_info.ipa_base = ipa_drv_res->ipa_mem_base;
-	smmu_info.ipa_size = ipa_drv_res->ipa_mem_size;
-
-	ipa_drv_res->transport_mem_base =
-	    ipa_drv_res->ipa_mem_base + (gsi_start - ipa_start);
-
-	ipa_drv_res->emulator_intcntrlr_mem_base =
-	    ipa_drv_res->ipa_mem_base + (intctrl_start - ipa_start);
-
-	IPADBG("ipa_mem_base                = 0x%x\n",
-	       ipa_drv_res->ipa_mem_base);
-	IPADBG("ipa_mem_size                = 0x%x\n",
-	       ipa_drv_res->ipa_mem_size);
-
-	IPADBG("transport_mem_base          = 0x%x\n",
-	       ipa_drv_res->transport_mem_base);
-	IPADBG("transport_mem_size          = 0x%x\n",
-	       ipa_drv_res->transport_mem_size);
-
-	IPADBG("emulator_intcntrlr_mem_base = 0x%x\n",
-	       ipa_drv_res->emulator_intcntrlr_mem_base);
-	IPADBG("emulator_intcntrlr_mem_size = 0x%x\n",
-	       ipa_drv_res->emulator_intcntrlr_mem_size);
-
-	result = ipa3_bind_api_controller(ipa_drv_res->ipa_hw_type, api_ctrl);
-	if (result != 0) {
-		IPAERR("ipa3_bind_api_controller() failed\n");
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return result;
-	}
-
-	bits = (ipa_drv_res->use_64_bit_dma_mask) ? 64 : 32;
-
-	if (dma_set_mask(dev, DMA_BIT_MASK(bits)) != 0) {
-		IPAERR("dma_set_mask(%pK, %u) failed\n", dev, bits);
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return -EOPNOTSUPP;
-	}
-
-	if (dma_set_coherent_mask(dev, DMA_BIT_MASK(bits)) != 0) {
-		IPAERR("dma_set_coherent_mask(%pK, %u) failed\n", dev, bits);
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return -EOPNOTSUPP;
-	}
-
-	pci_set_master(pci_dev);
-
-	memset(&platform_dev, 0, sizeof(platform_dev));
-	platform_dev.dev = *dev;
-
-	/* Proceed to real initialization */
-	result = ipa3_pre_init(&ipa3_res, &platform_dev);
-	if (result) {
-		IPAERR("ipa3_init failed\n");
-		pci_clear_master(pci_dev);
-		pci_release_region(pci_dev, 0);
-		pci_disable_device(pci_dev);
-		return result;
-	}
-
-	return result;
 }
 
 /*

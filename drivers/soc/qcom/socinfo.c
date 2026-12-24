@@ -111,48 +111,6 @@ enum {
 };
 
 enum {
-	PLATFORM_SUBTYPE_SA8155_ADP_STAR = 0x0,
-	PLATFORM_SUBTYPE_SA8155_ADP_AIR = 0x1,
-	PLATFORM_SUBTYPE_SA8155_ADP_ALCOR = 0x2,
-	PLATFORM_SUBTYPE_SA8155_ADP_INVALID,
-};
-
-static const char * const sa8155adp_hw_platform_subtype[] = {
-	[PLATFORM_SUBTYPE_SA8155_ADP_STAR] = "ADP_STAR",
-	[PLATFORM_SUBTYPE_SA8155_ADP_AIR] = "ADP_AIR",
-	[PLATFORM_SUBTYPE_SA8155_ADP_ALCOR] = "ADP_ALCOR",
-	[PLATFORM_SUBTYPE_SA8155_ADP_INVALID] = "INVALID",
-};
-
-enum {
-	PLATFORM_SUBTYPE_SA6155_ADP_STAR = 0x0,
-	PLATFORM_SUBTYPE_SA6155_ADP_STAR_EMACPPO = 0x1,
-	PLATFORM_SUBTYPE_SA6155_ADP_STAR_AUDREFCLK = 0x2,
-	PLATFORM_SUBTYPE_SA6155_ADP_AIR = 0x3,
-	PLATFORM_SUBTYPE_SA6155_ADP_INVALID,
-};
-
-static const char * const sa6155adp_hw_platform_subtype[] = {
-	[PLATFORM_SUBTYPE_SA6155_ADP_STAR] = "ADP_STAR",
-	[PLATFORM_SUBTYPE_SA6155_ADP_STAR_EMACPPO] = "ADP_STAR_EMACPPO",
-	[PLATFORM_SUBTYPE_SA6155_ADP_STAR_AUDREFCLK] = "ADP_STAR_AUDREFCLK",
-	[PLATFORM_SUBTYPE_SA6155_ADP_AIR] = "ADP_AIR",
-	[PLATFORM_SUBTYPE_SA6155_ADP_INVALID] = "INVALID",
-};
-
-enum {
-	PLATFORM_SUBTYPE_SA8195_ADP_STAR = 0x0,
-	PLATFORM_SUBTYPE_SA8195_ADP_AIR = 0x1,
-	PLATFORM_SUBTYPE_SA8195_ADP_INVALID,
-};
-
-static const char * const sa8195adp_hw_platform_subtype[] = {
-	[PLATFORM_SUBTYPE_SA8195_ADP_STAR] = "ADP_STAR",
-	[PLATFORM_SUBTYPE_SA8195_ADP_AIR] = "ADP_AIR",
-	[PLATFORM_SUBTYPE_SA8195_ADP_INVALID] = "INVALID",
-};
-
-enum {
 	PLATFORM_SUBTYPE_QRD = 0x0,
 	PLATFORM_SUBTYPE_SKUAA = 0x1,
 	PLATFORM_SUBTYPE_SKUF = 0x2,
@@ -299,170 +257,12 @@ static union {
 
 static struct msm_soc_info cpu_of_id[] = {
 	[0]  = {MSM_CPU_UNKNOWN, "Unknown CPU"},
-	/* 8960 IDs */
-	[87] = {MSM_CPU_8960, "MSM8960"},
-
-	/* 8064 IDs */
-	[109] = {MSM_CPU_8064, "APQ8064"},
-	[122] = {MSM_CPU_8960, "MSM8960"},
-
-	/* 8260A ID */
-	[123] = {MSM_CPU_8960, "MSM8960"},
-
-	/* 8060A ID */
-	[124] = {MSM_CPU_8960, "MSM8960"},
-
-	/* 8064 MPQ ID */
-	[130] = {MSM_CPU_8064, "APQ8064"},
-
-	/* 8974 IDs */
-	[126] = {MSM_CPU_8974, "MSM8974"},
-	[184] = {MSM_CPU_8974, "MSM8974"},
-	[185] = {MSM_CPU_8974, "MSM8974"},
-	[186] = {MSM_CPU_8974, "MSM8974"},
-
-	/* 8974AA IDs */
-	[208] = {MSM_CPU_8974PRO_AA, "MSM8974PRO-AA"},
-	[211] = {MSM_CPU_8974PRO_AA, "MSM8974PRO-AA"},
-	[214] = {MSM_CPU_8974PRO_AA, "MSM8974PRO-AA"},
-	[217] = {MSM_CPU_8974PRO_AA, "MSM8974PRO-AA"},
-
-	/* 8974AB IDs */
-	[209] = {MSM_CPU_8974PRO_AB, "MSM8974PRO-AB"},
-	[212] = {MSM_CPU_8974PRO_AB, "MSM8974PRO-AB"},
-	[215] = {MSM_CPU_8974PRO_AB, "MSM8974PRO-AB"},
-	[218] = {MSM_CPU_8974PRO_AB, "MSM8974PRO-AB"},
-
-	/* 8974AC IDs */
-	[194] = {MSM_CPU_8974PRO_AC, "MSM8974PRO-AC"},
-	[210] = {MSM_CPU_8974PRO_AC, "MSM8974PRO-AC"},
-	[213] = {MSM_CPU_8974PRO_AC, "MSM8974PRO-AC"},
-	[216] = {MSM_CPU_8974PRO_AC, "MSM8974PRO-AC"},
-
-	/* 8960AB IDs */
-	[138] = {MSM_CPU_8960AB, "MSM8960AB"},
-	[139] = {MSM_CPU_8960AB, "MSM8960AB"},
-	[140] = {MSM_CPU_8960AB, "MSM8960AB"},
-	[141] = {MSM_CPU_8960AB, "MSM8960AB"},
-
-	/* 8084 IDs */
-	[178] = {MSM_CPU_8084, "APQ8084"},
-
-	/* 8916 IDs */
-	[206] = {MSM_CPU_8916, "MSM8916"},
-	[247] = {MSM_CPU_8916, "APQ8016"},
-	[248] = {MSM_CPU_8916, "MSM8216"},
-	[249] = {MSM_CPU_8916, "MSM8116"},
-	[250] = {MSM_CPU_8916, "MSM8616"},
-
-	/* 8996 IDs */
-	[246] = {MSM_CPU_8996, "MSM8996"},
-	[310] = {MSM_CPU_8996, "MSM8996"},
-	[311] = {MSM_CPU_8996, "APQ8096"},
-	[291] = {MSM_CPU_8996, "APQ8096"},
-	[305] = {MSM_CPU_8996, "MSM8996pro"},
-	[312] = {MSM_CPU_8996, "APQ8096pro"},
-
-	/* 9607 IDs */
-	[290] = {MSM_CPU_9607, "MDM9607"},
-	[296] = {MSM_CPU_9607, "MDM8207"},
-	[297] = {MSM_CPU_9607, "MDM9207"},
-	[298] = {MSM_CPU_9607, "MDM9307"},
-	[299] = {MSM_CPU_9607, "MDM9628"},
-	[322] = {MSM_CPU_9607, "MDM9206"},
 
 	/* sm8150 ID */
 	[339] = {MSM_CPU_SM8150, "SM8150"},
 
 	/* sm8150p ID */
-	[361] = {MSM_CPU_SM8150, "SM8150P"},
-
-	/* sa8155 ID */
-	[362] = {MSM_CPU_SA8155, "SA8155"},
-
-	/* sa8155P ID */
-	[367] = {MSM_CPU_SA8155P, "SA8155P"},
-
-	/* sa8195P ID */
-	[405] = {MSM_CPU_SA8195P, "SA8195P"},
-
-	/* sdmshrike ID */
-	[340] = {MSM_CPU_SDMSHRIKE, "SDMSHRIKE"},
-
-	/* sm6150 ID */
-	[355] = {MSM_CPU_SM6150, "SM6150"},
-
-	/* sm6150p ID */
-	[369] = {MSM_CPU_SM6150P, "SM6150P"},
-
-	/* qcs405 ID */
-	[352] = {MSM_CPU_QCS405, "QCS405"},
-	[451] = {MSM_CPU_QCS405, "SA2145P"},
-	[452] = {MSM_CPU_QCS405, "SA2150P"},
-
-	/* qcs404 ID */
-	[410] = {MSM_CPU_QCS404, "QCS404"},
-
-	/* qcs407 ID */
-	[411] = {MSM_CPU_QCS407, "QCS407"},
-
-	/* qcs403 ID */
-	[373] = {MSM_CPU_QCS403, "QCS403"},
-
-	/* qcs401 ID */
-	[372] = {MSM_CPU_QCS401, "QCS401"},
-
-	/* sdxprairie ID */
-	[357] = {SDX_CPU_SDXPRAIRIE, "SDXPRAIRIE"},
-	[368] = {SDX_CPU_SDXPRAIRIE, "SDXPRAIRIE"},
-	[418] = {SDX_CPU_SDXPRAIRIE, "SDXPRAIRIE"},
-
-	/* sdmmagpie ID */
-	[365] = {MSM_CPU_SDMMAGPIE, "SDMMAGPIE"},
-
-	/* sdmmagpiep ID */
-	[366] = {MSM_CPU_SDMMAGPIEP, "SDMMAGPIEP"},
-
-	/* sa6155P ID */
-	[377] = {MSM_CPU_SA6155P, "SA6155P"},
-
-	/* sa4155P ID */
-	[380] = {MSM_CPU_SA4155P, "SA4155P"},
-
-	/* sa6155 ID */
-	[384] = {MSM_CPU_SA6155, "SA6155"},
-
-	/* trinket ID */
-	[394] = {MSM_CPU_TRINKET, "TRINKET"},
-
-	/* qcs610 ID */
-	[401] = {MSM_CPU_QCS610, "QCS610"},
-
-	/* qcs410 ID */
-	[406] = {MSM_CPU_QCS410, "QCS410"},
-
-	/* atoll ID */
-	[407] = {MSM_CPU_ATOLL, "ATOLL"},
-
-	/* atollp ID */
-	[424] = {MSM_CPU_ATOLLP, "ATOLLP"},
-
-	/* atollab ID */
-	[443] = {MSM_CPU_ATOLL_AB, "ATOLL-AB"},
-
-	/* SDM660 ID */
-	[317] = {MSM_CPU_SDM660, "SDM660"},
-	[324] = {MSM_CPU_SDA660, "SDA660"},
-
-	/* SDM429W IDs*/
-	[416] = {MSM_CPU_SDM429W, "SDM429W"},
-	[437] = {MSM_CPU_SDA429W, "SDA429W"},
-
-	/* TRINKET-IOT IDs*/
-	[467] = {MSM_CPU_TRINKET_IOT, "TRINKET-IOT"},
-
-	/* TRINKETP-IOT IDs*/
-	[468] = {MSM_CPU_TRINKETP_IOT, "TRINKETP-IOT"},
+	[361] = {MSM_CPU_SM8150P, "SM8150P"},
 
 	/* Uninitialized IDs are not known to run Linux.
 	 * MSM_CPU_UNKNOWN is set to 0 to ensure these IDs are
@@ -825,7 +625,6 @@ msm_get_platform_subtype(struct device *dev,
 			char *buf)
 {
 	uint32_t hw_subtype;
-	const char *machine_name;
 
 	hw_subtype = socinfo_get_platform_subtype();
 	if (socinfo_get_platform_type() == HW_PLATFORM_QRD) {
@@ -836,52 +635,12 @@ msm_get_platform_subtype(struct device *dev,
 		return snprintf(buf, PAGE_SIZE, "%-.32s\n",
 					qrd_hw_platform_subtype[hw_subtype]);
 	}
-	if (socinfo_get_platform_type() == HW_PLATFORM_ADP) {
-		machine_name = socinfo_get_id_string();
-		if (machine_name) {
-			if ((strcmp(machine_name, "SA8155") == 0) ||
-				(strcmp(machine_name, "SA8155P") == 0)) {
-				if (hw_subtype >=
-					PLATFORM_SUBTYPE_SA8155_ADP_INVALID) {
-					pr_err("Invalid hardware platform sub type for adp found\n");
-					hw_subtype =
-					PLATFORM_SUBTYPE_SA8155_ADP_INVALID;
-				}
-				return snprintf(buf, PAGE_SIZE, "%-.32s\n",
-				sa8155adp_hw_platform_subtype[hw_subtype]);
-			} else if ((strcmp(machine_name, "SA6155") == 0) ||
-				(strcmp(machine_name, "SA6155P") == 0)) {
-				if (hw_subtype >=
-					PLATFORM_SUBTYPE_SA6155_ADP_INVALID) {
-					pr_err("Invalid hardware platform sub type for adp found\n");
-					hw_subtype =
-					PLATFORM_SUBTYPE_SA6155_ADP_INVALID;
-				}
-				return snprintf(buf, PAGE_SIZE, "%-.32s\n",
-				sa6155adp_hw_platform_subtype[hw_subtype]);
-			} else if ((strcmp(machine_name, "SA8195P") == 0)) {
-				if (hw_subtype >=
-					PLATFORM_SUBTYPE_SA8195_ADP_INVALID) {
-					pr_err("Invalid hardware platform sub type for adp found\n");
-					hw_subtype =
-					PLATFORM_SUBTYPE_SA8195_ADP_INVALID;
-				}
-				return snprintf(buf, PAGE_SIZE, "%-.32s\n",
-				sa8195adp_hw_platform_subtype[hw_subtype]);
-			} else {
-				pr_err("Invalid machine name for ADP platform\n");
-				return 0;
-			}
-		}
-	} else {
-		if (hw_subtype >= PLATFORM_SUBTYPE_INVALID) {
-			pr_err("Invalid hardware platform subtype\n");
-			hw_subtype = PLATFORM_SUBTYPE_INVALID;
-		}
-		return snprintf(buf, PAGE_SIZE, "%-.32s\n",
-			hw_platform_subtype[hw_subtype]);
+	if (hw_subtype >= PLATFORM_SUBTYPE_INVALID) {
+		pr_err("Invalid hardware platform subtype\n");
+		hw_subtype = PLATFORM_SUBTYPE_INVALID;
 	}
-	return 0;
+	return snprintf(buf, PAGE_SIZE, "%-.32s\n",
+		hw_platform_subtype[hw_subtype]);
 }
 
 static ssize_t
@@ -1340,149 +1099,13 @@ static struct device_attribute images =
 
 static void * __init setup_dummy_socinfo(void)
 {
-	if (early_machine_is_apq8084()) {
-		dummy_socinfo.id = 178;
-		strlcpy(dummy_socinfo.build_id, "apq8084 - ",
-			sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_msm8916()) {
-		dummy_socinfo.id = 206;
-		strlcpy(dummy_socinfo.build_id, "msm8916 - ",
-			sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_msm8996()) {
-		dummy_socinfo.id = 246;
-		strlcpy(dummy_socinfo.build_id, "msm8996 - ",
-			sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_msm8996_auto()) {
-		dummy_socinfo.id = 310;
-		strlcpy(dummy_socinfo.build_id, "msm8996-auto - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sm8150()) {
+	if (early_machine_is_sm8150()) {
 		dummy_socinfo.id = 339;
 		strlcpy(dummy_socinfo.build_id, "sm8150 - ",
 		sizeof(dummy_socinfo.build_id));
 	} else if (early_machine_is_sm8150p()) {
 		dummy_socinfo.id = 361;
 		strlcpy(dummy_socinfo.build_id, "sm8150p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa8155()) {
-		dummy_socinfo.id = 362;
-		strlcpy(dummy_socinfo.build_id, "sa8155 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa8155p()) {
-		dummy_socinfo.id = 367;
-		strlcpy(dummy_socinfo.build_id, "sa8155p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdmshrike()) {
-		dummy_socinfo.id = 340;
-		strlcpy(dummy_socinfo.build_id, "sdmshrike - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sm6150()) {
-		dummy_socinfo.id = 355;
-		strlcpy(dummy_socinfo.build_id, "sm6150 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sm6150p()) {
-		dummy_socinfo.id = 369;
-		strlcpy(dummy_socinfo.build_id, "sm6150p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa8195p()) {
-		dummy_socinfo.id = 405;
-		strlcpy(dummy_socinfo.build_id, "sa8195p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs405()) {
-		dummy_socinfo.id = 352;
-		strlcpy(dummy_socinfo.build_id, "qcs405 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs403()) {
-		dummy_socinfo.id = 373;
-		strlcpy(dummy_socinfo.build_id, "qcs403 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs401()) {
-		dummy_socinfo.id = 372;
-		strlcpy(dummy_socinfo.build_id, "qcs401 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs404()) {
-		dummy_socinfo.id = 410;
-		strlcpy(dummy_socinfo.build_id, "qcs404 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs407()) {
-		dummy_socinfo.id = 411;
-		strlcpy(dummy_socinfo.build_id, "qcs407 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdxprairie()) {
-		dummy_socinfo.id = 357;
-		strlcpy(dummy_socinfo.build_id, "sdxprairie - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_mdm9607()) {
-		dummy_socinfo.id = 290;
-		strlcpy(dummy_socinfo.build_id, "mdm9607 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdmmagpie()) {
-		dummy_socinfo.id = 365;
-		strlcpy(dummy_socinfo.build_id, "sdmmagpie - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdmmagpiep()) {
-		dummy_socinfo.id = 366;
-		strlcpy(dummy_socinfo.build_id, "sdmmagpiep - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa6155p()) {
-		dummy_socinfo.id = 377;
-		strlcpy(dummy_socinfo.build_id, "sa6155p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa4155p()) {
-		dummy_socinfo.id = 380;
-		strlcpy(dummy_socinfo.build_id, "sa4155p - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sa6155()) {
-		dummy_socinfo.id = 384;
-		strlcpy(dummy_socinfo.build_id, "sa6155 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_trinket()) {
-		dummy_socinfo.id = 394;
-		strlcpy(dummy_socinfo.build_id, "trinket - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs610()) {
-		dummy_socinfo.id = 401;
-		strlcpy(dummy_socinfo.build_id, "qcs610 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_qcs410()) {
-		dummy_socinfo.id = 406;
-		strlcpy(dummy_socinfo.build_id, "qcs410 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_atoll()) {
-		dummy_socinfo.id = 407;
-		strlcpy(dummy_socinfo.build_id, "atoll - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_atollp()) {
-		dummy_socinfo.id = 424;
-		strlcpy(dummy_socinfo.build_id, "atollp - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_atoll_ab()) {
-		dummy_socinfo.id = 443;
-		strlcpy(dummy_socinfo.build_id, "atoll-ab - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdm660()) {
-		dummy_socinfo.id = 317;
-		strlcpy(dummy_socinfo.build_id, "sdm660 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sda660()) {
-		dummy_socinfo.id = 324;
-		strlcpy(dummy_socinfo.build_id, "sda660 - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sdm429w()) {
-		dummy_socinfo.id = 416;
-		strlcpy(dummy_socinfo.build_id, "sdm429w - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_sda429w()) {
-		dummy_socinfo.id = 437;
-		strlcpy(dummy_socinfo.build_id, "sda429w - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_trinket_iot()) {
-		dummy_socinfo.id = 467;
-		strlcpy(dummy_socinfo.build_id, "trinket-iot - ",
-		sizeof(dummy_socinfo.build_id));
-	} else if (early_machine_is_trinketp_iot()) {
-		dummy_socinfo.id = 468;
-		strlcpy(dummy_socinfo.build_id, "trinketp-iot - ",
 		sizeof(dummy_socinfo.build_id));
 	} else
 		strlcat(dummy_socinfo.build_id, "Dummy socinfo",

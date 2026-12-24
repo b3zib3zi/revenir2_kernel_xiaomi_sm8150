@@ -88,12 +88,6 @@ EXPORT_SYMBOL_GPL(platform_get_resource);
  */
 int platform_get_irq(struct platform_device *dev, unsigned int num)
 {
-#ifdef CONFIG_SPARC
-	/* sparc does not have irqs represented as IORESOURCE_IRQ resources */
-	if (!dev || num >= dev->archdata.num_irqs)
-		return -ENXIO;
-	return dev->archdata.irqs[num];
-#else
 	struct resource *r;
 	if (IS_ENABLED(CONFIG_OF_IRQ) && dev->dev.of_node) {
 		int ret;
@@ -130,7 +124,6 @@ int platform_get_irq(struct platform_device *dev, unsigned int num)
 	}
 
 	return r ? r->start : -ENXIO;
-#endif
 }
 EXPORT_SYMBOL_GPL(platform_get_irq);
 

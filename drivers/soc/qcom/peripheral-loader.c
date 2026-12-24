@@ -51,11 +51,7 @@
 #define pil_info(desc, fmt, ...)					\
 	dev_info(desc->dev, "%s: " fmt, desc->name, ##__VA_ARGS__)
 
-#if defined(CONFIG_ARM)
-#define pil_memset_io(d, c, count) memset(d, c, count)
-#else
 #define pil_memset_io(d, c, count) memset_io(d, c, count)
-#endif
 
 #define PIL_NUM_DESC		16
 #define MAX_LEN 96

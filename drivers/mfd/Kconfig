@@ -124,16 +124,6 @@ config MFD_BD9571MWV
 	  This driver can also be built as a module. If so, the module
 	  will be called bd9571mwv.
 
-config MFD_AC100
-	tristate "X-Powers AC100"
-	select MFD_CORE
-	depends on SUNXI_RSB
-	help
-	  If you say Y here you get support for the X-Powers AC100 audio codec
-	  IC.
-	  This driver include only the core APIs. You have to select individual
-	  components like codecs or RTC under the corresponding menus.
-
 config MFD_AXP20X
 	tristate
 	select MFD_CORE
@@ -156,22 +146,9 @@ config MFD_AXP20X_I2C
 	  soon as possible. For the same reason the I2C bus driver options
 	  I2C_DESIGNWARE_PLATFORM and I2C_DESIGNWARE_BAYTRAIL must be 'y' too.
 
-config MFD_AXP20X_RSB
-	tristate "X-Powers AXP series PMICs with RSB"
-	select MFD_AXP20X
-	depends on SUNXI_RSB
-	help
-	  If you say Y here you get support for the X-Powers AXP series power
-	  management ICs (PMICs) controlled with RSB.
-	  This driver include only the core APIs. You have to select individual
-	  components like regulators or the PEK (Power Enable Key) under the
-	  corresponding menus.
-
 config MFD_CROS_EC
 	tristate "ChromeOS Embedded Controller"
 	select MFD_CORE
-	select CHROME_PLATFORMS
-	select CROS_EC_PROTO
 	depends on ARM64 || COMPILE_TEST
 	help
 	  If you say Y here you get support for the ChromeOS Embedded
@@ -1500,18 +1477,6 @@ config MFD_STM32_TIMERS
 	  Select this option to enable STM32 timers driver used
 	  for PWM and IIO Timer. This driver allow to share the
 	  registers between the others drivers.
-
-config MFD_VEXPRESS_SYSREG
-	bool "Versatile Express System Registers"
-	depends on VEXPRESS_CONFIG && GPIOLIB && !ARCH_USES_GETTIMEOFFSET
-	default y
-	select CLKSRC_MMIO
-	select GPIO_GENERIC_PLATFORM
-	select MFD_CORE
-	select MFD_SYSCON
-	help
-	  System Registers are the platform configuration block
-	  on the ARM Ltd. Versatile Express board.
 
 endmenu
 endif

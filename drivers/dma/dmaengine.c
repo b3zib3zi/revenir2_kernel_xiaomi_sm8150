@@ -876,20 +876,16 @@ static bool device_has_all_tx_types(struct dma_device *device)
 	if (!dma_has_cap(DMA_XOR, device->cap_mask))
 		return false;
 
-	#ifndef CONFIG_ASYNC_TX_DISABLE_XOR_VAL_DMA
 	if (!dma_has_cap(DMA_XOR_VAL, device->cap_mask))
 		return false;
-	#endif
 	#endif
 
 	#if IS_ENABLED(CONFIG_ASYNC_PQ)
 	if (!dma_has_cap(DMA_PQ, device->cap_mask))
 		return false;
 
-	#ifndef CONFIG_ASYNC_TX_DISABLE_PQ_VAL_DMA
 	if (!dma_has_cap(DMA_PQ_VAL, device->cap_mask))
 		return false;
-	#endif
 	#endif
 
 	return true;
@@ -1275,9 +1271,6 @@ void dma_async_tx_descriptor_init(struct dma_async_tx_descriptor *tx,
 	struct dma_chan *chan)
 {
 	tx->chan = chan;
-	#ifdef CONFIG_ASYNC_TX_ENABLE_CHANNEL_SWITCH
-	spin_lock_init(&tx->lock);
-	#endif
 }
 EXPORT_SYMBOL(dma_async_tx_descriptor_init);
 

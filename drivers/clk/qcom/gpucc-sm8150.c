@@ -116,14 +116,6 @@ static const struct freq_tbl ftbl_gpu_cc_gmu_clk_src[] = {
 	{ }
 };
 
-static const struct freq_tbl ftbl_gpu_cc_gmu_clk_src_sdmshrike[] = {
-	F(19200000, P_BI_TCXO, 1, 0, 0),
-	F(200000000, P_GPLL0_OUT_MAIN_DIV, 1.5, 0, 0),
-	F(400000000, P_GPLL0_OUT_MAIN, 1.5, 0, 0),
-	F(500000000, P_GPU_CC_PLL1_OUT_MAIN, 1, 0, 0),
-	{ }
-};
-
 static struct clk_rcg2 gpu_cc_gmu_clk_src = {
 	.cmd_rcgr = 0x1120,
 	.mnd_width = 0,
@@ -431,56 +423,11 @@ static const struct qcom_cc_desc gpu_cc_sm8150_desc = {
 	.num_resets = ARRAY_SIZE(gpu_cc_sm8150_resets),
 };
 
-static struct clk_regmap *gpucc_sm8150_critical_clocks[] = {
-	&gpu_cc_ahb_clk.clkr,
-};
-
-static const struct qcom_cc_critical_desc gpucc_sm8150_critical_desc = {
-	.clks = gpucc_sm8150_critical_clocks,
-	.num_clks = ARRAY_SIZE(gpucc_sm8150_critical_clocks),
-};
-
 static const struct of_device_id gpu_cc_sm8150_match_table[] = {
 	{ .compatible = "qcom,gpucc-sm8150" },
-	{ .compatible = "qcom,gpucc-sdmshrike" },
-	{ .compatible = "qcom,gpucc-sa8155" },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, gpu_cc_sm8150_match_table);
-
-static int gpucc_sa8150_resume(struct device *dev)
-{
-	return qcom_cc_enable_critical_clks(&gpucc_sm8150_critical_desc);
-}
-
-static const struct dev_pm_ops gpucc_sa8150_pm_ops = {
-	.restore_early = gpucc_sa8150_resume,
-};
-
-static void gpu_cc_sm8150_fixup_sdmshrike(void)
-{
-	gpu_cc_gmu_clk_src.freq_tbl = ftbl_gpu_cc_gmu_clk_src_sdmshrike;
-	gpu_cc_gmu_clk_src.clkr.hw.init->rate_max[VDD_LOW] = 400000000;
-	gpu_cc_gmu_clk_src.clkr.hw.init->rate_max[VDD_LOW_L1] = 500000000;
-}
-
-static int gpu_cc_sm8150_fixup(struct platform_device *pdev)
-{
-	const char *compat = NULL;
-	int compatlen = 0;
-
-	compat = of_get_property(pdev->dev.of_node, "compatible", &compatlen);
-	if (!compat || (compatlen <= 0))
-		return -EINVAL;
-
-	if (!strcmp(compat, "qcom,gpucc-sdmshrike"))
-		gpu_cc_sm8150_fixup_sdmshrike();
-
-	if (!strcmp(compat, "qcom,gpucc-sa8155"))
-		pdev->dev.driver->pm = &gpucc_sa8150_pm_ops;
-
-	return 0;
-}
 
 static int gpu_cc_sm8150_probe(struct platform_device *pdev)
 {
@@ -507,8 +454,6 @@ static int gpu_cc_sm8150_probe(struct platform_device *pdev)
 				"Unable to get vdd_mx regulator\n");
 		return PTR_ERR(vdd_mx.regulator[0]);
 	}
-
-	gpu_cc_sm8150_fixup(pdev);
 
 	for (i = 0; i < ARRAY_SIZE(gpu_cc_sm8150_hws); i++) {
 		clk = devm_clk_register(&pdev->dev, gpu_cc_sm8150_hws[i]);

@@ -28,7 +28,7 @@
 
 #include "sps_map.h"
 
-#if defined(CONFIG_PHYS_ADDR_T_64BIT) || defined(CONFIG_ARM_LPAE)
+#ifdef CONFIG_PHYS_ADDR_T_64BIT
 #define SPS_LPAE (true)
 #else
 #define SPS_LPAE (false)
