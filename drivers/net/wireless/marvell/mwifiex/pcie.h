@@ -384,9 +384,6 @@ struct pcie_service_card {
 	void __iomem *pci_mmap1;
 	int msi_enable;
 	int msix_enable;
-#ifdef CONFIG_PCI
-	struct msix_entry msix_entries[MWIFIEX_NUM_MSIX_VECTORS];
-#endif
 	struct mwifiex_msix_context msix_ctx[MWIFIEX_NUM_MSIX_VECTORS];
 	struct mwifiex_msix_context share_irq_ctx;
 	struct work_struct work;

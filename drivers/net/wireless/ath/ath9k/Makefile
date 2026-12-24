@@ -1,25 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
-ath9k-y +=	beacon.o \
-		gpio.o \
-		init.o \
-		main.o \
-		recv.o \
-		xmit.o \
-		link.o \
-		antenna.o \
-		channel.o
 
-ath9k-$(CONFIG_ATH9K_BTCOEX_SUPPORT) += mci.o
-ath9k-$(CONFIG_ATH9K_AHB) += ahb.o
-ath9k-$(CONFIG_ATH9K_DFS_DEBUGFS) += dfs_debug.o
-ath9k-$(CONFIG_ATH9K_DFS_CERTIFIED) += dfs.o
-ath9k-$(CONFIG_ATH9K_TX99) += tx99.o
-ath9k-$(CONFIG_ATH9K_WOW) += wow.o
 ath9k-$(CONFIG_ATH9K_HWRNG) += rng.o
-
-ath9k-$(CONFIG_ATH9K_DEBUGFS) += debug.o
-
-ath9k-$(CONFIG_ATH9K_STATION_STATISTICS) += debug_sta.o
 
 obj-$(CONFIG_ATH9K) += ath9k.o
 

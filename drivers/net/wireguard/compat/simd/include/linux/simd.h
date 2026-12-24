@@ -8,9 +8,7 @@
 
 #include <linux/sched.h>
 #include <asm/simd.h>
-#if defined(CONFIG_X86_64)
-#include <asm/fpu/api.h>
-#elif defined(CONFIG_KERNEL_MODE_NEON)
+#ifdef CONFIG_KERNEL_MODE_NEON
 #include <asm/neon.h>
 #endif
 
@@ -29,10 +27,7 @@ static inline void simd_get(simd_context_t *ctx)
 
 static inline void simd_put(simd_context_t *ctx)
 {
-#if defined(CONFIG_X86_64)
-	if (*ctx & HAVE_SIMD_IN_USE)
-		kernel_fpu_end();
-#elif defined(CONFIG_KERNEL_MODE_NEON)
+#ifdef CONFIG_KERNEL_MODE_NEON
 	if (*ctx & HAVE_SIMD_IN_USE)
 		kernel_neon_end();
 #endif
@@ -57,9 +52,7 @@ static __must_check inline bool simd_use(simd_context_t *ctx)
 		return false;
 	if (*ctx & HAVE_SIMD_IN_USE)
 		return true;
-#if defined(CONFIG_X86_64)
-	kernel_fpu_begin();
-#elif defined(CONFIG_KERNEL_MODE_NEON)
+#ifdef CONFIG_KERNEL_MODE_NEON
 	kernel_neon_begin();
 #endif
 	*ctx |= HAVE_SIMD_IN_USE;

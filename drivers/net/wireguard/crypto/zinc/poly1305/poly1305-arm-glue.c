@@ -19,14 +19,9 @@ static bool *const poly1305_nobs[] __initconst = { &poly1305_use_neon };
 
 static void __init poly1305_fpu_init(void)
 {
-#if defined(CONFIG_ZINC_ARCH_ARM64)
 	poly1305_use_neon = cpu_have_named_feature(ASIMD);
-#elif defined(CONFIG_ZINC_ARCH_ARM)
-	poly1305_use_neon = elf_hwcap & HWCAP_NEON;
-#endif
 }
 
-#if defined(CONFIG_ZINC_ARCH_ARM64)
 struct poly1305_arch_internal {
 	union {
 		u32 h[5];
@@ -37,19 +32,6 @@ struct poly1305_arch_internal {
 	u64 is_base2_26;
 	u64 r[2];
 };
-#elif defined(CONFIG_ZINC_ARCH_ARM)
-struct poly1305_arch_internal {
-	union {
-		u32 h[5];
-		struct {
-			u64 h0, h1;
-			u32 h2;
-		} __packed;
-	};
-	u32 r[4];
-	u32 is_base2_26;
-};
-#endif
 
 /* The NEON code uses base 2^26, while the scalar code uses base 2^64 on 64-bit
  * and base 2^32 on 32-bit. If we hit the unfortunate situation of using NEON
@@ -77,10 +59,6 @@ static void convert_to_base2_64(void *ctx)
 	state->h0 = ((u64)state->h[2] << 52) | ((u64)state->h[1] << 26) | state->h[0];
 	state->h1 = ((u64)state->h[4] << 40) | ((u64)state->h[3] << 14) | (state->h[2] >> 12);
 	state->h2 = state->h[4] >> 24;
-	if (IS_ENABLED(CONFIG_ZINC_ARCH_ARM) && IS_ENABLED(CONFIG_CPU_BIG_ENDIAN)) {
-		state->h0 = rol64(state->h0, 32);
-		state->h1 = rol64(state->h1, 32);
-	}
 #define ULT(a, b) ((a ^ ((a ^ b) | ((a - b) ^ b))) >> (sizeof(a) * 8 - 1))
 	cy = (state->h2 >> 2) + (state->h2 & ~3ULL);
 	state->h2 &= 3;

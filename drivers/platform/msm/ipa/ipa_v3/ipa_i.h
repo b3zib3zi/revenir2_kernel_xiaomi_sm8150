@@ -3156,13 +3156,8 @@ static inline void ipa_save_registers(void) {};
 static inline void ipa_save_gsi_ver(void) {};
 #endif
 
-#ifdef CONFIG_IPA_ETH
-int ipa_eth_init(void);
-void ipa_eth_exit(void);
-#else
 static inline int ipa_eth_init(void) { return 0; }
 static inline void ipa_eth_exit(void) { }
-#endif // CONFIG_IPA_ETH
 int ipa3_get_gsi_chan_info(struct gsi_chan_info *gsi_chan_info,
 	unsigned long chan_hdl);
 static inline int ipa_mpm_mhip_xdci_pipe_enable(
