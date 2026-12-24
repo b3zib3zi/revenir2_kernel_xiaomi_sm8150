@@ -267,10 +267,6 @@ struct ath_node {
 	s64 airtime_deficit[IEEE80211_NUM_ACS];
 	u32 airtime_rx_start;
 
-#ifdef CONFIG_ATH9K_STATION_STATISTICS
-	struct ath_rx_rate_stats rx_rate_stats;
-	struct ath_airtime_stats airtime_stats;
-#endif
 	u8 key_idx[4];
 
 	int ackto;
@@ -1052,9 +1048,6 @@ struct ath_softc {
 	struct led_classdev led_cdev;
 #endif
 
-#ifdef CONFIG_ATH9K_DEBUGFS
-	struct ath9k_debug debug;
-#endif
 	struct delayed_work hw_check_work;
 	struct delayed_work hw_pll_work;
 	struct timer_list sleep_timer;
@@ -1095,11 +1088,6 @@ struct ath_softc {
 /* TX99 */
 /********/
 
-#ifdef CONFIG_ATH9K_TX99
-void ath9k_tx99_init_debug(struct ath_softc *sc);
-int ath9k_tx99_send(struct ath_softc *sc, struct sk_buff *skb,
-		    struct ath_tx_control *txctl);
-#else
 static inline void ath9k_tx99_init_debug(struct ath_softc *sc)
 {
 }
@@ -1109,7 +1097,6 @@ static inline int ath9k_tx99_send(struct ath_softc *sc,
 {
 	return 0;
 }
-#endif /* CONFIG_ATH9K_TX99 */
 
 /***************************/
 /* Random Number Generator */
@@ -1149,20 +1136,10 @@ void ath9k_rfkill_poll_state(struct ieee80211_hw *hw);
 void ath9k_ps_wakeup(struct ath_softc *sc);
 void ath9k_ps_restore(struct ath_softc *sc);
 
-#ifdef CONFIG_ATH9K_PCI
-int ath_pci_init(void);
-void ath_pci_exit(void);
-#else
 static inline int ath_pci_init(void) { return 0; };
 static inline void ath_pci_exit(void) {};
-#endif
 
-#ifdef CONFIG_ATH9K_AHB
-int ath_ahb_init(void);
-void ath_ahb_exit(void);
-#else
 static inline int ath_ahb_init(void) { return 0; };
 static inline void ath_ahb_exit(void) {};
-#endif
 
 #endif /* ATH9K_H */

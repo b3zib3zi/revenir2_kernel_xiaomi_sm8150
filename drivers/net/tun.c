@@ -1594,11 +1594,7 @@ drop:
 		goto drop;
 	}
 
-#ifndef CONFIG_4KSTACKS
 	tun_rx_batched(tun, tfile, skb, more);
-#else
-	netif_rx_ni(skb);
-#endif
 	rcu_read_unlock();
 
 	stats = get_cpu_ptr(tun->pcpu_stats);
