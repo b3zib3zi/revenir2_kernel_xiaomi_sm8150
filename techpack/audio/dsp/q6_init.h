@@ -26,7 +26,7 @@ int rtac_init(void);
 int msm_audio_ion_init(void);
 int audio_slimslave_init(void);
 int avtimer_init(void);
-#if defined(CONFIG_MSM_CSPL) || defined(CONFIG_MSM_CSPL_V2)
+#ifdef CONFIG_MSM_CSPL
 int crus_sp_init(void);
 #endif
 #ifdef CONFIG_MACH_XIAOMI_SM8150
@@ -37,10 +37,6 @@ int elliptic_driver_init(void);
 int mius_driver_init(void);
 #endif
 /* for mius end */
-#ifdef CONFIG_MSM_MDF
-int msm_mdf_init(void);
-void msm_mdf_exit(void);
-#else
 static inline int msm_mdf_init(void)
 {
 	return 0;
@@ -50,11 +46,6 @@ static inline void msm_mdf_exit(void)
 {
 	return;
 }
-#endif
-#ifdef CONFIG_XT_LOGGING
-int spk_params_init(void);
-void spk_params_exit(void);
-#else
 static inline int spk_params_init(void)
 {
 	return 0;
@@ -62,9 +53,8 @@ static inline int spk_params_init(void)
 static inline void spk_params_exit(void)
 {
 }
-#endif
 
-#if defined(CONFIG_MSM_CSPL) || defined(CONFIG_MSM_CSPL_V2)
+#ifdef CONFIG_MSM_CSPL
 void crus_sp_exit(void);
 #endif
 void avtimer_exit(void);
@@ -88,10 +78,6 @@ int mius_driver_exit(void);
 #endif
 /* for mius end */
 
-#ifdef CONFIG_VOICE_MHI
-int voice_mhi_init(void);
-void voice_mhi_exit(void);
-#else
 static inline int voice_mhi_init(void)
 {
 	return 0;
@@ -101,6 +87,5 @@ static inline void voice_mhi_exit(void)
 {
 	return;
 }
-#endif
 #endif
 

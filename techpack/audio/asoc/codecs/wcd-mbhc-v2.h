@@ -143,19 +143,11 @@ do {                                                    \
 #endif
 
 #define OCP_ATTEMPT 20
-#ifdef CONFIG_MACH_XIAOMI_NABU
-#define HS_DETECT_PLUG_TIME_MS (3 * 1200)
-#else
 #define HS_DETECT_PLUG_TIME_MS (3 * 1000)
-#endif
 #define SPECIAL_HS_DETECT_TIME_MS (2 * 1000)
 #define MBHC_BUTTON_PRESS_THRESHOLD_MIN 250
 #define GND_MIC_SWAP_THRESHOLD 4
-#ifdef CONFIG_MACH_XIAOMI_NABU
-#define GND_MIC_USBC_SWAP_THRESHOLD 4
-#else
 #define GND_MIC_USBC_SWAP_THRESHOLD 2
-#endif
 #define WCD_FAKE_REMOVAL_MIN_PERIOD_MS 100
 #define HS_VREF_MIN_VAL 1400
 #define FW_READ_ATTEMPTS 15
@@ -478,9 +470,6 @@ struct wcd_mbhc_config {
 	struct device_node *dual_adc_gpio_node;
 #endif
 	bool fsa_enable;
-#ifdef CONFIG_MACH_XIAOMI_NABU
-	bool flip_switch;
-#endif
 };
 
 struct wcd_mbhc_intr {
@@ -551,9 +540,6 @@ struct wcd_mbhc_cb {
 	bool (*mbhc_get_moisture_status)(struct wcd_mbhc *);
 	void (*mbhc_moisture_polling_ctrl)(struct wcd_mbhc *, bool);
 	void (*mbhc_moisture_detect_en)(struct wcd_mbhc *, bool);
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	void (*mbhc_mute_hs_tx)(struct snd_soc_codec *);
-#endif
 };
 
 struct wcd_mbhc_fn {

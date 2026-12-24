@@ -936,46 +936,6 @@ done:
 	return 0;
 }
 
-#if defined(CONFIG_QTI_PP) && defined(CONFIG_QTI_PP_AUDIOSPHERE)
-int msm_qti_pp_asphere_init(int port_id, int copp_idx)
-{
-	int index = adm_validate_and_get_port_index(port_id);
-
-	pr_debug("%s, port_id %d, copp_id %d\n", __func__, port_id, copp_idx);
-	if (index < 0) {
-		pr_err("%s: Invalid port idx %d port_id %#x\n", __func__, index,
-			port_id);
-		return -EINVAL;
-	}
-	msm_qti_pp_asphere_init_state();
-
-	asphere_state.port_id[index] = port_id;
-	asphere_state.copp_idx[index] = copp_idx;
-
-	if (asphere_state.enabled)
-		msm_qti_pp_asphere_send_params(port_id, copp_idx, true);
-
-	return 0;
-}
-
-void msm_qti_pp_asphere_deinit(int port_id)
-{
-	int index = adm_validate_and_get_port_index(port_id);
-
-	pr_debug("%s, port_id %d\n", __func__, port_id);
-	if (index < 0) {
-		pr_err("%s: Invalid port idx %d port_id %#x\n", __func__, index,
-			port_id);
-		return;
-	}
-
-	if (asphere_state.port_id[index] == port_id) {
-		asphere_state.port_id[index] = -1;
-		asphere_state.copp_idx[index] = -1;
-	}
-}
-#endif
-
 static int msm_qti_pp_asphere_get(struct snd_kcontrol *kcontrol,
 			struct snd_ctl_elem_value *ucontrol)
 {

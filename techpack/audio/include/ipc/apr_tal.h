@@ -29,12 +29,7 @@
 #define APR_DEST_QDSP6 1
 #define APR_DEST_MAX   2
 
-#if defined(CONFIG_MSM_QDSP6_APRV2_GLINK) || \
-	defined(CONFIG_MSM_QDSP6_APRV3_GLINK)
-#define APR_MAX_BUF			512
-#else
 #define APR_MAX_BUF			8092
-#endif
 
 #define APR_DEFAULT_NUM_OF_INTENTS 20
 

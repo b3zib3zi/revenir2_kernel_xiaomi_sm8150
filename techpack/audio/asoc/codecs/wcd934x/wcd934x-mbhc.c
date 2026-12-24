@@ -863,13 +863,6 @@ static bool tavil_is_anc_on(struct wcd_mbhc *mbhc)
 	return anc_on;
 }
 
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-static void tavil_mute_hs_tx(struct snd_soc_codec *codec)
-{
-	snd_soc_update_bits(codec, WCD934X_CDC_TX0_TX_PATH_CTL, 0x10, 0x10);
-}
-#endif
-
 static const struct wcd_mbhc_cb mbhc_cb = {
 	.request_irq = tavil_mbhc_request_irq,
 	.irq_control = tavil_mbhc_irq_control,
@@ -895,9 +888,6 @@ static const struct wcd_mbhc_cb mbhc_cb = {
 	.hph_register_recovery = tavil_hph_register_recovery,
 	.update_anc_state = tavil_update_anc_state,
 	.is_anc_on = tavil_is_anc_on,
-#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-	.mbhc_mute_hs_tx = tavil_mute_hs_tx,
-#endif
 };
 
 static struct regulator *tavil_codec_find_ondemand_regulator(
