@@ -46,7 +46,6 @@ config ARM64
 	select ARM_ARCH_TIMER
 	select AUDIT_ARCH_COMPAT_GENERIC
 	select ARM_GIC_V3
-	select ARM_GIC_V3_ITS if PCI
 	select ARM_PSCI_FW
 	select BUILDTIME_EXTABLE_SORT
 	select CLONE_BACKWARDS
@@ -114,7 +113,6 @@ config ARM64
 	select HAVE_IRQ_TIME_ACCOUNTING
 	select HAVE_MEMBLOCK
 	select HAVE_MEMBLOCK_NODE_MAP if NUMA
-	select HAVE_PATA_PLATFORM
 	select HAVE_PERF_EVENTS
 	select HAVE_PERF_REGS
 	select HAVE_PERF_USER_STACK_DUMP
@@ -190,7 +188,7 @@ config ARCH_MMAP_RND_COMPAT_BITS_MAX
        default 16
 
 config NO_IOPORT_MAP
-	def_bool y if !PCI
+	def_bool y
 
 config STACKTRACE_SUPPORT
 	def_bool y
@@ -298,23 +296,11 @@ source "arch/arm64/Kconfig.platforms"
 
 menu "Bus support"
 
-config PCI
-	bool "PCI support"
-	help
-	  This feature enables support for PCI bus system. If you say Y
-	  here, the kernel will include drivers and infrastructure code
-	  to support PCI bus devices.
-
 config PCI_DOMAINS
-	def_bool PCI
+	def_bool n
 
 config PCI_DOMAINS_GENERIC
-	def_bool PCI
-
-config PCI_SYSCALL
-	def_bool PCI
-
-source "drivers/pci/Kconfig"
+	def_bool n
 
 endmenu
 

@@ -103,18 +103,6 @@ edac_debugfs_create_x16(const char *name, umode_t mode,
 /*
  * EDAC PCI functions
  */
-#ifdef	CONFIG_PCI
-extern void edac_pci_do_parity_check(void);
-extern void edac_pci_clear_parity_errors(void);
-extern int edac_sysfs_pci_setup(void);
-extern void edac_sysfs_pci_teardown(void);
-extern int edac_pci_get_check_errors(void);
-extern int edac_pci_get_poll_msec(void);
-extern void edac_pci_remove_sysfs(struct edac_pci_ctl_info *pci);
-extern void edac_pci_handle_pe(struct edac_pci_ctl_info *pci, const char *msg);
-extern void edac_pci_handle_npe(struct edac_pci_ctl_info *pci,
-				const char *msg);
-#else				/* CONFIG_PCI */
 /* pre-process these away */
 #define edac_pci_do_parity_check()
 #define edac_pci_clear_parity_errors()
@@ -124,6 +112,5 @@ extern void edac_pci_handle_npe(struct edac_pci_ctl_info *pci,
 #define edac_pci_get_poll_msec()
 #define edac_pci_handle_pe()
 #define edac_pci_handle_npe()
-#endif				/* CONFIG_PCI */
 
 #endif				/* __EDAC_MODULE_H__ */
